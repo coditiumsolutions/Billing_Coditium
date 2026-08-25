@@ -1,0 +1,60 @@
+@model BMSBT.ViewModels.BillLogicEditViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Bill Logic";
+    Layout = "~/Views/Shared/_LayoutEBills.cshtml";
+}
+
+<style>
+    .bl-page { max-width: 1200px; }
+    .bl-toolbar { margin-bottom: 0.85rem; }
+    .bl-pane {
+        border: 1px solid #d9e0ea;
+        border-radius: 8px;
+        background: #fff;
+        overflow: hidden;
+    }
+    .bl-preview {
+        padding: 1rem 1.15rem 1.5rem;
+        min-height: 60vh;
+        color: #1a1a1a;
+    }
+    .bl-preview h1, .bl-preview h2, .bl-preview h3 { color: #00203F; }
+    .bl-preview pre, .bl-preview code {
+        background: #f4f6f8;
+        border-radius: 4px;
+    }
+    .bl-preview pre { padding: 0.75rem; overflow: auto; }
+    .bl-preview table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+    .bl-preview th, .bl-preview td { border: 1px solid #d9e0ea; padding: 0.35rem 0.5rem; }
+</style>
+
+<div class="bl-page">
+    <div class="bl-toolbar">
+        <h4 class="mb-1"><i class="fas fa-file-alt"></i> Bill Logic</h4>
+        <small class="text-muted">Electricity generation rules — @Model.FileName</small>
+    </div>
+
+    @if (ViewBag.ErrorMessage != null)
+    {
+        <div class="alert alert-danger">@ViewBag.ErrorMessage</div>
+    }
+
+    <div class="bl-pane">
+        <div class="bl-preview" id="billLogicPreview"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+    <script>
+        (function () {
+            var preview = document.getElementById('billLogicPreview');
+            if (!preview || typeof marked === 'undefined') return;
+            var markdown = @Html.Raw(JsonSerializer.Serialize(Model.Markdown ?? ""));
+            var html = marked.parse(markdown, { breaks: true });
+            preview.innerHTML = (typeof DOMPurify !== 'undefined') ? DOMPurify.sanitize(html) : html;
+        })();
+    </script>
+}
