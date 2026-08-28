@@ -196,6 +196,7 @@
     <div class="eb-filters">
         @using (Html.BeginForm("Index", "EBillU", FormMethod.Get))
         {
+            <input type="hidden" name="generate" value="true" />
             <div class="eb-filter-row">
                 <div class="eb-filter-field">
                     <label for="month">Billing Month</label>

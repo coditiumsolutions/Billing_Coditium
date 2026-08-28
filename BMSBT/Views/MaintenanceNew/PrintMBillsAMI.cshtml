@@ -1,0 +1,269 @@
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Print maintenance bills AMI";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+}
+
+<style>
+    .cm-detail-page {
+        --cm-surface: #ffffff;
+        --cm-heading: #0f172a;
+        --cm-border: #e2e8f0;
+        font-size: 0.9375rem;
+        line-height: 1.45;
+        color: #334155;
+        padding-top: 0.35rem;
+        padding-bottom: 1rem;
+    }
+
+    .cm-detail-card {
+        background: var(--cm-surface);
+        border: 1px solid var(--cm-border);
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+        margin-bottom: 0.75rem;
+    }
+
+    .cm-detail-card .card-header {
+        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        border-bottom: 1px solid var(--cm-border);
+        padding: 0.5rem 1rem;
+    }
+
+    .cm-detail-card .card-header .cm-header-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--cm-heading);
+        margin: 0;
+    }
+
+    .cm-badge-soft {
+        display: inline-block;
+        padding: 0.12rem 0.45rem;
+        border-radius: 4px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        background: #e8f1ff;
+        color: #1e40af;
+        vertical-align: middle;
+    }
+
+    .cm-filter-body {
+        padding: 1rem 1.25rem;
+    }
+
+    .cm-filter-body .form-control {
+        border-radius: 6px;
+        font-size: 0.875rem;
+    }
+
+    .cm-filter-body .btn {
+        border-radius: 6px;
+        font-weight: 500;
+    }
+
+    #loadingOverlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(255, 255, 255, 0.82);
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+    }
+
+    #loadingOverlay .loading-spinner {
+        width: 48px;
+        height: 48px;
+        border: 4px solid #e2e8f0;
+        border-radius: 50%;
+        border-top-color: #2563eb;
+        animation: cm-print-spin 0.85s linear infinite;
+    }
+
+    #loadingOverlay .loading-text {
+        margin-top: 0.75rem;
+        font-size: 0.9rem;
+        color: #475569;
+        font-weight: 500;
+    }
+
+    @@keyframes cm-print-spin {
+        to { transform: rotate(360deg); }
+    }
+
+    .cm-card-footer-actions {
+        background: #f8fafc;
+        border-top: 1px solid var(--cm-border);
+        padding: 0.65rem 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .cm-card-footer-actions .btn-group-actions .btn {
+        border-radius: 6px;
+        font-weight: 500;
+        font-size: 0.875rem;
+        padding: 0.4rem 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        margin-left: 0.25rem;
+        margin-bottom: 0.25rem;
+    }
+</style>
+
+<div id="loadingOverlay">
+    <div class="loading-spinner" role="status" aria-label="Loading"></div>
+    <div class="loading-text">Processing…</div>
+</div>
+
+<div class="container-fluid cm-detail-page px-2 px-md-2">
+    <div class="card cm-detail-card shadow-sm border-0">
+        <div class="card-header">
+            <p class="cm-header-name mb-0">
+                <i class="fas fa-print mr-1 text-muted" aria-hidden="true"></i> Print maintenance bills AMI
+                <span class="cm-badge-soft ml-2">AMI</span>
+            </p>
+        </div>
+        <div class="card-body cm-filter-body">
+            <form id="filterForm" onsubmit="return false;">
+                <div class="form-row">
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold small text-muted mb-1" for="Project">Project</label>
+                        <select id="Project" name="Project" class="form-control" onchange="loadSectorsAndBlocks()">
+                            <option value="">Select project</option>
+                            @if (ViewBag.Projects is List<string> projectList)
+                            {
+                                @foreach (var project in projectList)
+                                {
+                                    <option value="@project">@project</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold small text-muted mb-1" for="month">Billing month</label>
+                        <select id="month" name="month" class="form-control" required>
+                            <option value="">— Month —</option>
+                            @foreach (var name in CultureInfo.CurrentCulture.DateTimeFormat.MonthNames.Take(12))
+                            {
+                                <option>@name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold small text-muted mb-1" for="year">Year</label>
+                        <select id="year" name="year" class="form-control" required>
+                            <option value="">— Year —</option>
+                            @for (int y = DateTime.Now.Year; y >= DateTime.Now.Year - 10; y--)
+                            {
+                                <option>@y</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row mt-2">
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold small text-muted mb-1" for="BlockDropdown">Block</label>
+                        <select id="BlockDropdown" name="Block" class="form-control">
+                            <option value="">Select block</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold small text-muted mb-1" for="Category">Category</label>
+                        <select id="Category" name="Category" class="form-control">
+                            <option value="">Select category</option>
+                            <option value="Residential">Residential</option>
+                            <option value="Commercial">Commercial</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-md-3 d-flex align-items-end mb-0">
+                        <button id="PrintButton" type="button" class="btn btn-primary btn-block">
+                            <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> Print
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="cm-card-footer-actions">
+            <small class="text-muted mb-0 d-none d-sm-block pr-2">
+                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Select project, month, year, block and category, then click Print.
+            </small>
+            <div class="btn-group-actions btn-group flex-wrap justify-content-end" role="group" aria-label="Navigation">
+                <a class="btn btn-outline-dark"
+                   href="@Url.Action("PrintMMultiBills", "MaintenanceNew")"
+                   title="Print Bills">
+                    <i class="fas fa-print" aria-hidden="true"></i><span class="d-none d-sm-inline"> Print Bills</span>
+                </a>
+                <a class="btn btn-outline-secondary"
+                   href="@Url.Action("SearchBill", "MaintenanceNew")"
+                   title="Search bills">
+                    <i class="fas fa-search" aria-hidden="true"></i><span class="d-none d-sm-inline"> Bills</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('#PrintButton').click(function () {
+                var data = {
+                    category: $('#Category').val(),
+                    block: $('#BlockDropdown').val(),
+                    month: $('#month').val(),
+                    year: $('#year').val(),
+                    project: $('#Project').val()
+                };
+
+                if (!data.project || !data.month || !data.year || !data.block || !data.category) {
+                    alert('Please select project, month, year, block and category.');
+                    return;
+                }
+
+                $('#loadingOverlay').css('display', 'flex');
+
+                $.ajax({
+                    url: '/PrintMBillsAMI',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(data),
+                    xhrFields: { responseType: 'blob' }
+                }).done(function (data) {
+                    var blob = new Blob([data], { type: 'application/pdf' });
+                    window.open(URL.createObjectURL(blob));
+                }).fail(function () {
+                    alert('Print failed');
+                }).always(function () {
+                    $('#loadingOverlay').hide();
+                });
+            });
+        });
+
+        function loadSectorsAndBlocks() {
+            var project = $('#Project').val();
+            if (!project) {
+                $('#BlockDropdown').empty().append('<option value=\"\">Select block</option>');
+                return;
+            }
+            $.getJSON('/GetSectorsAndBlocks', { project: project }, function (data) {
+                var blk = $('#BlockDropdown').empty().append('<option value=\"\">Select block</option>');
+                if (data.blocks) {
+                    data.blocks.forEach(function (b) {
+                        blk.append($('<option></option>').text(b).val(b));
+                    });
+                }
+            });
+        }
+    </script>
+}

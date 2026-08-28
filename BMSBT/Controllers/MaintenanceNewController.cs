@@ -52,16 +52,17 @@ namespace BMSBT.Controllers
 
 
 
-        public IActionResult Index(string selectedYear, string selectedMonth, string project)
+        public IActionResult Index(string selectedYear, string selectedMonth, string project, bool generate = false)
         {
-            // Defaults to current month/year if none provided
-            if (string.IsNullOrEmpty(selectedYear)) selectedYear = DateTime.Now.Year.ToString();
-            if (string.IsNullOrEmpty(selectedMonth)) selectedMonth = DateTime.Now.ToString("MMMM");
+            var currentYear = DateTime.Now.Year.ToString();
+            var currentMonth = DateTime.Now.ToString("MMMM");
+
+            selectedYear = string.IsNullOrWhiteSpace(selectedYear) ? null : selectedYear.Trim();
+            selectedMonth = string.IsNullOrWhiteSpace(selectedMonth) ? null : selectedMonth.Trim();
             project = string.IsNullOrWhiteSpace(project) ? null : project.Trim();
 
-            // Retain the selected values
-            ViewBag.SelectedYear = selectedYear;
-            ViewBag.SelectedMonth = selectedMonth;
+            ViewBag.SelectedYear = selectedYear ?? currentYear;
+            ViewBag.SelectedMonth = selectedMonth ?? currentMonth;
             ViewBag.SelectedProject = project;
 
             var projects = _dbContext.CustomersMaintenance
@@ -72,6 +73,17 @@ namespace BMSBT.Controllers
                 .OrderBy(p => p)
                 .ToList();
             ViewBag.Projects = projects;
+
+            if (!generate)
+            {
+                ViewBag.HasResults = false;
+                return View();
+            }
+
+            selectedYear = selectedYear ?? currentYear;
+            selectedMonth = selectedMonth ?? currentMonth;
+            ViewBag.SelectedYear = selectedYear;
+            ViewBag.SelectedMonth = selectedMonth;
 
             // Customers (optionally filtered by project)
             var customersQuery = _dbContext.CustomersMaintenance.AsNoTracking().AsQueryable();
@@ -184,6 +196,7 @@ namespace BMSBT.Controllers
 
             ViewBag.UnpaidBillsCount = unpaidBills.Count;
             ViewBag.BillUnpaidAmount = unpaidBills.Sum(x => x.bill.BillAmountInDueDate ?? 0);
+            ViewBag.HasResults = true;
 
             return View();
         }
@@ -1064,6 +1077,71 @@ namespace BMSBT.Controllers
         }
 
 
+
+
+
+
+        [Route("PrintMBillsAMI")]
+        [HttpGet]
+        public IActionResult PrintMBillsAMI()
+        {
+            ViewBag.Projects = _dbContext.Configurations
+                .Where(c => c.ConfigKey == "Project")
+                .Select(c => c.ConfigValue)
+                .ToList();
+
+            return View();
+        }
+
+        [Route("PrintMBillsAMI")]
+        [HttpPost]
+        public async Task<IActionResult> PrintMBillsAMI([FromBody] PrintBillRequest request)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(request.category) ||
+                    string.IsNullOrWhiteSpace(request.block) ||
+                    string.IsNullOrWhiteSpace(request.month) ||
+                    string.IsNullOrWhiteSpace(request.year) ||
+                    string.IsNullOrWhiteSpace(request.project))
+                {
+                    return BadRequest("All fields must be provided.");
+                }
+
+                var client = _httpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
+
+                var url =
+                    $"http://172.20.228.2:81/api/MaintenanceBillsAMI/GetAMIBill" +
+                    $"?block={Uri.EscapeDataString(request.block)}" +
+                    $"&Category={Uri.EscapeDataString(request.category)}" +
+                    $"&month={Uri.EscapeDataString(request.month)}" +
+                    $"&year={Uri.EscapeDataString(request.year)}" +
+                    $"&Project={Uri.EscapeDataString(request.project)}";
+
+                var response = await client.GetAsync(url);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorContent = await response.Content.ReadAsStringAsync();
+                    return StatusCode((int)response.StatusCode, $"API Error: {errorContent}");
+                }
+
+                var pdfData = await response.Content.ReadAsByteArrayAsync();
+
+                if (pdfData == null || pdfData.Length == 0)
+                {
+                    return BadRequest("Received empty PDF data");
+                }
+
+                Response.Headers["Content-Disposition"] = "attachment; filename=MaintenanceBillAMI.pdf";
+                return File(pdfData, "application/pdf");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
 
 
 

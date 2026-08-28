@@ -45,7 +45,7 @@ namespace BMSBT.Controllers
 
 
         // Electricity Home dashboard
-        public IActionResult Index(string month, string year, string project)
+        public IActionResult Index(string month, string year, string project, bool generate = false)
         {
             if (HttpContext.Session.GetString("UserName") == null)
             {
@@ -57,8 +57,8 @@ namespace BMSBT.Controllers
             string currentMonth = DateTime.Now.ToString("MMMM");
             string currentYear = DateTime.Now.Year.ToString();
 
-            month = string.IsNullOrEmpty(month) ? currentMonth : month.Trim();
-            year = string.IsNullOrEmpty(year) ? currentYear : year.Trim();
+            month = string.IsNullOrWhiteSpace(month) ? null : month.Trim();
+            year = string.IsNullOrWhiteSpace(year) ? null : year.Trim();
             project = string.IsNullOrWhiteSpace(project) ? null : project.Trim();
 
             try
@@ -70,6 +70,29 @@ namespace BMSBT.Controllers
                     .Distinct()
                     .OrderBy(p => p)
                     .ToList();
+
+                model.Months = new List<string>
+                {
+                    "January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"
+                };
+
+                ViewBag.SelectedMonth = month ?? currentMonth;
+                ViewBag.SelectedYear = year ?? currentYear;
+                ViewBag.SelectedProject = project;
+
+                if (!generate)
+                {
+                    model.Years = Enumerable.Range(DateTime.Now.Year - 10, 11)
+                        .Select(y => y.ToString())
+                        .Reverse()
+                        .ToList();
+                    ViewBag.HasResults = false;
+                    return View(model);
+                }
+
+                month = month ?? currentMonth;
+                year = year ?? currentYear;
 
                 model.Years = _dbContext.ElectricityBills
                     .AsNoTracking()
@@ -83,12 +106,6 @@ namespace BMSBT.Controllers
                 {
                     model.Years.Insert(0, year);
                 }
-
-                model.Months = new List<string>
-                {
-                    "January", "February", "March", "April", "May", "June",
-                    "July", "August", "September", "October", "November", "December"
-                };
 
                 var customersQuery = _dbContext.CustomersDetails.AsNoTracking().AsQueryable();
                 if (!string.IsNullOrWhiteSpace(project))
@@ -171,6 +188,7 @@ namespace BMSBT.Controllers
                 ViewBag.SelectedMonth = month;
                 ViewBag.SelectedYear = year;
                 ViewBag.SelectedProject = project;
+                ViewBag.HasResults = true;
                 ViewBag.BillingPeriod = string.IsNullOrWhiteSpace(project)
                     ? $"{year} - {month} (All Projects)"
                     : $"{year} - {month} | {project}";
@@ -180,9 +198,10 @@ namespace BMSBT.Controllers
             catch (Exception ex)
             {
                 ModelState.AddModelError(string.Empty, $"An error occurred while loading the dashboard: {ex.Message}");
-                ViewBag.SelectedMonth = month;
-                ViewBag.SelectedYear = year;
+                ViewBag.SelectedMonth = month ?? currentMonth;
+                ViewBag.SelectedYear = year ?? currentYear;
                 ViewBag.SelectedProject = project;
+                ViewBag.HasResults = false;
                 return View(new DTO.DashboardViewModel());
             }
         }

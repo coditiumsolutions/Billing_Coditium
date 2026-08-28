@@ -133,11 +133,36 @@ a {
                         </a>
                     </li>
 
-                    <li>
-                        <a href="@Url.Action("PrintMMultiBills", "MaintenanceNew")">
-                            <i class="fas fa-print" style="color: yellowgreen; font-size: 14px;"></i>
-                            Print Bill
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#printingSubMenuMaint"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="printingSubMenuMaint">
+                            <span>
+                                <i class="fas fa-print" style="color: yellowgreen; font-size: 14px;"></i>
+                                &nbsp; Printing
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
+
+                        <div class="collapse" id="printingSubMenuMaint">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a href="@Url.Action("PrintMMultiBills", "MaintenanceNew")">
+                                        <i class="fas fa-print" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Print Bills
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="@Url.Action("PrintMBillsAMI", "MaintenanceNew")">
+                                        <i class="fas fa-print" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Print Bills AMI
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
                 </ul>
@@ -259,6 +284,12 @@ a {
             $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
         });
         $(document).on('hide.bs.collapse', '#billPaymentsSubMenuMaint', function () {
+            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
+        });
+        $(document).on('show.bs.collapse', '#printingSubMenuMaint', function () {
+            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
+        });
+        $(document).on('hide.bs.collapse', '#printingSubMenuMaint', function () {
             $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
         });
         $(document).on('show.bs.collapse', '#twisteeSubMenuMaintenance', function () {
