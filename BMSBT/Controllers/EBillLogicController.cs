@@ -47,13 +47,26 @@ namespace BMSBT.Controllers
 
         private string GetElectricityLogicPath()
         {
-            var fromRepo = Path.GetFullPath(Path.Combine(_environment.ContentRootPath, "..", "BusinessLogics", "BLogic_Electricity.md"));
-            if (System.IO.File.Exists(fromRepo))
+            const string fileName = "BLogic_Electricity.md";
+
+            var candidates = new[]
             {
-                return fromRepo;
+                Path.Combine(_environment.ContentRootPath, "BusinessLogics", fileName),
+                Path.Combine(_environment.ContentRootPath, "..", "BusinessLogics", fileName),
+                Path.Combine(AppContext.BaseDirectory, "BusinessLogics", fileName),
+                Path.Combine(_environment.WebRootPath ?? _environment.ContentRootPath, "BusinessLogics", fileName)
+            };
+
+            foreach (var candidate in candidates)
+            {
+                var fullPath = Path.GetFullPath(candidate);
+                if (System.IO.File.Exists(fullPath))
+                {
+                    return fullPath;
+                }
             }
 
-            return Path.GetFullPath(Path.Combine(_environment.ContentRootPath, "BusinessLogics", "BLogic_Electricity.md"));
+            return Path.GetFullPath(candidates[0]);
         }
     }
 }

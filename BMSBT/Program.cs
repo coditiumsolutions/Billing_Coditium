@@ -74,7 +74,17 @@ builder.Services.AddScoped<IOperatorSettingService, OperatorSettingService>();
 
 var app = builder.Build();
 
-await PersistentAuthExtensions.EnsureSessionCacheTableAsync(connectionString);
+try
+{
+    await PersistentAuthExtensions.EnsureSessionCacheTableAsync(connectionString);
+}
+catch (Exception ex)
+{
+    // A missing database must not stop the host from starting; session cache is created on next start.
+    app.Services.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("Startup")
+        .LogError(ex, "Could not ensure the {Table} table exists. Persistent sessions will not work until the database is reachable.", PersistentAuthExtensions.SessionCacheTableName);
+}
 
 if (!app.Environment.IsDevelopment())
 {
