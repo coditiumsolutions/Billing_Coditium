@@ -28,6 +28,32 @@
         font-weight: 400;
     }
 
+    .bill-summary-card {
+        padding: 0.85rem 1.25rem;
+        border: 1px solid #00203F;
+        border-radius: 6px;
+        background: linear-gradient(180deg, #f8fbff 0%, #eef5fb 100%);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        margin-bottom: 0.85rem;
+    }
+
+    .bill-summary-card .summary-title {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #000;
+        margin-bottom: 0.55rem;
+    }
+
+    .bill-summary-card .form-row-pair {
+        border-bottom: none;
+        background-color: transparent;
+        padding: 0.25rem 0;
+    }
+
+    .bill-summary-card .form-row-pair:nth-child(even) {
+        background-color: transparent;
+    }
+
     .bill-detail-card {
         padding: 1rem 1.25rem;
         border: 1px solid #dee2e6;
@@ -183,37 +209,48 @@
 <div class="bill-detail-page">
     <h4>Electricity Bill Details</h4>
 
-    <div class="bill-detail-card">
+    <div class="bill-summary-card">
+        <div class="summary-title">At a Glance</div>
         <div class="form-row-pair">
             <div class="form-label-col">BT No</div>
             <div class="form-field-col">@Fmt(Model.Btno)</div>
+            <div class="form-label-col">Pay-Status</div>
+            <div class="form-field-col">@Fmt(Model.PaymentStatus)</div>
+            <div class="form-label-col">Billing Month</div>
+            <div class="form-field-col">@Fmt(Model.BillingMonth)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Billing Year</div>
+            <div class="form-field-col">@Fmt(Model.BillingYear)</div>
+            <div class="form-label-col">Bill-Total</div>
+            <div class="form-field-col">@Fmt(Model.BillAmount)</div>
+            <div class="form-label-col">Arrears</div>
+            <div class="form-field-col">@Fmt(Model.Arrears)</div>
+        </div>
+    </div>
+
+    <div class="bill-detail-card">
+        <div class="form-row-pair">
             <div class="form-label-col">Energy Cost</div>
             <div class="form-field-col">@Fmt(Model.EnergyCoast)</div>
             <div class="form-label-col">Current Bill</div>
             <div class="form-field-col">@Fmt(Model.CurrentBill)</div>
-        </div>
-
-        <div class="form-row-pair">
-            <div class="form-label-col">Bill-Total</div>
-            <div class="form-field-col">@Fmt(Model.BillAmount)</div>
             <div class="form-label-col">OPC</div>
             <div class="form-field-col">@Fmt(Model.Opc)</div>
-            <div class="form-label-col">GST</div>
-            <div class="form-field-col">@Fmt(Model.Gst)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">GST</div>
+            <div class="form-field-col">@Fmt(Model.Gst)</div>
             <div class="form-label-col">PTV Fee</div>
             <div class="form-field-col">@Fmt(Model.Ptvfee)</div>
             <div class="form-label-col">Further Tax</div>
             <div class="form-field-col">@Fmt(Model.Furthertax)</div>
-            <div class="form-label-col">FPA Charges</div>
-            <div class="form-field-col">@Fmt(Model.FPACHARGES)</div>
         </div>
 
         <div class="form-row-pair">
-            <div class="form-label-col">Arrears</div>
-            <div class="form-field-col">@Fmt(Model.Arrears)</div>
+            <div class="form-label-col">FPA Charges</div>
+            <div class="form-field-col">@Fmt(Model.FPACHARGES)</div>
             <div class="form-label-col">Bill In Due Date</div>
             <div class="form-field-col">@Fmt(Model.BillAmountInDueDate)</div>
             <div class="form-label-col">Surcharge</div>
@@ -225,80 +262,71 @@
             <div class="form-field-col">@Fmt(Model.BillAmountAfterDueDate)</div>
             <div class="form-label-col">Customer Name</div>
             <div class="form-field-col">@Fmt(Model.CustomerName)</div>
-            <div class="form-label-col">Billing Month</div>
-            <div class="form-field-col">@Fmt(Model.BillingMonth)</div>
-        </div>
-
-        <div class="form-row-pair">
-            <div class="form-label-col">Billing Year</div>
-            <div class="form-field-col">@Fmt(Model.BillingYear)</div>
             <div class="form-label-col">UID</div>
             <div class="form-field-col">@Fmt(Model.Uid)</div>
-            <div class="form-label-col">Invoice No</div>
-            <div class="form-field-col">@Fmt(Model.InvoiceNo)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Invoice No</div>
+            <div class="form-field-col">@Fmt(Model.InvoiceNo)</div>
             <div class="form-label-col">Customer No</div>
             <div class="form-field-col">@Fmt(Model.CustomerNo)</div>
             <div class="form-label-col">Sector</div>
             <div class="form-field-col">@Fmt(Model.Sector)</div>
-            <div class="form-label-col">Block</div>
-            <div class="form-field-col">@Fmt(Model.Block)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Block</div>
+            <div class="form-field-col">@Fmt(Model.Block)</div>
             <div class="form-label-col">Meter Type</div>
             <div class="form-field-col">@Fmt(Model.MeterType)</div>
             <div class="form-label-col">Meter No</div>
             <div class="form-field-col">@Fmt(Model.MeterNo)</div>
-            <div class="form-label-col">Billing Date</div>
-            <div class="form-field-col">@Fmt(Model.BillingDate)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Billing Date</div>
+            <div class="form-field-col">@Fmt(Model.BillingDate)</div>
             <div class="form-label-col">Reading Date</div>
             <div class="form-field-col">@Fmt(Model.ReadingDate)</div>
             <div class="form-label-col">Issue Date</div>
             <div class="form-field-col">@Fmt(Model.IssueDate)</div>
-            <div class="form-label-col">Due Date</div>
-            <div class="form-field-col">@Fmt(Model.DueDate)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Due Date</div>
+            <div class="form-field-col">@Fmt(Model.DueDate)</div>
             <div class="form-label-col">Valid Date</div>
             <div class="form-field-col">@Fmt(Model.ValidDate)</div>
             <div class="form-label-col">Prev Reading 1</div>
             <div class="form-field-col">@Fmt(Model.PreviousReading1)</div>
-            <div class="form-label-col">Curr Reading 1</div>
-            <div class="form-field-col">@Fmt(Model.CurrentReading1)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Curr Reading 1</div>
+            <div class="form-field-col">@Fmt(Model.CurrentReading1)</div>
             <div class="form-label-col">Difference 1</div>
             <div class="form-field-col">@Fmt(Model.Difference1)</div>
             <div class="form-label-col">Prev Reading 2</div>
             <div class="form-field-col">@Fmt(Model.PreviousReading2)</div>
-            <div class="form-label-col">Curr Reading 2</div>
-            <div class="form-field-col">@Fmt(Model.CurrentReading2)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Curr Reading 2</div>
+            <div class="form-field-col">@Fmt(Model.CurrentReading2)</div>
             <div class="form-label-col">Difference 2</div>
             <div class="form-field-col">@Fmt(Model.Difference2)</div>
             <div class="form-label-col">Prev Solar</div>
             <div class="form-field-col">@Fmt(Model.PreviousSolarReading)</div>
-            <div class="form-label-col">Curr Solar</div>
-            <div class="form-field-col">@Fmt(Model.CurrentSolarReading)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Curr Solar</div>
+            <div class="form-field-col">@Fmt(Model.CurrentSolarReading)</div>
             <div class="form-label-col">Diff Solar</div>
             <div class="form-field-col">@Fmt(Model.DifferenceSolar)</div>
             <div class="form-label-col">TUnit</div>
             <div class="form-field-col">@Fmt(Model.TotalUnit)</div>
-            <div class="form-label-col">Pay-Status</div>
-            <div class="form-field-col">@Fmt(Model.PaymentStatus)</div>
         </div>
 
         <div class="form-row-pair">
