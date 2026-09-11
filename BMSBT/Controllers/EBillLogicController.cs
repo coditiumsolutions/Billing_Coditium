@@ -51,10 +51,10 @@ namespace BMSBT.Controllers
 
             var candidates = new[]
             {
-                Path.Combine(_environment.ContentRootPath, "BusinessLogics", fileName),
-                Path.Combine(_environment.ContentRootPath, "..", "BusinessLogics", fileName),
-                Path.Combine(AppContext.BaseDirectory, "BusinessLogics", fileName),
-                Path.Combine(_environment.WebRootPath ?? _environment.ContentRootPath, "BusinessLogics", fileName)
+                Path.Combine(_environment.ContentRootPath, "ElectricityLogic", fileName),
+                Path.Combine(_environment.ContentRootPath, "..", "ElectricityLogic", fileName),
+                Path.Combine(AppContext.BaseDirectory, "ElectricityLogic", fileName),
+                Path.Combine(_environment.WebRootPath ?? _environment.ContentRootPath, "ElectricityLogic", fileName)
             };
 
             foreach (var candidate in candidates)

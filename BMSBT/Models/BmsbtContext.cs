@@ -269,9 +269,9 @@ public partial class BmsbtContext : DbContext
                 .HasMaxLength(50)
                 .IsUnicode(false);
 
-            // DB columns are int; model uses decimal? — converters avoid InvalidCastException on read.
+            // Mixed SQL types: int columns need converters; decimal columns map directly.
             var intToNullableDecimal = new ValueConverter<decimal?, int?>(
-                v => v.HasValue ? Convert.ToInt32(v.Value) : null,
+                v => v.HasValue ? Convert.ToInt32(Math.Round(v.Value, MidpointRounding.AwayFromZero)) : null,
                 v => v.HasValue ? (decimal?)v.Value : null);
 
             entity.Property(e => e.EnergyCoast).HasConversion(intToNullableDecimal);
@@ -279,6 +279,12 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.BillSurcharge).HasConversion(intToNullableDecimal);
             entity.Property(e => e.BillAmountAfterDueDate).HasConversion(intToNullableDecimal);
             entity.Property(e => e.AmountPaid).HasConversion(intToNullableDecimal);
+
+            entity.Property(e => e.BillAmount).HasColumnType("decimal(18, 0)");
+            entity.Property(e => e.CurrentBill).HasColumnType("decimal(18, 0)");
+            entity.Property(e => e.TotalUnit).HasColumnType("decimal(18, 0)");
+            entity.Property(e => e.Arrears).HasColumnType("decimal(18, 1)");
+            entity.Property(e => e.FPACHARGES).HasColumnType("decimal(18, 2)");
 
             entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
             entity.Property(e => e.Gst).HasColumnName("GST");

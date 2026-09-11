@@ -158,6 +158,7 @@
         <div class="col-12">
             <div class="d-flex">
                 <button type="submit" class="btn btn-theme mr-2" style="min-width:120px">Search</button>
+                <button id="btnAddReading" type="button" class="btn btn-theme mr-2" style="min-width:120px">Add Reading</button>
                 <button id="createRecordelec" type="button" class="btn btn-theme" style="min-width:120px">Generate Bill</button>
             </div>
         </div>
@@ -197,6 +198,7 @@
                         <td>
                             <input type="checkbox" name="selectedCustomers"
                                    value="@customer.Uid"
+                                   data-btno="@customer.Btno"
                                    class="customer-checkbox" />
                         </td>
                         <td>@customer.Btno</td>
@@ -286,6 +288,22 @@
 
         $('#selectAllCustomers').on('change', function () {
             $('.customer-checkbox').prop('checked', this.checked);
+        });
+
+        $('#btnAddReading').on('click', function () {
+            var $firstChecked = $('input[name="selectedCustomers"]:checked').first();
+            if ($firstChecked.length === 0) {
+                alert('Select at least one customer.');
+                return;
+            }
+
+            var btno = ($firstChecked.data('btno') || '').toString().trim();
+            if (!btno) {
+                alert('Selected customer has no BT No.');
+                return;
+            }
+
+            window.location.href = '@Url.Action("CreateReading", "Reading")?btno=' + encodeURIComponent(btno);
         });
 
         $('#createRecordelec').click(function () {

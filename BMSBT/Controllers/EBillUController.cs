@@ -951,7 +951,143 @@ namespace BMSBT.Controllers
         [HttpGet]
         public IActionResult PrintView(int id)
         {
-            var bill = _dbContext.ElectricityBills.Find(id); // efficient for primary key
+            var sql = @"
+SELECT
+    b.uid AS Uid,
+    b.InvoiceNo,
+    b.CustomerNo,
+    b.CustomerName,
+    b.BTNo AS Btno,
+    b.BillingMonth,
+    b.BillingYear,
+    b.BillingDate,
+    b.DueDate,
+    b.ReadingDate,
+    b.IssueDate,
+    b.ValidDate,
+    b.MeterType,
+    b.MeterNo,
+    b.PaymentStatus,
+    CAST(b.AmountPaid AS decimal(18,2)) AS AmountPaid,
+    b.PaymentDate,
+    b.PaymentMethod,
+    b.BankDetail,
+    CAST(b.EnergyCoast AS decimal(18,2)) AS EnergyCoast,
+    b.LastUpdated,
+    CAST(b.BillAmountInDueDate AS decimal(18,2)) AS BillAmountInDueDate,
+    CAST(b.BillSurcharge AS decimal(18,2)) AS BillSurcharge,
+    CAST(b.BillAmountAfterDueDate AS decimal(18,2)) AS BillAmountAfterDueDate,
+    b.PreviousReading1,
+    b.CurrentReading1,
+    b.Difference1,
+    b.PreviousReading2,
+    b.CurrentReading2,
+    b.Difference2,
+    b.PreviousSolarReading,
+    b.CurrentSolarReading,
+    b.DifferenceSolar,
+    CAST(b.TotalUnit AS decimal(18,2)) AS TotalUnit,
+    CAST(b.OPC AS decimal(18,2)) AS Opc,
+    CAST(b.GST AS decimal(18,2)) AS Gst,
+    CAST(b.PTVFEE AS decimal(18,2)) AS Ptvfee,
+    CAST(b.FURTHERTAX AS decimal(18,2)) AS Furthertax,
+    CAST(b.Arrears AS decimal(18,2)) AS Arrears,
+    b.History,
+    b.CreatedBy,
+    b.CreateOn,
+    b.Block,
+    b.Sector,
+    CAST(b.FPACHARGES AS decimal(18,2)) AS FPACHARGES,
+    CAST(b.CurrentBill AS decimal(18,2)) AS CurrentBill,
+    CAST(b.BillAmount AS decimal(18,2)) AS BillAmount
+FROM dbo.ElectricityBills b
+WHERE b.uid = @id";
+
+            ElectricityBill? bill = null;
+            var connection = _dbContext.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = sql;
+                var idParam = cmd.CreateParameter();
+                idParam.ParameterName = "@id";
+                idParam.Value = id;
+                cmd.Parameters.Add(idParam);
+
+                using var reader = cmd.ExecuteReader();
+                if (reader.Read())
+                {
+                    static decimal? Dec(object v) => v == DBNull.Value ? null : Convert.ToDecimal(v);
+                    static int? Int(object v) => v == DBNull.Value ? null : Convert.ToInt32(v);
+                    static DateOnly? Date(object v) => v == DBNull.Value ? null : DateOnly.FromDateTime(Convert.ToDateTime(v));
+                    static string? Str(object v) => v == DBNull.Value ? null : Convert.ToString(v);
+
+                    bill = new ElectricityBill
+                    {
+                        Uid = Convert.ToInt32(reader["Uid"]),
+                        InvoiceNo = Str(reader["InvoiceNo"]),
+                        CustomerNo = Str(reader["CustomerNo"]),
+                        CustomerName = Str(reader["CustomerName"]),
+                        Btno = Str(reader["Btno"]),
+                        BillingMonth = Str(reader["BillingMonth"]),
+                        BillingYear = Str(reader["BillingYear"]),
+                        BillingDate = Date(reader["BillingDate"]),
+                        DueDate = Date(reader["DueDate"]),
+                        ReadingDate = Date(reader["ReadingDate"]),
+                        IssueDate = Date(reader["IssueDate"]),
+                        ValidDate = Date(reader["ValidDate"]),
+                        MeterType = Str(reader["MeterType"]),
+                        MeterNo = Str(reader["MeterNo"]),
+                        PaymentStatus = Str(reader["PaymentStatus"]),
+                        AmountPaid = Dec(reader["AmountPaid"]),
+                        PaymentDate = Date(reader["PaymentDate"]),
+                        PaymentMethod = Str(reader["PaymentMethod"]),
+                        BankDetail = Str(reader["BankDetail"]),
+                        EnergyCoast = Dec(reader["EnergyCoast"]),
+                        LastUpdated = Str(reader["LastUpdated"]),
+                        BillAmountInDueDate = Dec(reader["BillAmountInDueDate"]),
+                        BillSurcharge = Dec(reader["BillSurcharge"]),
+                        BillAmountAfterDueDate = Dec(reader["BillAmountAfterDueDate"]),
+                        PreviousReading1 = Int(reader["PreviousReading1"]),
+                        CurrentReading1 = Int(reader["CurrentReading1"]),
+                        Difference1 = Int(reader["Difference1"]),
+                        PreviousReading2 = Int(reader["PreviousReading2"]),
+                        CurrentReading2 = Int(reader["CurrentReading2"]),
+                        Difference2 = Int(reader["Difference2"]),
+                        PreviousSolarReading = Int(reader["PreviousSolarReading"]),
+                        CurrentSolarReading = Int(reader["CurrentSolarReading"]),
+                        DifferenceSolar = Int(reader["DifferenceSolar"]),
+                        TotalUnit = Dec(reader["TotalUnit"]),
+                        Opc = Dec(reader["Opc"]),
+                        Gst = Dec(reader["Gst"]),
+                        Ptvfee = Dec(reader["Ptvfee"]),
+                        Furthertax = Dec(reader["Furthertax"]),
+                        Arrears = Dec(reader["Arrears"]),
+                        History = Str(reader["History"]),
+                        CreatedBy = Str(reader["CreatedBy"]),
+                        CreateOn = Str(reader["CreateOn"]),
+                        Block = Str(reader["Block"]),
+                        Sector = Str(reader["Sector"]),
+                        FPACHARGES = Dec(reader["FPACHARGES"]),
+                        CurrentBill = Dec(reader["CurrentBill"]),
+                        BillAmount = Dec(reader["BillAmount"])
+                    };
+                }
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+
             if (bill == null)
             {
                 return NotFound();
@@ -1719,6 +1855,264 @@ namespace BMSBT.Controllers
 
 
 
+
+        private const int AllBillsPageSize = 50;
+
+        [HttpGet]
+        public IActionResult AllBills(
+            string? selectedProject,
+            string? selectedBlock,
+            string? selectedMonth,
+            string? selectedYear,
+            string? btNoSearch,
+            int? page)
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+            {
+                return RedirectToAction("Index", "Login");
+            }
+
+            selectedProject = string.IsNullOrWhiteSpace(selectedProject) ? null : selectedProject.Trim();
+            selectedBlock = string.IsNullOrWhiteSpace(selectedBlock) ? null : selectedBlock.Trim();
+            selectedMonth = string.IsNullOrWhiteSpace(selectedMonth) ? null : selectedMonth.Trim();
+            selectedYear = string.IsNullOrWhiteSpace(selectedYear) ? null : selectedYear.Trim();
+            btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
+
+            var projects = _dbContext.CustomersDetails
+                .AsNoTracking()
+                .Where(c => c.Project != null && c.Project.Trim() != "")
+                .Select(c => c.Project!.Trim())
+                .Distinct()
+                .OrderBy(p => p)
+                .ToList();
+
+            var months = new List<string>
+            {
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"
+            };
+
+            var years = _dbContext.ElectricityBills
+                .AsNoTracking()
+                .Where(b => b.BillingYear != null && b.BillingYear.Trim() != "")
+                .Select(b => b.BillingYear!.Trim())
+                .Distinct()
+                .OrderByDescending(y => y)
+                .ToList();
+
+            if (!years.Any())
+            {
+                years = Enumerable.Range(DateTime.Now.Year - 5, 8)
+                    .Select(y => y.ToString())
+                    .Reverse()
+                    .ToList();
+            }
+
+            List<string> blocks = new();
+            if (!string.IsNullOrEmpty(selectedProject))
+            {
+                blocks = _dbContext.CustomersDetails
+                    .AsNoTracking()
+                    .Where(c => c.Project != null
+                                && c.Project.Trim() == selectedProject
+                                && c.Block != null
+                                && c.Block.Trim() != "")
+                    .Select(c => c.Block!.Trim())
+                    .Distinct()
+                    .OrderBy(b => b)
+                    .ToList();
+            }
+
+            ViewBag.Projects = projects;
+            ViewBag.Blocks = blocks;
+            ViewBag.Months = months;
+            ViewBag.Years = years;
+            ViewBag.SelectedProject = selectedProject;
+            ViewBag.SelectedBlock = selectedBlock;
+            ViewBag.SelectedMonth = selectedMonth;
+            ViewBag.SelectedYear = selectedYear;
+            ViewBag.BTNoSearch = btNoSearch;
+
+            var hasBtNo = !string.IsNullOrEmpty(btNoSearch);
+            var hasProject = !string.IsNullOrEmpty(selectedProject);
+            var hasMonth = !string.IsNullOrEmpty(selectedMonth);
+            var hasYear = !string.IsNullOrEmpty(selectedYear);
+            var hasBlock = !string.IsNullOrEmpty(selectedBlock);
+
+            if (!hasBtNo && !hasProject && !hasMonth && !hasYear && !hasBlock)
+            {
+                return View(new StaticPagedList<BillDTO>(Array.Empty<BillDTO>(), 1, AllBillsPageSize, 0));
+            }
+
+            if (!hasBtNo)
+            {
+                if (!hasProject || !hasMonth || !hasYear)
+                {
+                    ViewBag.ErrorMessage = "Select Project, Month and Year to search, or enter BT No only.";
+                    return View(new StaticPagedList<BillDTO>(Array.Empty<BillDTO>(), 1, AllBillsPageSize, 0));
+                }
+            }
+
+            var whereSql = new System.Text.StringBuilder(" WHERE 1=1 ");
+            var parameters = new List<Microsoft.Data.SqlClient.SqlParameter>();
+
+            // BT No search overrides Project / Block / Month / Year
+            if (hasBtNo)
+            {
+                whereSql.Append(" AND b.BTNo LIKE @btNo ");
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@btNo", "%" + btNoSearch + "%"));
+            }
+            else
+            {
+                whereSql.Append(" AND LTRIM(RTRIM(c.Project)) = @project ");
+                whereSql.Append(" AND b.BillingMonth = @month ");
+                whereSql.Append(" AND b.BillingYear = @year ");
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@project", selectedProject));
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@month", selectedMonth));
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@year", selectedYear));
+
+                if (hasBlock)
+                {
+                    whereSql.Append(" AND LTRIM(RTRIM(c.Block)) = @block ");
+                    parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@block", selectedBlock));
+                }
+            }
+
+            var fromSql = @"
+FROM dbo.ElectricityBills b
+INNER JOIN dbo.CustomersDetail c ON b.BTNo = c.BTNo ";
+
+            int pageNumber = page ?? 1;
+            if (pageNumber < 1) pageNumber = 1;
+            int skip = (pageNumber - 1) * AllBillsPageSize;
+
+            var countSql = "SELECT COUNT(1) " + fromSql + whereSql;
+            var dataSql = @"
+SELECT
+    b.uid AS Uid,
+    c.CustomerNo,
+    b.BTNo AS Btno,
+    c.CustomerName,
+    b.BillingMonth,
+    b.BillingYear,
+    b.DueDate,
+    b.PaymentStatus,
+    CAST(b.BillAmountAfterDueDate AS decimal(18,2)) AS BillAmountAfterDueDate,
+    CAST(b.Arrears AS decimal(18,2)) AS Arrears,
+    CAST(b.AmountPaid AS decimal(18,2)) AS AmountPaid,
+    CAST(b.TotalUnit AS decimal(18,2)) AS TotalUnit,
+    CAST(b.BillAmount AS decimal(18,2)) AS BillAmount,
+    CASE
+        WHEN b.TotalUnit IS NULL OR CAST(b.TotalUnit AS decimal(18,4)) = 0 THEN NULL
+        ELSE CAST(b.EnergyCoast AS decimal(18,4)) / CAST(b.TotalUnit AS decimal(18,4))
+    END AS UnitRate
+" + fromSql + whereSql + @"
+ORDER BY c.Project, c.Block, b.BTNo, b.BillingYear DESC, b.BillingMonth
+OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
+
+            var pageParams = parameters
+                .Select(p => new Microsoft.Data.SqlClient.SqlParameter(p.ParameterName, p.Value ?? DBNull.Value))
+                .ToList();
+            pageParams.Add(new Microsoft.Data.SqlClient.SqlParameter("@skip", skip));
+            pageParams.Add(new Microsoft.Data.SqlClient.SqlParameter("@take", AllBillsPageSize));
+
+            var countParams = parameters
+                .Select(p => new Microsoft.Data.SqlClient.SqlParameter(p.ParameterName, p.Value ?? DBNull.Value))
+                .ToList();
+
+            var rows = new List<BillDTO>();
+            int totalCount = 0;
+
+            var connection = _dbContext.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using (var countCmd = connection.CreateCommand())
+                {
+                    countCmd.CommandText = countSql;
+                    foreach (var p in countParams)
+                    {
+                        countCmd.Parameters.Add(p);
+                    }
+                    totalCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                }
+
+                using (var dataCmd = connection.CreateCommand())
+                {
+                    dataCmd.CommandText = dataSql;
+                    foreach (var p in pageParams)
+                    {
+                        dataCmd.Parameters.Add(p);
+                    }
+
+                    using var reader = dataCmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        rows.Add(new BillDTO
+                        {
+                            Uid = reader.GetInt32(reader.GetOrdinal("Uid")),
+                            CustomerNo = reader["CustomerNo"] as string ?? string.Empty,
+                            Btno = reader["Btno"] as string,
+                            CustomerName = reader["CustomerName"] as string,
+                            BillingMonth = reader["BillingMonth"] as string,
+                            BillingYear = reader["BillingYear"] as string,
+                            DueDate = reader["DueDate"] == DBNull.Value ? null : DateOnly.FromDateTime(Convert.ToDateTime(reader["DueDate"])),
+                            PaymentStatus = reader["PaymentStatus"] as string,
+                            BillAmountAfterDueDate = reader["BillAmountAfterDueDate"] == DBNull.Value ? null : Convert.ToDecimal(reader["BillAmountAfterDueDate"]),
+                            Arrears = reader["Arrears"] == DBNull.Value ? null : Convert.ToDecimal(reader["Arrears"]),
+                            AmountPaid = reader["AmountPaid"] == DBNull.Value ? null : Convert.ToDecimal(reader["AmountPaid"]),
+                            TotalUnit = reader["TotalUnit"] == DBNull.Value ? null : Convert.ToDecimal(reader["TotalUnit"]),
+                            BillAmount = reader["BillAmount"] == DBNull.Value ? null : Convert.ToDecimal(reader["BillAmount"]),
+                            UnitRate = reader["UnitRate"] == DBNull.Value ? null : Convert.ToDecimal(reader["UnitRate"])
+                        });
+                    }
+                }
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+
+            var pagedBills = new StaticPagedList<BillDTO>(rows, pageNumber, AllBillsPageSize, totalCount);
+
+            if (pagedBills.TotalItemCount == 0)
+            {
+                ViewBag.ErrorMessage = "No electricity bills found for the selected filters.";
+            }
+
+            return View(pagedBills);
+        }
+
+        [HttpGet]
+        public JsonResult GetBlocksForAllBills(string project)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+            {
+                return Json(new List<string>());
+            }
+
+            var trimProject = project.Trim();
+            var blocks = _dbContext.CustomersDetails
+                .AsNoTracking()
+                .Where(c => c.Project != null
+                            && c.Project.Trim() == trimProject
+                            && c.Block != null
+                            && c.Block.Trim() != "")
+                .Select(c => c.Block!.Trim())
+                .Distinct()
+                .OrderBy(b => b)
+                .ToList();
+
+            return Json(blocks);
+        }
 
         public IActionResult BillReport()
         {

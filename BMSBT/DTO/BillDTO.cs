@@ -90,5 +90,15 @@ namespace BMSBT.DTO
         public decimal? BillSurcharge { get; set; }
 
         public decimal? BillAmountAfterDueDate { get; set; }
+
+        public decimal? BillAmount { get; set; }
+
+        public decimal? Arrears { get; set; }
+
+        public decimal? AmountPaid { get; set; }
+
+        public decimal? TotalUnit { get; set; }
+
+        public decimal? UnitRate { get; set; }
     }
 }

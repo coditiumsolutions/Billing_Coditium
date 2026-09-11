@@ -1,25 +1,341 @@
 ﻿@model BMSBT.Models.ElectricityBill
-
 @{
-    ViewData["Title"] = "Print Electricity Bill";
-    Layout = "~/Views/Shared/_LayoutEBills.cshtml"; // or "_Layout.cshtml"
+    ViewData["Title"] = "Electricity Bill Details";
+    Layout = "~/Views/Shared/_LayoutEBills.cshtml";
+
+    string Fmt(object? value)
+    {
+        if (value == null) return "—";
+        return value switch
+        {
+            DateOnly d => d.ToString("yyyy-MM-dd"),
+            decimal m => m.ToString("0.##"),
+            _ => value.ToString() ?? "—"
+        };
+    }
 }
 
-<h2 class="text-center mb-4">Electricity Bill Details</h2>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
 
-<table class="table table-bordered table-striped">
-    <tr><th>Invoice No</th><td>@Model.InvoiceNo</td></tr>
-    <tr><th>BT No</th><td>@Model.Btno</td></tr>
-    <tr><th>Customer Name</th><td>@Model.CustomerName</td></tr>
-    <tr><th>Billing Month</th><td>@Model.BillingMonth</td></tr>
-    <tr><th>Billing Year</th><td>@Model.BillingYear</td></tr>
-    <tr><th>Bill Amount</th><td>@Model.BillAmount</td></tr>
-    <tr><th>Sector</th><td>@Model.Sector</td></tr>
-    <tr><th>History</th><td>@(Model.History?.Length > 200 ? Model.History.Substring(0, 200) + "..." : Model.History)</td></tr>
-</table>
+<style>
+    .bill-detail-page {
+        max-width: 1200px;
+    }
 
-<div class="text-center mt-4">
-    <button class="btn btn-primary" onclick="window.print()">Print</button>
-    <a asp-action="PayBills" asp-controller="EBillU" class="btn btn-secondary">Back</a>
+    .bill-detail-page h4 {
+        margin-bottom: 1rem;
+        color: #000;
+        font-weight: 400;
+    }
+
+    .bill-detail-card {
+        padding: 1rem 1.25rem;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background-color: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .bill-detail-card .form-row-pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        column-gap: 0.75rem;
+        row-gap: 0.35rem;
+        margin-bottom: 0;
+        padding: 0.55rem 0.35rem;
+        border-bottom: 1px solid #e2e8f0;
+        background-color: #fff;
+    }
+
+    .bill-detail-card .form-row-pair:nth-child(even) {
+        background-color: #f3f7fb;
+    }
+
+    .bill-detail-card .form-label-col {
+        flex: 0 0 10%;
+        max-width: 10%;
+        font-weight: 700;
+        font-size: 0.75rem;
+        color: #000;
+        margin-bottom: 0;
+        white-space: nowrap;
+        padding-top: 0.1rem;
+    }
+
+    .bill-detail-card .form-field-col {
+        flex: 0 0 20%;
+        max-width: 20%;
+        color: #0056b3;
+        font-weight: 400;
+        font-size: 0.875rem;
+        word-break: break-word;
+    }
+
+    .bill-detail-card .form-row-full {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        padding: 0.55rem 0.35rem;
+        border-bottom: 1px solid #e2e8f0;
+        background-color: #fff;
+    }
+
+    .bill-detail-card .form-row-full:nth-child(even) {
+        background-color: #f3f7fb;
+    }
+
+    .bill-detail-card .form-row-full .form-label-col {
+        flex: 0 0 10%;
+        max-width: 10%;
+    }
+
+    .bill-detail-card .form-row-full .form-field-col {
+        flex: 0 0 90%;
+        max-width: 90%;
+    }
+
+    .bill-detail-actions {
+        display: flex;
+        justify-content: center;
+        gap: 0.75rem;
+        margin-top: 1rem;
+        padding-top: 0.75rem;
+    }
+
+    .btn-bill {
+        min-width: 110px;
+        padding: 0.3rem 0.9rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        border-radius: 4px;
+        font-weight: 400;
+        border: 1px solid transparent;
+    }
+
+    .btn-bill-primary {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+    }
+
+    .btn-bill-primary:hover,
+    .btn-bill-primary:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+        text-decoration: none;
+    }
+
+    .btn-bill-secondary {
+        background-color: #fff;
+        border-color: #00203F;
+        color: #00203F;
+    }
+
+    .btn-bill-secondary:hover,
+    .btn-bill-secondary:focus {
+        background-color: #f1f5f9;
+        border-color: #00203F;
+        color: #00203F;
+        text-decoration: none;
+    }
+
+    @@media print {
+        .bill-detail-actions,
+        .sidebar,
+        .navbar,
+        .navbar1-top,
+        .navbar2-top,
+        .navbar3-top {
+            display: none !important;
+        }
+
+        .bill-detail-card {
+            box-shadow: none;
+            border: none;
+        }
+    }
+
+    @@media (max-width: 992px) {
+        .bill-detail-card .form-label-col {
+            flex: 0 0 14%;
+            max-width: 14%;
+        }
+
+        .bill-detail-card .form-field-col {
+            flex: 0 0 30%;
+            max-width: 30%;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .bill-detail-card .form-label-col,
+        .bill-detail-card .form-field-col,
+        .bill-detail-card .form-row-full .form-label-col,
+        .bill-detail-card .form-row-full .form-field-col {
+            flex: 0 0 100%;
+            max-width: 100%;
+        }
+    }
+</style>
+
+<div class="bill-detail-page">
+    <h4>Electricity Bill Details</h4>
+
+    <div class="bill-detail-card">
+        <div class="form-row-pair">
+            <div class="form-label-col">BT No</div>
+            <div class="form-field-col">@Fmt(Model.Btno)</div>
+            <div class="form-label-col">Energy Cost</div>
+            <div class="form-field-col">@Fmt(Model.EnergyCoast)</div>
+            <div class="form-label-col">Current Bill</div>
+            <div class="form-field-col">@Fmt(Model.CurrentBill)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Bill-Total</div>
+            <div class="form-field-col">@Fmt(Model.BillAmount)</div>
+            <div class="form-label-col">OPC</div>
+            <div class="form-field-col">@Fmt(Model.Opc)</div>
+            <div class="form-label-col">GST</div>
+            <div class="form-field-col">@Fmt(Model.Gst)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">PTV Fee</div>
+            <div class="form-field-col">@Fmt(Model.Ptvfee)</div>
+            <div class="form-label-col">Further Tax</div>
+            <div class="form-field-col">@Fmt(Model.Furthertax)</div>
+            <div class="form-label-col">FPA Charges</div>
+            <div class="form-field-col">@Fmt(Model.FPACHARGES)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Arrears</div>
+            <div class="form-field-col">@Fmt(Model.Arrears)</div>
+            <div class="form-label-col">Bill In Due Date</div>
+            <div class="form-field-col">@Fmt(Model.BillAmountInDueDate)</div>
+            <div class="form-label-col">Surcharge</div>
+            <div class="form-field-col">@Fmt(Model.BillSurcharge)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Late-Bill</div>
+            <div class="form-field-col">@Fmt(Model.BillAmountAfterDueDate)</div>
+            <div class="form-label-col">Customer Name</div>
+            <div class="form-field-col">@Fmt(Model.CustomerName)</div>
+            <div class="form-label-col">Billing Month</div>
+            <div class="form-field-col">@Fmt(Model.BillingMonth)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Billing Year</div>
+            <div class="form-field-col">@Fmt(Model.BillingYear)</div>
+            <div class="form-label-col">UID</div>
+            <div class="form-field-col">@Fmt(Model.Uid)</div>
+            <div class="form-label-col">Invoice No</div>
+            <div class="form-field-col">@Fmt(Model.InvoiceNo)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Customer No</div>
+            <div class="form-field-col">@Fmt(Model.CustomerNo)</div>
+            <div class="form-label-col">Sector</div>
+            <div class="form-field-col">@Fmt(Model.Sector)</div>
+            <div class="form-label-col">Block</div>
+            <div class="form-field-col">@Fmt(Model.Block)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Meter Type</div>
+            <div class="form-field-col">@Fmt(Model.MeterType)</div>
+            <div class="form-label-col">Meter No</div>
+            <div class="form-field-col">@Fmt(Model.MeterNo)</div>
+            <div class="form-label-col">Billing Date</div>
+            <div class="form-field-col">@Fmt(Model.BillingDate)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Reading Date</div>
+            <div class="form-field-col">@Fmt(Model.ReadingDate)</div>
+            <div class="form-label-col">Issue Date</div>
+            <div class="form-field-col">@Fmt(Model.IssueDate)</div>
+            <div class="form-label-col">Due Date</div>
+            <div class="form-field-col">@Fmt(Model.DueDate)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Valid Date</div>
+            <div class="form-field-col">@Fmt(Model.ValidDate)</div>
+            <div class="form-label-col">Prev Reading 1</div>
+            <div class="form-field-col">@Fmt(Model.PreviousReading1)</div>
+            <div class="form-label-col">Curr Reading 1</div>
+            <div class="form-field-col">@Fmt(Model.CurrentReading1)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Difference 1</div>
+            <div class="form-field-col">@Fmt(Model.Difference1)</div>
+            <div class="form-label-col">Prev Reading 2</div>
+            <div class="form-field-col">@Fmt(Model.PreviousReading2)</div>
+            <div class="form-label-col">Curr Reading 2</div>
+            <div class="form-field-col">@Fmt(Model.CurrentReading2)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Difference 2</div>
+            <div class="form-field-col">@Fmt(Model.Difference2)</div>
+            <div class="form-label-col">Prev Solar</div>
+            <div class="form-field-col">@Fmt(Model.PreviousSolarReading)</div>
+            <div class="form-label-col">Curr Solar</div>
+            <div class="form-field-col">@Fmt(Model.CurrentSolarReading)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Diff Solar</div>
+            <div class="form-field-col">@Fmt(Model.DifferenceSolar)</div>
+            <div class="form-label-col">TUnit</div>
+            <div class="form-field-col">@Fmt(Model.TotalUnit)</div>
+            <div class="form-label-col">Pay-Status</div>
+            <div class="form-field-col">@Fmt(Model.PaymentStatus)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Bill-Paid</div>
+            <div class="form-field-col">@Fmt(Model.AmountPaid)</div>
+            <div class="form-label-col">Payment Date</div>
+            <div class="form-field-col">@Fmt(Model.PaymentDate)</div>
+            <div class="form-label-col">Payment Method</div>
+            <div class="form-field-col">@Fmt(Model.PaymentMethod)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Bank Detail</div>
+            <div class="form-field-col">@Fmt(Model.BankDetail)</div>
+            <div class="form-label-col">Last Updated</div>
+            <div class="form-field-col">@Fmt(Model.LastUpdated)</div>
+            <div class="form-label-col">Created By</div>
+            <div class="form-field-col">@Fmt(Model.CreatedBy)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Created On</div>
+            <div class="form-field-col">@Fmt(Model.CreateOn)</div>
+            <div class="form-label-col"></div>
+            <div class="form-field-col"></div>
+            <div class="form-label-col"></div>
+            <div class="form-field-col"></div>
+        </div>
+
+        <div class="form-row-full">
+            <div class="form-label-col">History</div>
+            <div class="form-field-col">@Fmt(Model.History)</div>
+        </div>
+
+        <div class="bill-detail-actions">
+            <button type="button" class="btn btn-bill btn-bill-primary" onclick="window.print()">Print</button>
+            <a asp-action="AllBills" asp-controller="EBillU" class="btn btn-bill btn-bill-secondary">Back</a>
+        </div>
+    </div>
 </div>
-

@@ -548,6 +548,7 @@ namespace BMSBT.Controllers
                     model.CustomerNo = customer.CustomerNo;
                     model.TarrifName = customer.TariffName;
                     model.MeterType = customer.MeterType;
+                    ViewBag.CustomerName = customer.CustomerName ?? "";
 
                     // Prefill previous reading from last saved present reading for this BTNo
                     var lastReading = _context.ReadingSheets
@@ -570,6 +571,7 @@ namespace BMSBT.Controllers
         public IActionResult CreateReading(ReadingSheet model)
         {
             PopulateReadingDropdowns();
+            SetCustomerNameDisplay(model.Btno);
 
             if (string.IsNullOrWhiteSpace(model.Btno) ||
                 string.IsNullOrWhiteSpace(model.Month) ||
@@ -631,7 +633,22 @@ namespace BMSBT.Controllers
             _context.SaveChanges();
 
             TempData["SuccessMessage"] = $"Reading saved for BT No {model.Btno} ({model.Month} {model.Year}).";
-            return RedirectToAction(nameof(AddReading));
+            return RedirectToAction("GenerateBill", "SGCustomers");
+        }
+
+        private void SetCustomerNameDisplay(string? btno)
+        {
+            ViewBag.CustomerName = "";
+            if (string.IsNullOrWhiteSpace(btno))
+            {
+                return;
+            }
+
+            var customer = _context.CustomersDetails.FirstOrDefault(c => c.Btno == btno);
+            if (customer != null)
+            {
+                ViewBag.CustomerName = customer.CustomerName ?? "";
+            }
         }
 
         private void PopulateReadingDropdowns()

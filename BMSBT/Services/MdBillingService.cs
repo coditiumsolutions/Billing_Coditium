@@ -13,7 +13,7 @@ public class MdBillResult
 
 /// <summary>
 /// Bill generation service that implements the full pipeline
-/// documented in BillingLogic/ResidentialBillLogic.md (ported from IBM Notes).
+/// documented in MaintenanceLogic/ResidentialBillLogic.md (ported from IBM Notes).
 /// Phases: VerifyProcess → PreviousBill → GenerateBill → CalculateBill
 /// </summary>
 public interface IMdBillingService

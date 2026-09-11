@@ -98,46 +98,14 @@ a {
                         </a>
                     </li>
 
-                    <!-- Bill Payments with collapsible internal links -->
-                    <li class="nav-item">
-                        <a class="nav-link d-flex justify-content-between align-items-center"
-                           data-toggle="collapse"
-                           href="#billPaymentsSubMenu"
-                           role="button"
-                           aria-expanded="false"
-                           aria-controls="billPaymentsSubMenu">
-                            <span>
-                                <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
-                                &nbsp; Bill Payments
-                            </span>
-                            <i class="fas fa-chevron-down twistee-caret"></i>
+                    <li>
+                        <a asp-controller="EBillU" asp-action="AllBills">
+                            <i class='fas fa-list-alt' style="color: yellowgreen; font-size: 14px;"></i>
+                            All Bills
                         </a>
-
-                        <div class="collapse" id="billPaymentsSubMenu">
-                            <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a asp-controller="EBillU" asp-action="PayBills">
-                                        <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Pay Bill(s)
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="EBillU" asp-action="PaidDetails">
-                                        <i class="fas fa-file-alt" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Paid Detail
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="BillPayment" asp-action="PaymentForm">
-                                        <i class="fas fa-barcode" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Pay Barcode
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
                     </li>
 
-                    <!-- Printing with collapsible internal links -->
+                    <!-- Bill Prints with collapsible internal links -->
                     <li class="nav-item">
                         <a class="nav-link d-flex justify-content-between align-items-center"
                            data-toggle="collapse"
@@ -147,7 +115,7 @@ a {
                            aria-controls="printingSubMenu">
                             <span>
                                 <i class="fas fa-print" style="color: yellowgreen; font-size: 14px;"></i>
-                                &nbsp; Printing
+                                &nbsp; Bill Prints
                             </span>
                             <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
@@ -182,6 +150,45 @@ a {
                                     <a asp-controller="EBillU" asp-action="EBillNetMeter">
                                         <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
                                         Print Bills Net
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </li>
+
+                    <!-- Bill Payments with collapsible internal links -->
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#billPaymentsSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="billPaymentsSubMenu">
+                            <span>
+                                <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
+                                &nbsp; Bill Payments
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
+                        </a>
+
+                        <div class="collapse" id="billPaymentsSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="EBillU" asp-action="PayBills">
+                                        <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Pay Bill(s)
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="EBillU" asp-action="PaidDetails">
+                                        <i class="fas fa-file-alt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Paid Detail
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="BillPayment" asp-action="PaymentForm">
+                                        <i class="fas fa-barcode" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Pay Barcode
                                     </a>
                                 </li>
                             </ul>
@@ -280,12 +287,6 @@ a {
 
                         <div class="collapse" id="twisteeSubMenuSettingsEBill">
                             <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a asp-controller="ReadingSheet" asp-action="ReadingDetails">
-                                        <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Reading
-                                    </a>
-                                </li>
                                 <li>
                                     <a asp-controller="Tariff" asp-action="Index">
                                         <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>

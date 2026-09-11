@@ -25,7 +25,7 @@ public class BillingLogicReaderService : IBillingLogicReader
             _ => throw new ArgumentException("Unsupported billing category. Use Residential or Commercial.")
         };
 
-        var filePath = Path.Combine(_environment.ContentRootPath, "BillingLogic", fileName);
+        var filePath = Path.Combine(_environment.ContentRootPath, "MaintenanceLogic", fileName);
         if (!File.Exists(filePath))
         {
             throw new FileNotFoundException($"Billing logic file not found for category '{billingCategory}'.", filePath);

@@ -4,224 +4,199 @@
     ViewData["Title"] = "Operator setup";
     Layout = "~/Views/Shared/_LayoutSetup.cshtml";
     var rows = Model ?? Enumerable.Empty<OperatorsSetup>();
+    var editUrlBase = Url.Action("Edit", "OperatorSetup");
+    var deleteUrlBase = Url.Action("Delete", "OperatorSetup");
 }
 
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+
 <style>
-    .cm-detail-page {
-        --cm-surface: #ffffff;
-        --cm-heading: #0f172a;
-        --cm-border: #e2e8f0;
-        --cm-row-odd: #fafbfc;
-        --cm-row-even: #ffffff;
-        --cm-row-hover: #eef6ff;
-        font-size: 0.9375rem;
-        line-height: 1.45;
-        color: #334155;
-        padding-top: 0.35rem;
-        padding-bottom: 1rem;
-    }
-
-    .cm-detail-card {
-        background: var(--cm-surface);
-        border: 1px solid var(--cm-border);
-        border-radius: 10px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
-        overflow: hidden;
-        margin-bottom: 0.75rem;
-    }
-
-    .cm-detail-card .card-header {
-        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-        border-bottom: 1px solid var(--cm-border);
-        padding: 0.5rem 1rem;
-    }
-
-    .cm-detail-card .card-header .cm-header-name {
-        font-size: 1rem;
-        font-weight: 600;
-        color: var(--cm-heading);
-        margin: 0;
-    }
-
-    .cm-badge-soft {
-        display: inline-block;
-        padding: 0.12rem 0.45rem;
-        border-radius: 4px;
-        font-size: 0.7rem;
-        font-weight: 600;
-        background: #e8f1ff;
-        color: #1e40af;
-        vertical-align: middle;
-    }
-
-    .cm-table-wrap {
-        border-radius: 6px;
-        border: 1px solid var(--cm-border);
-        overflow: hidden;
-        margin: 0.5rem 0.75rem 0.75rem;
-    }
-
-    .cm-operator-table {
-        width: 100%;
-        margin-bottom: 0;
-        border-collapse: collapse;
-    }
-
-    .cm-operator-table thead th {
-        background: #f1f5f9;
-        color: #475569;
-        font-weight: 600;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        padding: 0.65rem 0.5rem;
-        border-bottom: 1px solid var(--cm-border);
-        vertical-align: middle;
-        border-top: none;
-        white-space: nowrap;
-    }
-
-    .cm-operator-table tbody td {
-        padding: 0.5rem 0.5rem;
-        border-bottom: 1px solid var(--cm-border);
-        vertical-align: middle;
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
         font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
     }
 
-    .cm-operator-table tbody tr:nth-child(even) {
-        background: var(--cm-row-odd);
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
     }
 
-    .cm-operator-table tbody tr:hover {
-        background: var(--cm-row-hover) !important;
-    }
-
-    .cm-operator-table tbody tr:last-child td {
-        border-bottom: none;
-    }
-
-    .cm-card-footer-actions {
-        background: #f8fafc;
-        border-top: 1px solid var(--cm-border);
-        padding: 0.65rem 1rem;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .cm-card-footer-actions .btn-group-actions .btn {
-        border-radius: 6px;
-        font-weight: 500;
-        font-size: 0.875rem;
-        padding: 0.4rem 0.75rem;
-        display: inline-flex;
-        align-items: center;
-        margin-left: 0.25rem;
-        margin-bottom: 0.25rem;
-    }
-
-    .cm-card-footer-actions .btn-group-actions .btn i {
-        font-size: 0.9rem;
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
     }
 </style>
 
-<div class="container-fluid cm-detail-page px-2 px-md-2">
-    @if (TempData["SuccessMessage"] is string successMsg)
-    {
-        <div class="alert alert-success alert-dismissible fade show mb-2" role="alert">
-            @successMsg
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-        </div>
-    }
-    @if (TempData["ErrorMessage"] is string errMsg)
-    {
-        <div class="alert alert-danger alert-dismissible fade show mb-2" role="alert">
-            @errMsg
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-        </div>
-    }
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+        @successMsg
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    </div>
+}
+@if (TempData["ErrorMessage"] is string errMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+        @errMsg
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    </div>
+}
 
-    <div class="card cm-detail-card shadow-sm border-0">
-        <div class="card-header d-flex flex-wrap align-items-center justify-content-between">
-            <p class="cm-header-name mb-0">
-                <i class="fas fa-user-cog mr-1 text-muted" aria-hidden="true"></i> Operator setup
-                <span class="cm-badge-soft ml-2">@rows.Count() operator(s)</span>
-            </p>
-            <a asp-action="Create" class="btn btn-primary btn-sm mt-2 mt-md-0">
-                <i class="fas fa-plus mr-1" aria-hidden="true"></i> Add operator
-            </a>
-        </div>
-
-        <div class="card-body p-0 border-top">
-            <div class="table-responsive cm-table-wrap mx-md-2">
-                <table class="table table-sm mb-0 cm-operator-table">
-                    <thead>
-                        <tr>
-                            <th>Operator ID</th>
-                            <th>Operator name</th>
-                            <th>Billing month</th>
-                            <th>Billing year</th>
-                            <th>Bank name</th>
-                            <th>Issue date</th>
-                            <th>Due date</th>
-                            <th>FPA rate</th>
-                            <th style="width: 9rem;">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in rows)
-                        {
-                            <tr>
-                                <td>@item.OperatorID</td>
-                                <td>@item.OperatorName</td>
-                                <td>@item.BillingMonth</td>
-                                <td>@item.BillingYear</td>
-                                <td>@item.BankName</td>
-                                <td>@item.IssueDate?.ToString("yyyy-MM-dd")</td>
-                                <td>@item.DueDate?.ToString("yyyy-MM-dd")</td>
-                                <td>@item.FPARate1</td>
-                                <td>
-                                    <a asp-action="Edit" asp-route-id="@item.Uid" class="btn btn-sm btn-outline-primary" title="Edit">
-                                        <i class="fas fa-edit" aria-hidden="true"></i><span class="d-none d-lg-inline"> Edit</span>
-                                    </a>
-                                    <a asp-action="Delete" asp-route-id="@item.Uid" class="btn btn-sm btn-outline-danger" title="Delete">
-                                        <i class="fas fa-trash-alt" aria-hidden="true"></i><span class="d-none d-lg-inline"> Delete</span>
-                                    </a>
-                                </td>
-                            </tr>
-                        }
-                        @if (!rows.Any())
-                        {
-                            <tr>
-                                <td colspan="9" class="text-center text-muted py-4">No operators configured yet. Use Add operator to create one.</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="cm-card-footer-actions">
-            <small class="text-muted mb-0 d-none d-sm-block pr-2">
-                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Billing month and year here are used when generating maintenance bills.
-            </small>
-            <div class="btn-group-actions btn-group flex-wrap justify-content-end" role="group" aria-label="Related">
-                <a class="btn btn-outline-dark"
-                   asp-controller="MaintenanceNew" asp-action="CustomersMaintenance"
-                   title="Maintenance customers">
-                    <i class="fas fa-users" aria-hidden="true"></i><span class="d-none d-sm-inline"> Customers</span>
-                </a>
-                <a class="btn btn-outline-secondary"
-                   asp-controller="MaintenanceNew" asp-action="GenerateBill"
-                   title="Generate bills">
-                    <i class="fas fa-file-invoice" aria-hidden="true"></i><span class="d-none d-sm-inline"> Generate</span>
-                </a>
-            </div>
-        </div>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <span class="fw-bold text-primary">Operator setup</span>
+        <span class="text-muted">| @rows.Count() operator(s)</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Create" class="btn btn-theme" style="min-width:120px">
+            <i class="fas fa-plus mr-1" aria-hidden="true"></i> Add operator
+        </a>
+        <button type="button" id="btnEditSelected" class="btn btn-theme" style="min-width:120px" disabled>
+            <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
+        </button>
+        <button type="button" id="btnDeleteSelected" class="btn btn-theme" style="min-width:120px" disabled>
+            <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> Delete
+        </button>
     </div>
 </div>
+
+<div class="table-responsive">
+    <table class="table table-bordered table-striped mb-0">
+        <thead class="table-light">
+            <tr>
+                <th style="width:40px"></th>
+                <th>Operator ID</th>
+                <th>Operator name</th>
+                <th>Billing month</th>
+                <th>Billing year</th>
+                <th>Bank name</th>
+                <th>Issue date</th>
+                <th>Due date</th>
+                <th>FPA rate</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (rows.Any())
+            {
+                @foreach (var item in rows)
+                {
+                    <tr style="cursor: pointer;" onclick="selectOperatorRow(this)">
+                        <td>
+                            <input type="radio"
+                                   name="selectedOperator"
+                                   class="operator-radio"
+                                   value="@item.Uid"
+                                   title="Select this operator" />
+                        </td>
+                        <td>@item.OperatorID</td>
+                        <td>@item.OperatorName</td>
+                        <td>@item.BillingMonth</td>
+                        <td>@item.BillingYear</td>
+                        <td>@item.BankName</td>
+                        <td>@item.IssueDate?.ToString("yyyy-MM-dd")</td>
+                        <td>@item.DueDate?.ToString("yyyy-MM-dd")</td>
+                        <td>@item.FPARate1</td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="9" class="text-center text-muted py-4">
+                        No operators configured yet. Use Add operator to create one.
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+    <div class="text-muted small">
+        Select one operator, then use Edit or Delete. Billing month and year here are used when generating maintenance bills.
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-theme"
+           asp-controller="MaintenanceNew" asp-action="CustomersMaintenance"
+           title="Maintenance customers"
+           style="min-width:120px">
+            <i class="fas fa-users mr-1" aria-hidden="true"></i> Customers
+        </a>
+        <a class="btn btn-theme"
+           asp-controller="MaintenanceNew" asp-action="GenerateBill"
+           title="Generate bills"
+           style="min-width:120px">
+            <i class="fas fa-file-invoice mr-1" aria-hidden="true"></i> Generate
+        </a>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var editUrlBase = '@editUrlBase';
+        var deleteUrlBase = '@deleteUrlBase';
+        var btnEdit = document.getElementById('btnEditSelected');
+        var btnDelete = document.getElementById('btnDeleteSelected');
+
+        function getSelectedId() {
+            var selected = document.querySelector('input[name="selectedOperator"]:checked');
+            return selected ? selected.value : null;
+        }
+
+        function updateActionButtons() {
+            var hasSelection = !!getSelectedId();
+            btnEdit.disabled = !hasSelection;
+            btnDelete.disabled = !hasSelection;
+        }
+
+        window.selectOperatorRow = function (row) {
+            var radio = row.querySelector('input.operator-radio');
+            if (!radio) return;
+            radio.checked = true;
+            updateActionButtons();
+        };
+
+        document.querySelectorAll('input.operator-radio').forEach(function (radio) {
+            radio.addEventListener('click', function (e) {
+                e.stopPropagation();
+                updateActionButtons();
+            });
+            radio.addEventListener('change', updateActionButtons);
+        });
+
+        btnEdit.addEventListener('click', function () {
+            var id = getSelectedId();
+            if (!id) {
+                alert('Select an operator first.');
+                return;
+            }
+            window.location.href = editUrlBase + '/' + encodeURIComponent(id);
+        });
+
+        btnDelete.addEventListener('click', function () {
+            var id = getSelectedId();
+            if (!id) {
+                alert('Select an operator first.');
+                return;
+            }
+            window.location.href = deleteUrlBase + '/' + encodeURIComponent(id);
+        });
+
+        updateActionButtons();
+    })();
+</script>
