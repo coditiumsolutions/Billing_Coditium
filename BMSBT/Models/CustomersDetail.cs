@@ -60,6 +60,9 @@ public partial class CustomersDetail
     [Display(Name = "Tariff Name")]
     public string TariffName { get; set; } = null!;
 
+    [Display(Name = "Tariff Type")]
+    public string? TariffType { get; set; }
+
     [Display(Name = "Bank No")]
     public string? BankNo { get; set; }
 

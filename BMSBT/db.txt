@@ -1,4 +1,4 @@
-# Version: 1.1 | UpdatedAt: 01/08/2026
+# Version: 1.2 | UpdatedAt: 12/09/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -110,6 +110,7 @@ dbo.CustomersDetail
 - Project: varchar(100) NULL
 - SubProject: varchar(100) NULL
 - TariffName: varchar(100) NULL
+- TariffType: varchar(100) NULL
 - BankNo: varchar(50) NULL
 - BTNoMaintenance: varchar(30) NULL
 - Category: varchar(150) NULL

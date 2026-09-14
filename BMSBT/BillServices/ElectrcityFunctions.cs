@@ -36,11 +36,21 @@ namespace BMSBT.BillServices
 
 
 
-            // Duplication check against comparison table (testing target)
-            bool billAlreadyExists = dbContext.EBillComparisons.Any(b =>
-              b.Btno == customer.Btno &&
-              b.BillingMonth == currentBillingMonth &&
-              b.BillingYear == currentBillingYear);
+            bool isNetMeter = string.Equals(
+                (customer.TariffType ?? string.Empty).Trim(),
+                "Net Meter",
+                StringComparison.OrdinalIgnoreCase);
+
+            // Duplication check: Net Meter → ElectricityBillsNetMeter; else → EBill_Comparison
+            bool billAlreadyExists = isNetMeter
+                ? dbContext.ElectricityBillsNetMeters.Any(b =>
+                    b.Btno == customer.Btno &&
+                    b.BillingMonth == currentBillingMonth &&
+                    b.BillingYear == currentBillingYear)
+                : dbContext.EBillComparisons.Any(b =>
+                    b.Btno == customer.Btno &&
+                    b.BillingMonth == currentBillingMonth &&
+                    b.BillingYear == currentBillingYear);
 
             if (billAlreadyExists)
             {
@@ -52,36 +62,73 @@ namespace BMSBT.BillServices
 
 
             // Arrear Calcukation Here 
-            int billsCount = dbContext.ElectricityBills.Count(b => b.Btno == customer.Btno);
-            if (billsCount > 0)
+            if (isNetMeter)
             {
-                var previousBill = dbContext.ElectricityBills.FirstOrDefault(b =>
-                    b.Btno == customer.Btno &&
-                    b.BillingMonth == PreviousMonth &&
-                    b.BillingYear == previousYear);
-
-                if (previousBill != null)
+                int nmBillsCount = dbContext.ElectricityBillsNetMeters.Count(b => b.Btno == customer.Btno);
+                if (nmBillsCount > 0)
                 {
-                    var billStatus = previousBill.PaymentStatus;
-                    if (billStatus == "Partially Paid" || billStatus=="partially paid")
-                    { 
-                      arrears = Convert.ToDouble(previousBill.BillAmountInDueDate) - Convert.ToDouble(previousBill.AmountPaid); 
-                    }
-                   
-                    else if (billStatus == "UnPaid" || billStatus== "unpaid")
+                    var previousNmBill = dbContext.ElectricityBillsNetMeters.FirstOrDefault(b =>
+                        b.Btno == customer.Btno &&
+                        b.BillingMonth == PreviousMonth &&
+                        b.BillingYear == previousYear);
+
+                    if (previousNmBill != null)
                     {
-                        arrears = Convert.ToDouble(previousBill.BillAmountAfterDueDate) ;
+                        var billStatus = previousNmBill.PaymentStatus;
+                        if (billStatus == "Partially Paid" || billStatus == "partially paid")
+                        {
+                            arrears = Convert.ToDouble(previousNmBill.BillAmountInDueDate) - Convert.ToDouble(previousNmBill.AmountPaid);
+                        }
+                        else if (billStatus == "UnPaid" || billStatus == "unpaid")
+                        {
+                            arrears = Convert.ToDouble(previousNmBill.BillAmountAfterDueDate);
+                        }
+                        else
+                        {
+                            arrears = 0;
+                        }
                     }
                     else
                     {
-                        arrears = 0;
+                        return SetGenerationFailure(customer,
+                            $"No bill found for {PreviousMonth} {previousYear}.",
+                            $"No previous bill found for {PreviousMonth} {previousYear} for customer {customer.CustomerName}.");
                     }
                 }
-                else
+            }
+            else
+            {
+                int billsCount = dbContext.ElectricityBills.Count(b => b.Btno == customer.Btno);
+                if (billsCount > 0)
                 {
-                    return SetGenerationFailure(customer,
-                        $"No bill found for {PreviousMonth} {previousYear}.",
-                        $"No previous bill found for {PreviousMonth} {previousYear} for customer {customer.CustomerName}.");
+                    var previousBill = dbContext.ElectricityBills.FirstOrDefault(b =>
+                        b.Btno == customer.Btno &&
+                        b.BillingMonth == PreviousMonth &&
+                        b.BillingYear == previousYear);
+
+                    if (previousBill != null)
+                    {
+                        var billStatus = previousBill.PaymentStatus;
+                        if (billStatus == "Partially Paid" || billStatus == "partially paid")
+                        {
+                            arrears = Convert.ToDouble(previousBill.BillAmountInDueDate) - Convert.ToDouble(previousBill.AmountPaid);
+                        }
+
+                        else if (billStatus == "UnPaid" || billStatus == "unpaid")
+                        {
+                            arrears = Convert.ToDouble(previousBill.BillAmountAfterDueDate);
+                        }
+                        else
+                        {
+                            arrears = 0;
+                        }
+                    }
+                    else
+                    {
+                        return SetGenerationFailure(customer,
+                            $"No bill found for {PreviousMonth} {previousYear}.",
+                            $"No previous bill found for {PreviousMonth} {previousYear} for customer {customer.CustomerName}.");
+                    }
                 }
             }
 
@@ -147,28 +194,48 @@ namespace BMSBT.BillServices
 
 
             // FPA LOGIC HERE 
-            var fpaBills = dbContext.ElectricityBills
-                .Where(b => b.Btno == customer.Btno &&
-                       b.BillingMonth == FPAMONTH1 && b.BillingYear == FPAYEAR1)
-                .ToList();
-           
-            var fpabill1 = fpaBills.FirstOrDefault(b => b.BillingMonth == FPAMONTH1 && b.BillingYear == FPAYEAR1);
-            
-            // Handle not found cases
-            if (fpabill1 == null)
+            decimal? fpaTotalUnit;
+            if (isNetMeter)
             {
-                string missingMonths = $"FPA Month 1: {FPAMONTH1} ";
-                return SetGenerationFailure(customer,
-                    $"Bill for FPA not found for: {missingMonths}",
-                    $"Bill for FPA not found for: {missingMonths}");
+                var fpaNmBill = dbContext.ElectricityBillsNetMeters.FirstOrDefault(b =>
+                    b.Btno == customer.Btno &&
+                    b.BillingMonth == FPAMONTH1 &&
+                    b.BillingYear == FPAYEAR1);
+
+                if (fpaNmBill == null)
+                {
+                    string missingMonths = $"FPA Month 1: {FPAMONTH1} ";
+                    return SetGenerationFailure(customer,
+                        $"Bill for FPA not found for: {missingMonths}",
+                        $"Bill for FPA not found for: {missingMonths}");
+                }
+                fpaTotalUnit = fpaNmBill.TotalUnit;
+            }
+            else
+            {
+                var fpaBills = dbContext.ElectricityBills
+                    .Where(b => b.Btno == customer.Btno &&
+                           b.BillingMonth == FPAMONTH1 && b.BillingYear == FPAYEAR1)
+                    .ToList();
+
+                var fpabill1 = fpaBills.FirstOrDefault(b => b.BillingMonth == FPAMONTH1 && b.BillingYear == FPAYEAR1);
+
+                if (fpabill1 == null)
+                {
+                    string missingMonths = $"FPA Month 1: {FPAMONTH1} ";
+                    return SetGenerationFailure(customer,
+                        $"Bill for FPA not found for: {missingMonths}",
+                        $"Bill for FPA not found for: {missingMonths}");
+                }
+                fpaTotalUnit = fpabill1.TotalUnit;
             }
 
             // Calculation for FPA 1
             double FPACHAR1 = 0;
             double FPACHAR2 = 0;
-            if (fpabill1.TotalUnit > 50)
+            if (fpaTotalUnit > 50)
             {
-                double one1 = Math.Round(Convert.ToDouble(fpabill1.TotalUnit) * Convert.ToDouble(FPARATE1), 0);   
+                double one1 = Math.Round(Convert.ToDouble(fpaTotalUnit) * Convert.ToDouble(FPARATE1), 0);   
                 double two1 = Math.Round((one1 * 1.5) / 100, 0);            
                 double three1 = Math.Round((one1 + two1) * 0.18, 0);       
                 FPACHAR1 = one1 + two1 + three1;                           
@@ -245,63 +312,110 @@ namespace BMSBT.BillServices
             }
 
 
-            // Create the new bill in EBill_Comparison (testing / comparison — not ElectricityBills)
-            var newBill = new EBillComparison
-            {
-                CustomerNo = customer.CustomerNo,
-                Btno = customer.Btno,
-                BillingMonth = currentBillingMonth,
-                BillingYear = currentBillingYear,
-                EnergyCoast = Convert.ToInt32(EnergyCoast),
-                CurrentBill = Math.Round(Convert.ToDecimal(BillCost)),
-                BillAmountInDueDate = RoundToNearestTen(Convert.ToDecimal(BillCost) + Convert.ToDecimal(arrears)),
-                BillSurcharge = (int?)surcharge,
-                BillAmountAfterDueDate = RoundToNearestTen(Convert.ToDecimal(BillCost) + Convert.ToDecimal(surcharge) + Convert.ToDecimal(arrears)),
-
-                CustomerName = customer.CustomerName,
-                IssueDate = IssueDate,
-                DueDate = DueDate,
-                ValidDate = ValidDate,
-                MeterType = customer.MeterType,
-                MeterNo = customer.MeterNo,
-                Sector = customer.Sector,
-                Block = customer.Block,
-                Opc = Convert.ToDecimal(opc),
-                Ptvfee = Convert.ToDecimal(ptvFee),
-                Furthertax = Convert.ToDecimal(furtherTax),
-                Gst = Convert.ToDecimal(calcgst),
-                PreviousReading1 = reading.Previous1,
-                CurrentReading1 = reading.Present1,
-                PreviousReading2 = reading.Previous2,
-                CurrentReading2 = reading.Present2,
-                PreviousSolarReading = reading.Previous3,
-                CurrentSolarReading = reading.Present3,
-                Difference1 = unitDifference1,
-
-                TotalUnit = TotalUNits,
-                BillAmount = BillAmountt,
-                Arrears = Convert.ToDecimal(arrears),
-
-                FPACHARGES = Convert.ToDecimal(TotalFPACHAR),
-                AmountPaid = 0,
-                PaymentStatus = "Unpaid",
-                CreatedBy = UserName,
-                CreateOn = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-            };
-
-            dbContext.EBillComparisons.Add(newBill);
-            dbContext.SaveChanges();
-
-
+            // Create the new bill: Net Meter → ElectricityBillsNetMeter; else → EBill_Comparison
             string invoiceMonth = DateTime.ParseExact(currentBillingMonth, "MMMM", null).ToString("MM");
             string invoiceYear = DateTime.ParseExact(currentBillingYear, "yyyy", null).ToString("yyyy");
-            var customerNo = newBill.CustomerNo ?? string.Empty;
+            var customerNo = customer.CustomerNo ?? string.Empty;
             var paddedCustomerNo = customerNo.PadLeft(5, '0');
-            newBill.InvoiceNo = $"{invoiceYear}{invoiceMonth}{paddedCustomerNo.Substring(Math.Max(0, paddedCustomerNo.Length - 5))}";
+            var invoiceNo = $"{invoiceYear}{invoiceMonth}{paddedCustomerNo.Substring(Math.Max(0, paddedCustomerNo.Length - 5))}";
 
-            dbContext.Update(newBill);
+            if (isNetMeter)
+            {
+                var newNmBill = new ElectricityBillNetMeter
+                {
+                    CustomerNo = customer.CustomerNo,
+                    Btno = customer.Btno,
+                    BillingMonth = currentBillingMonth,
+                    BillingYear = currentBillingYear,
+                    EnergyCoast = Convert.ToInt32(EnergyCoast),
+                    CurrentBill = Math.Round(Convert.ToDecimal(BillCost)),
+                    BillAmountInDueDate = RoundToNearestTen(Convert.ToDecimal(BillCost) + Convert.ToDecimal(arrears)),
+                    BillSurcharge = (int?)surcharge,
+                    BillAmountAfterDueDate = RoundToNearestTen(Convert.ToDecimal(BillCost) + Convert.ToDecimal(surcharge) + Convert.ToDecimal(arrears)),
+                    CustomerName = customer.CustomerName,
+                    IssueDate = IssueDate,
+                    DueDate = DueDate,
+                    ValidDate = ValidDate,
+                    MeterType = customer.MeterType,
+                    MeterNo = customer.MeterNo,
+                    Sector = customer.Sector,
+                    Block = customer.Block,
+                    Opc = Convert.ToDecimal(opc),
+                    Ptvfee = Convert.ToDecimal(ptvFee),
+                    Furthertax = Convert.ToDecimal(furtherTax),
+                    Gst = Convert.ToDecimal(calcgst),
+                    PreviousReading1 = reading.Previous1,
+                    CurrentReading1 = reading.Present1,
+                    PreviousReading2 = reading.Previous2,
+                    CurrentReading2 = reading.Present2,
+                    PreviousSolarReading = reading.Previous3,
+                    CurrentSolarReading = reading.Present3,
+                    Difference1 = unitDifference1,
+                    TotalUnit = TotalUNits,
+                    BillAmount = BillAmountt,
+                    Arrears = Convert.ToDecimal(arrears),
+                    FPACHARGES = Convert.ToDecimal(TotalFPACHAR),
+                    AmountPaid = 0,
+                    PaymentStatus = "Unpaid",
+                    CreatedBy = UserName,
+                    CreateOn = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    TariffType = customer.TariffType,
+                    InvoiceNo = invoiceNo,
+                };
 
-            customer.BillStatus = $"Bill Generated (Comparison) for {currentBillingMonth} {currentBillingYear}";
+                dbContext.ElectricityBillsNetMeters.Add(newNmBill);
+                customer.BillStatus = $"Bill Generated (Net Meter) for {currentBillingMonth} {currentBillingYear}";
+            }
+            else
+            {
+                var newBill = new EBillComparison
+                {
+                    CustomerNo = customer.CustomerNo,
+                    Btno = customer.Btno,
+                    BillingMonth = currentBillingMonth,
+                    BillingYear = currentBillingYear,
+                    EnergyCoast = Convert.ToInt32(EnergyCoast),
+                    CurrentBill = Math.Round(Convert.ToDecimal(BillCost)),
+                    BillAmountInDueDate = RoundToNearestTen(Convert.ToDecimal(BillCost) + Convert.ToDecimal(arrears)),
+                    BillSurcharge = (int?)surcharge,
+                    BillAmountAfterDueDate = RoundToNearestTen(Convert.ToDecimal(BillCost) + Convert.ToDecimal(surcharge) + Convert.ToDecimal(arrears)),
+
+                    CustomerName = customer.CustomerName,
+                    IssueDate = IssueDate,
+                    DueDate = DueDate,
+                    ValidDate = ValidDate,
+                    MeterType = customer.MeterType,
+                    MeterNo = customer.MeterNo,
+                    Sector = customer.Sector,
+                    Block = customer.Block,
+                    Opc = Convert.ToDecimal(opc),
+                    Ptvfee = Convert.ToDecimal(ptvFee),
+                    Furthertax = Convert.ToDecimal(furtherTax),
+                    Gst = Convert.ToDecimal(calcgst),
+                    PreviousReading1 = reading.Previous1,
+                    CurrentReading1 = reading.Present1,
+                    PreviousReading2 = reading.Previous2,
+                    CurrentReading2 = reading.Present2,
+                    PreviousSolarReading = reading.Previous3,
+                    CurrentSolarReading = reading.Present3,
+                    Difference1 = unitDifference1,
+
+                    TotalUnit = TotalUNits,
+                    BillAmount = BillAmountt,
+                    Arrears = Convert.ToDecimal(arrears),
+
+                    FPACHARGES = Convert.ToDecimal(TotalFPACHAR),
+                    AmountPaid = 0,
+                    PaymentStatus = "Unpaid",
+                    CreatedBy = UserName,
+                    CreateOn = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    InvoiceNo = invoiceNo,
+                };
+
+                dbContext.EBillComparisons.Add(newBill);
+                customer.BillStatus = $"Bill Generated (Comparison) for {currentBillingMonth} {currentBillingYear}";
+            }
+
             customer.BillGenerationStatus = null;
             dbContext.Update(customer);
             dbContext.SaveChanges();

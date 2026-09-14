@@ -58,6 +58,8 @@ public partial class BmsbtContext : DbContext
 
     public virtual DbSet<ElectricityBill> ElectricityBills { get; set; }
 
+    public virtual DbSet<ElectricityBillNetMeter> ElectricityBillsNetMeters { get; set; }
+
     public virtual DbSet<EBillComparison> EBillComparisons { get; set; }
 
     public virtual DbSet<MaintenanceBill> MaintenanceBills { get; set; }
@@ -229,6 +231,9 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.TariffName)
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            entity.Property(e => e.TariffType)
+                .HasMaxLength(100)
+                .IsUnicode(false);
             entity.Property(e => e.TelephoneNo)
                 .HasMaxLength(50)
                 .IsUnicode(false)
@@ -337,6 +342,33 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.Gst).HasColumnName("GST");
             entity.Property(e => e.Ptvfee).HasColumnName("PTVFEE");
             entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
+            entity.Property(e => e.BillingDate).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.Uid).ValueGeneratedOnAdd();
+        });
+
+        modelBuilder.Entity<ElectricityBillNetMeter>(entity =>
+        {
+            entity.ToTable("ElectricityBillsNetMeter");
+            entity.HasKey(e => e.Uid);
+            entity.Property(e => e.Uid).HasColumnName("uid");
+            entity.Property(e => e.Btno)
+                .HasMaxLength(50)
+                .IsUnicode(false)
+                .HasColumnName("BTNo");
+            entity.Property(e => e.BillingMonth).HasMaxLength(50).IsUnicode(false);
+            entity.Property(e => e.BillingYear).HasMaxLength(50).IsUnicode(false);
+            entity.Property(e => e.CustomerNo).HasMaxLength(50).IsUnicode(false);
+            entity.Property(e => e.CustomerName).HasMaxLength(100).IsUnicode(false);
+            entity.Property(e => e.InvoiceNo).IsUnicode(false);
+            entity.Property(e => e.PaymentStatus)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue("Unpaid");
+            entity.Property(e => e.Opc).HasColumnName("OPC");
+            entity.Property(e => e.Gst).HasColumnName("GST");
+            entity.Property(e => e.Ptvfee).HasColumnName("PTVFEE");
+            entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
+            entity.Property(e => e.TariffType).HasMaxLength(100).IsUnicode(false);
             entity.Property(e => e.BillingDate).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.Uid).ValueGeneratedOnAdd();
         });

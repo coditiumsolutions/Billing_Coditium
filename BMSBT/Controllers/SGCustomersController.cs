@@ -185,13 +185,21 @@ namespace BMSBT.Controllers
             IPagedList<CustomersDetail> pagedCustomers =
                 new StaticPagedList<CustomersDetail>(Array.Empty<CustomersDetail>(), 1, GenerateBillPageSize, 0);
 
-            if (!string.IsNullOrWhiteSpace(selectedProject)
-                && !string.IsNullOrWhiteSpace(billingMonth)
-                && !string.IsNullOrWhiteSpace(billingYear))
+            bool hasBtNoSearch = !string.IsNullOrWhiteSpace(btNoSearch);
+            bool hasProjectFilter = !string.IsNullOrWhiteSpace(selectedProject);
+            bool canApplyStatusFilter = !string.IsNullOrWhiteSpace(billingMonth)
+                                        && !string.IsNullOrWhiteSpace(billingYear);
+
+            // Search when BTNo is entered and/or Project is selected (other filters are optional)
+            if (hasBtNoSearch || hasProjectFilter)
             {
-                var trimProject = selectedProject.Trim();
-                var query = _dbContext.CustomersDetails
-                    .Where(c => c.Project != null && c.Project.Trim() == trimProject);
+                var query = _dbContext.CustomersDetails.AsQueryable();
+
+                if (hasProjectFilter)
+                {
+                    var trimProject = selectedProject.Trim();
+                    query = query.Where(c => c.Project != null && c.Project.Trim() == trimProject);
+                }
 
                 if (!string.IsNullOrWhiteSpace(selectedBlock))
                 {
@@ -199,27 +207,37 @@ namespace BMSBT.Controllers
                     query = query.Where(c => c.Block != null && c.Block.Trim() == trimBlock);
                 }
 
-                if (!string.IsNullOrWhiteSpace(btNoSearch))
+                if (hasBtNoSearch)
                 {
                     var term = btNoSearch.Trim();
                     query = query.Where(c => c.Btno != null && c.Btno.Contains(term));
                 }
 
-                // Generation status for operator billing month/year via EBill_Comparison (testing)
-                var billedBtNos = _dbContext.EBillComparisons
-                    .Where(b => b.BillingMonth == billingMonth
-                                && b.BillingYear == billingYear
-                                && b.Btno != null)
-                    .Select(b => b.Btno!)
-                    .Distinct();
+                // Generation status: comparison bills + Net Meter bills for operator month/year
+                if (canApplyStatusFilter)
+                {
+                    var billedBtNos = _dbContext.EBillComparisons
+                        .Where(b => b.BillingMonth == billingMonth
+                                    && b.BillingYear == billingYear
+                                    && b.Btno != null)
+                        .Select(b => b.Btno!)
+                        .Union(
+                            _dbContext.ElectricityBillsNetMeters
+                                .Where(b => b.BillingMonth == billingMonth
+                                            && b.BillingYear == billingYear
+                                            && b.Btno != null)
+                                .Select(b => b.Btno!)
+                        )
+                        .Distinct();
 
-                if (string.Equals(selectedStatus, "Generated", StringComparison.OrdinalIgnoreCase))
-                {
-                    query = query.Where(c => c.Btno != null && billedBtNos.Contains(c.Btno));
-                }
-                else if (string.Equals(selectedStatus, "Not Generated", StringComparison.OrdinalIgnoreCase))
-                {
-                    query = query.Where(c => c.Btno == null || !billedBtNos.Contains(c.Btno));
+                    if (string.Equals(selectedStatus, "Generated", StringComparison.OrdinalIgnoreCase))
+                    {
+                        query = query.Where(c => c.Btno != null && billedBtNos.Contains(c.Btno));
+                    }
+                    else if (string.Equals(selectedStatus, "Not Generated", StringComparison.OrdinalIgnoreCase))
+                    {
+                        query = query.Where(c => c.Btno == null || !billedBtNos.Contains(c.Btno));
+                    }
                 }
 
                 int pageNumber = page ?? 1;

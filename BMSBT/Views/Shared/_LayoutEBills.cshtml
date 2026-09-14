@@ -98,11 +98,37 @@ a {
                         </a>
                     </li>
 
-                    <li>
-                        <a asp-controller="EBillU" asp-action="AllBills">
-                            <i class='fas fa-list-alt' style="color: yellowgreen; font-size: 14px;"></i>
-                            All Bills
+                    <!-- All Bills with collapsible internal links -->
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#allBillsSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="allBillsSubMenu">
+                            <span>
+                                <i class="fas fa-list-alt" style="color: yellowgreen; font-size: 14px;"></i>
+                                &nbsp; All Bills
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
+
+                        <div class="collapse" id="allBillsSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="EBillU" asp-action="AllBills">
+                                        <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        EBills
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="EBillU" asp-action="AllBillsNM">
+                                        <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        EBills NM
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
                     <!-- Bill Prints with collapsible internal links -->

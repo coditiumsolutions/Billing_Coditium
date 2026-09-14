@@ -19,11 +19,15 @@ namespace BMSBT.Controllers
     public class ReadingController : Controller
     {
         private readonly BmsbtContext _context; // Your DbContext
+        private readonly IAuditLogService _auditLogService;
         private const int AddReadingPageSize = 50;
+        private const string ReadingAuditTable = "ReadingSheet";
+        private const string ReadingAuditModule = "Reading Sheet";
 
-        public ReadingController(BmsbtContext context)
+        public ReadingController(BmsbtContext context, IAuditLogService auditLogService)
         {
             _context = context;
+            _auditLogService = auditLogService;
         }
 
 
@@ -550,14 +554,29 @@ namespace BMSBT.Controllers
                     model.MeterType = customer.MeterType;
                     ViewBag.CustomerName = customer.CustomerName ?? "";
 
-                    // Prefill previous reading from last saved present reading for this BTNo
-                    var lastReading = _context.ReadingSheets
-                        .Where(r => r.Btno == customer.Btno)
-                        .OrderByDescending(r => r.Uid)
-                        .FirstOrDefault();
-                    if (lastReading?.Present1 != null)
+                    var existingReading = FindReading(customer.Btno, model.Month, model.Year);
+                    if (existingReading != null)
                     {
-                        model.Previous1 = lastReading.Present1;
+                        model.Uid = existingReading.Uid;
+                        model.Previous1 = existingReading.Previous1;
+                        model.Present1 = existingReading.Present1;
+                        model.Difference1 = existingReading.Difference1;
+                        model.CreatedBy = existingReading.CreatedBy;
+                        model.CreatedOn = existingReading.CreatedOn;
+                        model.History = existingReading.History;
+                        ViewBag.IsExistingReading = true;
+                    }
+                    else
+                    {
+                        // Prefill previous reading from last saved present reading for this BTNo
+                        var lastReading = _context.ReadingSheets
+                            .Where(r => r.Btno == customer.Btno)
+                            .OrderByDescending(r => r.Uid)
+                            .FirstOrDefault();
+                        if (lastReading?.Present1 != null)
+                        {
+                            model.Previous1 = lastReading.Present1;
+                        }
                     }
                 }
             }
@@ -565,10 +584,10 @@ namespace BMSBT.Controllers
             return View(model);
         }
 
-        // POST: Create Reading
+        // POST: Create Reading (inserts new, or updates existing BTNo + Month + Year)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult CreateReading(ReadingSheet model)
+        public async Task<IActionResult> CreateReading(ReadingSheet model)
         {
             PopulateReadingDropdowns();
             SetCustomerNameDisplay(model.Btno);
@@ -585,17 +604,8 @@ namespace BMSBT.Controllers
             model.Month = model.Month.Trim();
             model.Year = model.Year.Trim();
 
-            // Unique: BTNo + Month + Year
-            bool exists = _context.ReadingSheets.Any(r =>
-                r.Btno == model.Btno &&
-                r.Month == model.Month &&
-                r.Year == model.Year);
-
-            if (exists)
-            {
-                ModelState.AddModelError("", $"A reading already exists for BT No {model.Btno} in {model.Month} {model.Year}.");
-                return View(model);
-            }
+            var existingReading = FindReading(model.Btno, model.Month, model.Year);
+            ViewBag.IsExistingReading = existingReading != null;
 
             if (model.Previous1 == null || model.Present1 == null)
             {
@@ -625,15 +635,113 @@ namespace BMSBT.Controllers
             }
 
             model.Difference1 = model.Present1 - model.Previous1;
+            var modifiedBy = HttpContext.Session.GetString("UserName") ?? "System";
+
+            if (existingReading != null)
+            {
+                var oldSnapshot = CreateReadingSnapshot(existingReading);
+                var updatedOn = DateTime.Now;
+                var historyEntry =
+                    $"[{updatedOn:yyyy-MM-dd HH:mm}] Previous: {existingReading.Previous1} → {model.Previous1}, " +
+                    $"Present: {existingReading.Present1} → {model.Present1}, " +
+                    $"Difference: {existingReading.Difference1} → {model.Difference1} by {modifiedBy}";
+
+                existingReading.Previous1 = model.Previous1;
+                existingReading.Present1 = model.Present1;
+                existingReading.Difference1 = model.Difference1;
+                existingReading.CustomerNo = model.CustomerNo ?? existingReading.CustomerNo;
+                existingReading.TarrifName = model.TarrifName ?? existingReading.TarrifName;
+                existingReading.MeterType = model.MeterType ?? existingReading.MeterType;
+                existingReading.History = string.IsNullOrEmpty(existingReading.History)
+                    ? historyEntry
+                    : existingReading.History + Environment.NewLine + historyEntry;
+
+                var newSnapshot = CreateReadingSnapshot(existingReading);
+
+                HttpContext.Items["SkipEfAudit"] = true;
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                finally
+                {
+                    HttpContext.Items.Remove("SkipEfAudit");
+                }
+
+                await _auditLogService.LogAsync(
+                    ReadingAuditTable,
+                    "UPDATE",
+                    $"{existingReading.Btno}|{existingReading.Month}|{existingReading.Year}",
+                    oldSnapshot,
+                    newSnapshot,
+                    ReadingAuditModule);
+
+                TempData["SuccessMessage"] =
+                    $"Reading updated for BT No {model.Btno} ({model.Month} {model.Year}). Previous values were saved to Audit Logs.";
+                return RedirectToAction("GenerateBill", "SGCustomers");
+            }
+
             model.CreatedOn = DateTime.Now;
-            model.CreatedBy = HttpContext.Session.GetString("UserName") ?? "System";
+            model.CreatedBy = modifiedBy;
             model.History = $"Created on {model.CreatedOn:yyyy-MM-dd HH:mm} by {model.CreatedBy}";
 
             _context.ReadingSheets.Add(model);
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
 
             TempData["SuccessMessage"] = $"Reading saved for BT No {model.Btno} ({model.Month} {model.Year}).";
             return RedirectToAction("GenerateBill", "SGCustomers");
+        }
+
+        [HttpGet]
+        public IActionResult ExistingReading(string btno, string month, string year)
+        {
+            var reading = FindReading(btno, month, year);
+            if (reading == null)
+            {
+                return Json(new { exists = false });
+            }
+
+            return Json(new
+            {
+                exists = true,
+                previous1 = reading.Previous1,
+                present1 = reading.Present1,
+                createdBy = reading.CreatedBy,
+                createdOn = reading.CreatedOn
+            });
+        }
+
+        private ReadingSheet? FindReading(string? btno, string? month, string? year)
+        {
+            if (string.IsNullOrWhiteSpace(btno) ||
+                string.IsNullOrWhiteSpace(month) ||
+                string.IsNullOrWhiteSpace(year))
+            {
+                return null;
+            }
+
+            return _context.ReadingSheets.FirstOrDefault(r =>
+                r.Btno == btno &&
+                r.Month == month &&
+                r.Year == year);
+        }
+
+        private static Dictionary<string, object?> CreateReadingSnapshot(ReadingSheet reading)
+        {
+            return new Dictionary<string, object?>
+            {
+                ["Uid"] = reading.Uid,
+                ["Btno"] = reading.Btno,
+                ["Month"] = reading.Month,
+                ["Year"] = reading.Year,
+                ["CustomerNo"] = reading.CustomerNo,
+                ["Previous1"] = reading.Previous1,
+                ["Present1"] = reading.Present1,
+                ["Difference1"] = reading.Difference1,
+                ["CreatedBy"] = reading.CreatedBy,
+                ["CreatedOn"] = reading.CreatedOn,
+                ["History"] = reading.History
+            };
         }
 
         private void SetCustomerNameDisplay(string? btno)

@@ -3,7 +3,7 @@
 @using X.PagedList.Mvc.Core
 @model IPagedList<BillDTO>
 @{
-    ViewData["Title"] = "All Bills";
+    ViewData["Title"] = "EBills";
     Layout = "~/Views/Shared/_LayoutEBills.cshtml";
 
     var selectedProject = ViewBag.SelectedProject as string;
@@ -64,7 +64,7 @@
 </style>
 
 <div class="mb-3">
-    <span class="fw-bold text-primary">All Bills</span>
+    <span class="fw-bold text-primary">EBills</span>
     <span class="text-muted">| Electricity bills report</span>
 </div>
 

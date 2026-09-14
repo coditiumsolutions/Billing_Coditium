@@ -129,12 +129,17 @@
 </style>
 
 <div class="reading-form-page">
-    <h4>Add Reading</h4>
+    <h4 id="readingFormTitle">@(ViewBag.IsExistingReading == true ? "Update Reading" : "Add Reading")</h4>
 
     @if (TempData["SuccessMessage"] != null)
     {
         <div class="alert alert-success">@TempData["SuccessMessage"]</div>
     }
+
+    <div id="existingReadingWarning" class="alert alert-warning" style="@(ViewBag.IsExistingReading == true ? null : "display:none;")">
+        A reading already exists for this BT No and billing period.
+        Saving will update the existing reading. Previous values and the user who modified it will be stored in Audit Logs.
+    </div>
 
     <div class="reading-form-card">
         @Html.ValidationSummary(false, "", new { @class = "text-danger mb-3" })
@@ -193,9 +198,60 @@
             </div>
 
             <div class="reading-form-actions">
-                <button type="submit" class="btn btn-reading btn-reading-save">Save</button>
+                <button type="submit" id="readingSubmitBtn" class="btn btn-reading btn-reading-save">@(ViewBag.IsExistingReading == true ? "Update" : "Save")</button>
                 <a asp-controller="SGCustomers" asp-action="GenerateBill" class="btn btn-reading btn-reading-cancel">Cancel</a>
             </div>
         </form>
     </div>
 </div>
+
+<script>
+    (function () {
+        var $btno = $('#Btno');
+        var $month = $('#Month');
+        var $year = $('#Year');
+        var $previous = $('#Previous1');
+        var $present = $('#Present1');
+        var $warning = $('#existingReadingWarning');
+        var $title = $('#readingFormTitle');
+        var $submit = $('#readingSubmitBtn');
+        var checkUrl = '@Url.Action("ExistingReading", "Reading")';
+
+        function setUpdateMode(isUpdate) {
+            $warning.toggle(isUpdate);
+            $title.text(isUpdate ? 'Update Reading' : 'Add Reading');
+            $submit.text(isUpdate ? 'Update' : 'Save');
+        }
+
+        function checkExistingReading() {
+            var btno = ($btno.val() || '').trim();
+            var month = ($month.val() || '').trim();
+            var year = ($year.val() || '').trim();
+            if (!btno || !month || !year) {
+                setUpdateMode(false);
+                return;
+            }
+
+            $.getJSON(checkUrl, { btno: btno, month: month, year: year })
+                .done(function (data) {
+                    if (data && data.exists) {
+                        setUpdateMode(true);
+                        if (data.previous1 !== null && data.previous1 !== undefined) {
+                            $previous.val(data.previous1);
+                        }
+                        if (data.present1 !== null && data.present1 !== undefined) {
+                            $present.val(data.present1);
+                        }
+                    } else {
+                        setUpdateMode(false);
+                    }
+                })
+                .fail(function () {
+                    setUpdateMode(false);
+                });
+        }
+
+        $month.on('change', checkExistingReading);
+        $year.on('change', checkExistingReading);
+    })();
+</script>

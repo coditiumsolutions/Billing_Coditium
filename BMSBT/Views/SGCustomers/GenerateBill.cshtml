@@ -165,7 +165,8 @@
     </div>
 </form>
 
-@if (!string.IsNullOrEmpty(selectedProject) && (string.IsNullOrWhiteSpace(billingMonth) || string.IsNullOrWhiteSpace(billingYear)))
+@if ((!string.IsNullOrEmpty(selectedProject) || !string.IsNullOrWhiteSpace(btNoSearch))
+     && (string.IsNullOrWhiteSpace(billingMonth) || string.IsNullOrWhiteSpace(billingYear)))
 {
     <div class="alert alert-warning">Operator billing month/year is not set. Update Operator Setup to filter by generation status.</div>
 }
@@ -214,7 +215,9 @@
             {
                 <tr>
                     <td colspan="7" class="text-center text-muted py-4">
-                        @(string.IsNullOrEmpty(selectedProject) ? "Select filters and click Search to load customers." : "No records found for the selected filters.")
+                        @(string.IsNullOrEmpty(selectedProject) && string.IsNullOrWhiteSpace(btNoSearch)
+                            ? "Enter BTNo and/or select filters, then click Search to load customers."
+                            : "No records found for the selected filters.")
                     </td>
                 </tr>
             }

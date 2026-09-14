@@ -1,17 +1,131 @@
 ﻿@model BMSBT.Models.CustomersDetail
+@{
+    ViewData["Title"] = "Customer Details";
+    Layout = "~/Views/Shared/_LayoutEBills.cshtml";
 
-<h4>Customer Details</h4>
-<table class="table">
-    <tr><th>BT No</th><td>@Model.Btno</td></tr>
-    <tr><th>Name</th><td>@Model.CustomerName</td></tr>
-    <tr><th>CNIC</th><td>@Model.Cnicno</td></tr>
-    <tr><th>Mobile</th><td>@Model.MobileNo</td></tr>
-    <tr><th>Project</th><td>@Model.Project</td></tr>
-    <tr><th>Sector</th><td>@Model.Sector</td></tr>
-    <tr><th>SubProject</th><td>@Model.SubProject</td></tr>
-    <tr><th>Bill Status</th><td>@Model.BillStatus</td></tr>
-</table>
+    string Fmt(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+}
 
-<a href="@Url.Action("GenerateBill", "SGCustomers")" class="btn btn-secondary">Back</a>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
 
+<style>
+    .customer-detail-page {
+        max-width: 1100px;
+    }
 
+    .customer-detail-page h4 {
+        margin-bottom: 1rem;
+        color: #000;
+        font-weight: 400;
+    }
+
+    .customer-detail-card {
+        padding: 1rem 1.25rem;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background-color: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .customer-detail-card .form-row-pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        column-gap: 0.75rem;
+        row-gap: 0.35rem;
+        margin-bottom: 0;
+        padding: 0.55rem 0.35rem;
+        border-bottom: 1px solid #e2e8f0;
+        background-color: #fff;
+    }
+
+    .customer-detail-card .form-row-pair:nth-child(even) {
+        background-color: #f3f7fb;
+    }
+
+    .customer-detail-card .form-label-col {
+        flex: 0 0 12%;
+        max-width: 12%;
+        font-weight: 700;
+        font-size: 0.75rem;
+        color: #000;
+        margin-bottom: 0;
+        white-space: nowrap;
+        padding-top: 0.1rem;
+    }
+
+    .customer-detail-card .form-field-col {
+        flex: 0 0 35%;
+        max-width: 35%;
+        color: #0056b3;
+        font-weight: 400;
+        font-size: 0.875rem;
+        word-break: break-word;
+    }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    @@media (max-width: 768px) {
+        .customer-detail-card .form-label-col,
+        .customer-detail-card .form-field-col {
+            flex: 0 0 100%;
+            max-width: 100%;
+        }
+    }
+</style>
+
+<div class="customer-detail-page">
+    <h4>Customer Details</h4>
+
+    <div class="customer-detail-card mb-3">
+        <div class="form-row-pair">
+            <div class="form-label-col">BT No</div>
+            <div class="form-field-col">@Fmt(Model.Btno)</div>
+            <div class="form-label-col">Name</div>
+            <div class="form-field-col">@Fmt(Model.CustomerName)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">CNIC</div>
+            <div class="form-field-col">@Fmt(Model.Cnicno)</div>
+            <div class="form-label-col">Mobile</div>
+            <div class="form-field-col">@Fmt(Model.MobileNo)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Project</div>
+            <div class="form-field-col">@Fmt(Model.Project)</div>
+            <div class="form-label-col">Sector</div>
+            <div class="form-field-col">@Fmt(Model.Sector)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Sub Project</div>
+            <div class="form-field-col">@Fmt(Model.SubProject)</div>
+            <div class="form-label-col">Bill Status</div>
+            <div class="form-field-col">@Fmt(Model.BillStatus)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Tariff Name</div>
+            <div class="form-field-col">@Fmt(Model.TariffName)</div>
+            <div class="form-label-col">Tariff Type</div>
+            <div class="form-field-col">@Fmt(Model.TariffType)</div>
+        </div>
+    </div>
+
+    <a href="@Url.Action("GenerateBill", "SGCustomers")" class="btn btn-theme">Back</a>
+</div>
