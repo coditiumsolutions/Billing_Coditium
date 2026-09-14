@@ -553,6 +553,8 @@ namespace BMSBT.Controllers
                     model.TarrifName = customer.TariffName;
                     model.MeterType = customer.MeterType;
                     ViewBag.CustomerName = customer.CustomerName ?? "";
+                    ViewBag.TariffType = customer.TariffType ?? "";
+                    ViewBag.IsNetMeter = IsNetMeterTariff(customer.TariffType);
 
                     var existingReading = FindReading(customer.Btno, model.Month, model.Year);
                     if (existingReading != null)
@@ -561,6 +563,12 @@ namespace BMSBT.Controllers
                         model.Previous1 = existingReading.Previous1;
                         model.Present1 = existingReading.Present1;
                         model.Difference1 = existingReading.Difference1;
+                        model.Previous2 = existingReading.Previous2;
+                        model.Present2 = existingReading.Present2;
+                        model.Difference2 = existingReading.Difference2;
+                        model.Previous3 = existingReading.Previous3;
+                        model.Present3 = existingReading.Present3;
+                        model.Difference3 = existingReading.Difference3;
                         model.CreatedBy = existingReading.CreatedBy;
                         model.CreatedOn = existingReading.CreatedOn;
                         model.History = existingReading.History;
@@ -568,14 +576,19 @@ namespace BMSBT.Controllers
                     }
                     else
                     {
-                        // Prefill previous reading from last saved present reading for this BTNo
+                        // Prefill previous readings from last saved present readings for this BTNo
                         var lastReading = _context.ReadingSheets
                             .Where(r => r.Btno == customer.Btno)
                             .OrderByDescending(r => r.Uid)
                             .FirstOrDefault();
-                        if (lastReading?.Present1 != null)
+                        if (lastReading != null)
                         {
-                            model.Previous1 = lastReading.Present1;
+                            if (lastReading.Present1 != null)
+                                model.Previous1 = lastReading.Present1;
+                            if (lastReading.Present2 != null)
+                                model.Previous2 = lastReading.Present2;
+                            if (lastReading.Present3 != null)
+                                model.Previous3 = lastReading.Present3;
                         }
                     }
                 }
@@ -607,24 +620,6 @@ namespace BMSBT.Controllers
             var existingReading = FindReading(model.Btno, model.Month, model.Year);
             ViewBag.IsExistingReading = existingReading != null;
 
-            if (model.Previous1 == null || model.Present1 == null)
-            {
-                ModelState.AddModelError("", "Previous Reading and Current Reading are required.");
-                return View(model);
-            }
-
-            if (model.Previous1 < 0 || model.Present1 < 0)
-            {
-                ModelState.AddModelError("", "Readings cannot be negative.");
-                return View(model);
-            }
-
-            if (model.Previous1 > model.Present1)
-            {
-                ModelState.AddModelError("", "Previous Reading cannot be greater than Current Reading.");
-                return View(model);
-            }
-
             // Fill customer fields if missing
             var customer = _context.CustomersDetails.FirstOrDefault(c => c.Btno == model.Btno);
             if (customer != null)
@@ -632,9 +627,34 @@ namespace BMSBT.Controllers
                 model.CustomerNo ??= customer.CustomerNo;
                 model.TarrifName ??= customer.TariffName;
                 model.MeterType ??= customer.MeterType;
+                ViewBag.TariffType = customer.TariffType ?? "";
+                ViewBag.IsNetMeter = IsNetMeterTariff(customer.TariffType);
+            }
+
+            bool isNetMeter = ViewBag.IsNetMeter == true;
+            if (!ValidateReadingPair(model.Previous1, model.Present1, "Reading 1", required: true))
+            {
+                return View(model);
+            }
+
+            if (!ValidateReadingPair(model.Previous2, model.Present2, "Reading 2", required: isNetMeter))
+            {
+                return View(model);
+            }
+
+            if (!ValidateReadingPair(model.Previous3, model.Present3, "Solar Reading", required: isNetMeter))
+            {
+                return View(model);
             }
 
             model.Difference1 = model.Present1 - model.Previous1;
+            model.Difference2 = (model.Previous2 != null && model.Present2 != null)
+                ? model.Present2 - model.Previous2
+                : null;
+            model.Difference3 = (model.Previous3 != null && model.Present3 != null)
+                ? model.Present3 - model.Previous3
+                : null;
+
             var modifiedBy = HttpContext.Session.GetString("UserName") ?? "System";
 
             if (existingReading != null)
@@ -642,13 +662,21 @@ namespace BMSBT.Controllers
                 var oldSnapshot = CreateReadingSnapshot(existingReading);
                 var updatedOn = DateTime.Now;
                 var historyEntry =
-                    $"[{updatedOn:yyyy-MM-dd HH:mm}] Previous: {existingReading.Previous1} → {model.Previous1}, " +
-                    $"Present: {existingReading.Present1} → {model.Present1}, " +
-                    $"Difference: {existingReading.Difference1} → {model.Difference1} by {modifiedBy}";
+                    $"[{updatedOn:yyyy-MM-dd HH:mm}] " +
+                    $"R1: {existingReading.Previous1}/{existingReading.Present1} → {model.Previous1}/{model.Present1}, " +
+                    $"R2: {existingReading.Previous2}/{existingReading.Present2} → {model.Previous2}/{model.Present2}, " +
+                    $"R3: {existingReading.Previous3}/{existingReading.Present3} → {model.Previous3}/{model.Present3} " +
+                    $"by {modifiedBy}";
 
                 existingReading.Previous1 = model.Previous1;
                 existingReading.Present1 = model.Present1;
                 existingReading.Difference1 = model.Difference1;
+                existingReading.Previous2 = model.Previous2;
+                existingReading.Present2 = model.Present2;
+                existingReading.Difference2 = model.Difference2;
+                existingReading.Previous3 = model.Previous3;
+                existingReading.Present3 = model.Present3;
+                existingReading.Difference3 = model.Difference3;
                 existingReading.CustomerNo = model.CustomerNo ?? existingReading.CustomerNo;
                 existingReading.TarrifName = model.TarrifName ?? existingReading.TarrifName;
                 existingReading.MeterType = model.MeterType ?? existingReading.MeterType;
@@ -706,9 +734,46 @@ namespace BMSBT.Controllers
                 exists = true,
                 previous1 = reading.Previous1,
                 present1 = reading.Present1,
+                previous2 = reading.Previous2,
+                present2 = reading.Present2,
+                previous3 = reading.Previous3,
+                present3 = reading.Present3,
                 createdBy = reading.CreatedBy,
                 createdOn = reading.CreatedOn
             });
+        }
+
+        private bool ValidateReadingPair(int? previous, int? present, string label, bool required)
+        {
+            bool eitherFilled = previous != null || present != null;
+            if (required || eitherFilled)
+            {
+                if (previous == null || present == null)
+                {
+                    ModelState.AddModelError("", $"{label}: Previous and Current readings are required.");
+                    return false;
+                }
+
+                if (previous < 0 || present < 0)
+                {
+                    ModelState.AddModelError("", $"{label}: Readings cannot be negative.");
+                    return false;
+                }
+
+                if (previous > present)
+                {
+                    ModelState.AddModelError("", $"{label}: Previous Reading cannot be greater than Current Reading.");
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool IsNetMeterTariff(string? tariffType)
+        {
+            return !string.IsNullOrWhiteSpace(tariffType)
+                   && tariffType.Trim().Equals("Net Meter", StringComparison.OrdinalIgnoreCase);
         }
 
         private ReadingSheet? FindReading(string? btno, string? month, string? year)
@@ -738,6 +803,12 @@ namespace BMSBT.Controllers
                 ["Previous1"] = reading.Previous1,
                 ["Present1"] = reading.Present1,
                 ["Difference1"] = reading.Difference1,
+                ["Previous2"] = reading.Previous2,
+                ["Present2"] = reading.Present2,
+                ["Difference2"] = reading.Difference2,
+                ["Previous3"] = reading.Previous3,
+                ["Present3"] = reading.Present3,
+                ["Difference3"] = reading.Difference3,
                 ["CreatedBy"] = reading.CreatedBy,
                 ["CreatedOn"] = reading.CreatedOn,
                 ["History"] = reading.History
@@ -747,6 +818,8 @@ namespace BMSBT.Controllers
         private void SetCustomerNameDisplay(string? btno)
         {
             ViewBag.CustomerName = "";
+            ViewBag.TariffType = "";
+            ViewBag.IsNetMeter = false;
             if (string.IsNullOrWhiteSpace(btno))
             {
                 return;
@@ -756,6 +829,8 @@ namespace BMSBT.Controllers
             if (customer != null)
             {
                 ViewBag.CustomerName = customer.CustomerName ?? "";
+                ViewBag.TariffType = customer.TariffType ?? "";
+                ViewBag.IsNetMeter = IsNetMeterTariff(customer.TariffType);
             }
         }
 
