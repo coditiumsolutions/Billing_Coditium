@@ -22,10 +22,9 @@ namespace BMSBT.BillServices
 
 
 
-        public string GenerateEBillForCustomer(int customerId, string currentBillingMonth, string currentBillingYear, string PreviousMonth, string previousYear, DateOnly? IssueDate, DateOnly? DueDate, DateOnly? ValidDate,string UserName ,string FPAMONTH1,string FPAYEAR1,decimal? FPARATE1, string FPAMONTH2, string FPAYEAR2, decimal? FPARATE2)
+        public string GenerateEBillForCustomer(int customerId, string currentBillingMonth, string currentBillingYear, string PreviousMonth, string previousYear, DateOnly? IssueDate, DateOnly? DueDate, DateOnly? ValidDate, string UserName)
         {
             double? arrears = 0;
-            double? FPACHAR = 0;
             var customer = dbContext.CustomersDetails.FirstOrDefault(c => c.Uid == customerId);
             if (customer == null)
             {
@@ -193,70 +192,47 @@ namespace BMSBT.BillServices
 
 
 
-            // FPA LOGIC HERE 
-            decimal? fpaTotalUnit;
-            if (isNetMeter)
-            {
-                var fpaNmBill = dbContext.ElectricityBillsNetMeters.FirstOrDefault(b =>
-                    b.Btno == customer.Btno &&
-                    b.BillingMonth == FPAMONTH1 &&
-                    b.BillingYear == FPAYEAR1);
+            // FPA LOGIC: active FpaCharges → val1..val4 per period, sum into TotalFPA
+            // val1 = Round(TotalUnits * FPARate, 0)
+            // val2 = Round(val1 * 1.5 / 100, 0)
+            // val3 = Round((val1 + val2) * 18 / 100, 0)
+            // val4 (FPA) = val1 + val2 + val3
+            double TotalFPACHAR = 0;
+            var activeFpaCharges = dbContext.FpaCharges
+                .Where(f => f.Status == true
+                            && f.FpaMonth != null
+                            && f.FpaMonth != ""
+                            && f.FpaYear != null
+                            && f.FpaYear != ""
+                            && f.FpaRate != null)
+                .Select(f => new { f.FpaMonth, f.FpaYear, f.FpaRate })
+                .ToList();
 
-                if (fpaNmBill == null)
+            // Load this BTNo's bills once (SQL-filtered), then match FPA months in memory
+            var fpaBillUnitsByPeriod = LoadBillUnitsByPeriodForFpa(customer.Btno, isNetMeter);
+
+            foreach (var fpaSetup in activeFpaCharges)
+            {
+                var fpaMonth = fpaSetup.FpaMonth!.Trim();
+                var fpaYear = fpaSetup.FpaYear!.Trim();
+                var fpaRate = Convert.ToDouble(fpaSetup.FpaRate);
+                var periodKey = $"{fpaMonth}|{fpaYear}";
+
+                if (!fpaBillUnitsByPeriod.TryGetValue(periodKey, out var fpaBillUnits))
                 {
-                    string missingMonths = $"FPA Month 1: {FPAMONTH1} ";
                     return SetGenerationFailure(customer,
-                        $"Bill for FPA not found for: {missingMonths}",
-                        $"Bill for FPA not found for: {missingMonths}");
+                        $"Bill for FPA not found for: {fpaMonth} {fpaYear}",
+                        $"Bill for FPA not found for: {fpaMonth} {fpaYear} (BT No {customer.Btno}).");
                 }
-                fpaTotalUnit = fpaNmBill.TotalUnit;
+
+                double totalUnits = Convert.ToDouble(fpaBillUnits);
+                double val1 = Math.Round(totalUnits * fpaRate, 0);
+                double val2 = Math.Round(val1 * 1.5 / 100, 0);
+                double val3 = Math.Round((val1 + val2) * 18 / 100, 0);
+                double val4 = val1 + val2 + val3;
+
+                TotalFPACHAR += val4;
             }
-            else
-            {
-                var fpaBills = dbContext.ElectricityBills
-                    .Where(b => b.Btno == customer.Btno &&
-                           b.BillingMonth == FPAMONTH1 && b.BillingYear == FPAYEAR1)
-                    .ToList();
-
-                var fpabill1 = fpaBills.FirstOrDefault(b => b.BillingMonth == FPAMONTH1 && b.BillingYear == FPAYEAR1);
-
-                if (fpabill1 == null)
-                {
-                    string missingMonths = $"FPA Month 1: {FPAMONTH1} ";
-                    return SetGenerationFailure(customer,
-                        $"Bill for FPA not found for: {missingMonths}",
-                        $"Bill for FPA not found for: {missingMonths}");
-                }
-                fpaTotalUnit = fpabill1.TotalUnit;
-            }
-
-            // Calculation for FPA 1
-            double FPACHAR1 = 0;
-            double FPACHAR2 = 0;
-            if (fpaTotalUnit > 50)
-            {
-                double one1 = Math.Round(Convert.ToDouble(fpaTotalUnit) * Convert.ToDouble(FPARATE1), 0);   
-                double two1 = Math.Round((one1 * 1.5) / 100, 0);            
-                double three1 = Math.Round((one1 + two1) * 0.18, 0);       
-                FPACHAR1 = one1 + two1 + three1;                           
-            }
-
-            if (TotalUNits>50)
-            {
-
-            
-            // Calculation for FPA 2 for current month 
-          
-            double one2 = Math.Round(Convert.ToDouble(unitDifference1) * Convert.ToDouble(FPARATE2), 0);   
-            double two2 = Math.Round((one2 * 1.5) / 100, 0);                                               
-            double three2 = Math.Round((one2 + two2) * 0.18, 0);                                           
-            FPACHAR2 = one2 + two2 + three2;                                                               
-            }
-
-            // Final combined FPA charge
-            double TotalFPACHAR = FPACHAR1 + FPACHAR2;
-
-
 
             //******************* FPA END HERE *****************// 
 
@@ -433,6 +409,66 @@ namespace BMSBT.BillServices
             dbContext.Update(customer);
             dbContext.SaveChanges();
             return returnMessage;
+        }
+
+        /// <summary>
+        /// Loads TotalUnit by billing period for one BTNo (SQL filtered by BTNo only).
+        /// Key format: "{Month}|{Year}" (trimmed).
+        /// </summary>
+        private Dictionary<string, decimal> LoadBillUnitsByPeriodForFpa(string? btno, bool isNetMeter)
+        {
+            var result = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(btno))
+            {
+                return result;
+            }
+
+            var trimmedBtno = btno.Trim();
+
+            void AddPeriod(string? month, string? year, decimal? totalUnit)
+            {
+                if (string.IsNullOrWhiteSpace(month) || string.IsNullOrWhiteSpace(year))
+                {
+                    return;
+                }
+
+                var key = $"{month.Trim()}|{year.Trim()}";
+                if (!result.ContainsKey(key))
+                {
+                    result[key] = totalUnit ?? 0m;
+                }
+            }
+
+            if (isNetMeter)
+            {
+                foreach (var row in dbContext.ElectricityBillsNetMeters
+                    .Where(b => b.Btno == trimmedBtno)
+                    .Select(b => new { b.BillingMonth, b.BillingYear, b.TotalUnit })
+                    .ToList())
+                {
+                    AddPeriod(row.BillingMonth, row.BillingYear, row.TotalUnit);
+                }
+
+                return result;
+            }
+
+            foreach (var row in dbContext.ElectricityBills
+                .Where(b => b.Btno == trimmedBtno)
+                .Select(b => new { b.BillingMonth, b.BillingYear, b.TotalUnit })
+                .ToList())
+            {
+                AddPeriod(row.BillingMonth, row.BillingYear, row.TotalUnit);
+            }
+
+            foreach (var row in dbContext.EBillComparisons
+                .Where(b => b.Btno == trimmedBtno)
+                .Select(b => new { b.BillingMonth, b.BillingYear, b.TotalUnit })
+                .ToList())
+            {
+                AddPeriod(row.BillingMonth, row.BillingYear, row.TotalUnit);
+            }
+
+            return result;
         }
 
         private double ?GetTaxAmount(string taxName, string TarrifType)

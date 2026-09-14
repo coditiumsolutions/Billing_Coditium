@@ -87,9 +87,7 @@ FUNCTION GenerateElectricityBills(selectedIds):
     dueDate   = operator.DueDate
     validDate = operator.ValidDate          // NOTE: not currently mapped in CurrentOperatorService
 
-    FPA_Month1, FPA_Year1, FPA_Rate1 = operator FPA set 1
-    FPA_Month2, FPA_Year2, FPA_Rate2 = operator FPA set 2
-    // NOTE: FPAYEAR2 currently not mapped in CurrentOperatorService
+    // FPA rates/months come from dbo.FpaCharges (Status = true), not OperatorsSetup FPA1/FPA2
 
     results = []
     FOR EACH customerId IN selectedIds:
@@ -98,9 +96,7 @@ FUNCTION GenerateElectricityBills(selectedIds):
             billingMonth, billingYear,
             previousMonth, previousYear,
             issueDate, dueDate, validDate,
-            userName,
-            FPA_Month1, FPA_Year1, FPA_Rate1,
-            FPA_Month2, FPA_Year2, FPA_Rate2
+            userName
         )
         results.ADD(result)
 
@@ -193,34 +189,54 @@ FUNCTION GenerateEBillForCustomer(customerId, currentMonth, currentYear, prevMon
     energyGross = units * tariff.Rate1     // treated as GST-inclusive later
 
 
-    // ---------- 6. FPA charges ----------
-    fpaBill1 = ElectricityBills WHERE
-           Btno = customer.Btno
-       AND BillingMonth = FPA_Month1
-       AND BillingYear  = FPA_Year1
+    // ---------- 6. FPA charges (from active FpaCharges rows) ----------
+    // Table: dbo.FpaCharges WHERE Status = true
+    // For each active row (Month, Year, Rate):
+    //   bill = customer bill for that Month/Year (same BTNo)
+    //   IF bill missing → FAIL "Bill for FPA not found"
+    //   val1 = ROUND(bill.TotalUnit * FPARate, 0)
+    //   val2 = ROUND(val1 * 1.5 / 100, 0)
+    //   val3 = ROUND((val1 + val2) * 18 / 100, 0)
+    //   FPA (val4) = val1 + val2 + val3
+    //   TotalFPA = TotalFPA + FPA
 
-    IF fpaBill1 is null:
-        customer.BillStatus = "Bill for FPA not found..."
-        SAVE customer
-        RETURN "Bill for FPA not found"
+    TotalFPA = 0
+    activeFpaRows = FpaCharges WHERE Status = true
+                    AND FPAMonth is not empty
+                    AND FPAYear  is not empty
+                    AND FPARate  is not null
 
-    FPACHAR1 = 0
-    FPACHAR2 = 0
+    FOR EACH fpaSetup IN activeFpaRows:
+        fpaMonth = TRIM(fpaSetup.FPAMonth)
+        fpaYear  = TRIM(fpaSetup.FPAYear)
+        fpaRate  = fpaSetup.FPARate
 
-    IF fpaBill1.TotalUnit > 50:
-        FPACHAR1 = CalcFPA(fpaBill1.TotalUnit, FPA_Rate1)
+        IF customer is Net Meter:
+            fpaBill = ElectricityBillsNetMeter WHERE
+                   Btno = customer.Btno
+               AND BillingMonth = fpaMonth
+               AND BillingYear  = fpaYear
+        ELSE:
+            fpaBill = ElectricityBills WHERE
+                   Btno = customer.Btno
+               AND BillingMonth = fpaMonth
+               AND BillingYear  = fpaYear
+            IF fpaBill is null:
+                fpaBill = EBill_Comparison WHERE
+                       Btno = customer.Btno
+                   AND BillingMonth = fpaMonth
+                   AND BillingYear  = fpaYear
 
-    IF units > 50:
-        FPACHAR2 = CalcFPA(units, FPA_Rate2)
+        IF fpaBill is null:
+            customer.BillStatus = "Bill for FPA not found for: {fpaMonth} {fpaYear}"
+            SAVE customer
+            RETURN "Bill for FPA not found"
 
-    TotalFPA = FPACHAR1 + FPACHAR2
-
-
-    FUNCTION CalcFPA(unitValue, rate):
-        base   = ROUND(unitValue * rate)
-        fee15  = ROUND(base * 1.5 / 100)
-        gst18  = ROUND((base + fee15) * 0.18)
-        RETURN base + fee15 + gst18
+        val1 = ROUND(fpaBill.TotalUnit * fpaRate, 0)
+        val2 = ROUND(val1 * 1.5 / 100, 0)
+        val3 = ROUND((val1 + val2) * 18 / 100, 0)
+        FPA  = val1 + val2 + val3
+        TotalFPA = TotalFPA + FPA
 
 
     // ---------- 7. Taxes / fees ----------
@@ -304,7 +320,7 @@ FUNCTION GenerateEBillForCustomer(customerId, currentMonth, currentYear, prevMon
 | OPC | `Units × TaxRate(OPC)` |
 | PTV Fee | `TaxRate(PTVFee)` by PlotType |
 | Further Tax | Loaded, **not in BillCost** |
-| FPA (each part) | `round(u×r) + round(×1.5%) + round(×18%)` if units > 50 |
+| FPA (each active row) | `val1=Round(u×r,0); val2=Round(val1×1.5%,0); val3=Round((val1+val2)×18%,0); FPA=val1+val2+val3`; `TotalFPA = sum` |
 | Bill Cost | `EnergyNet + OPC + PTV + GST + TotalFPA` |
 | Surcharge | `10% of EnergyNet` |
 | Due (in date) | `Round10(BillCost + Arrears)` |
@@ -353,7 +369,9 @@ Use this block to write what you want changed. Keep it simple.
     Wanted : _______________________________________________
 
 [ ] FPA
-    Current: needs FPA Month1 bill; skip charge if units <= 50
+    Current: all active FpaCharges (Status=true); for each, find bill by BTNo+Month+Year;
+            val1=Round(u×r); val2=Round(val1×1.5%); val3=Round((val1+val2)×18%); FPA=val4=val1+val2+val3.
+            TotalFPA = sum. Fail if bill missing for an active period.
     Wanted : _______________________________________________
 
 [ ] Include Further Tax in BillCost?

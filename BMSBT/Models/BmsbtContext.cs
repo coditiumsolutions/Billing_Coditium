@@ -70,6 +70,7 @@ public partial class BmsbtContext : DbContext
 
     public virtual DbSet<OperatorsSetup> OperatorsSetups { get; set; }
     public virtual DbSet<AuditLog> AuditLogs { get; set; }
+    public virtual DbSet<FpaCharge> FpaCharges { get; set; }
 
     public virtual DbSet<ReadingSheet> ReadingSheets { get; set; }
 
@@ -460,6 +461,22 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.Uid)
                 .ValueGeneratedOnAdd()
                 .HasColumnName("uid");
+        });
+
+        modelBuilder.Entity<FpaCharge>(entity =>
+        {
+            entity.ToTable("FpaCharges");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.FpaMonth)
+                .HasColumnName("FPAMonth")
+                .HasColumnType("nchar(10)");
+            entity.Property(e => e.FpaYear)
+                .HasColumnName("FPAYear")
+                .HasMaxLength(50);
+            entity.Property(e => e.FpaRate)
+                .HasColumnName("FPARate")
+                .HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.Status);
         });
 
         modelBuilder.Entity<ReadingSheet>(entity =>

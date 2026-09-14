@@ -951,7 +951,38 @@ namespace BMSBT.Controllers
         [HttpGet]
         public IActionResult PrintView(int id)
         {
-            var sql = @"
+            var bill = LoadBillForPrintView(id, "ElectricityBills");
+            if (bill == null)
+            {
+                return NotFound();
+            }
+
+            ViewBag.BackListAction = "AllBills";
+            return View("PrintView", bill);
+        }
+
+        // GET: EBillU/PrintViewComparison/5 — EBill_Comparison rows, same layout as PrintView
+        [HttpGet]
+        public IActionResult PrintViewComparison(int id)
+        {
+            var bill = LoadBillForPrintView(id, "EBill_Comparison");
+            if (bill == null)
+            {
+                return NotFound();
+            }
+
+            ViewBag.BackListAction = "AllBillsComparison";
+            return View("PrintView", bill);
+        }
+
+        private ElectricityBill? LoadBillForPrintView(int id, string tableName)
+        {
+            if (tableName != "ElectricityBills" && tableName != "EBill_Comparison")
+            {
+                throw new ArgumentException("Unsupported bill table.", nameof(tableName));
+            }
+
+            var sql = $@"
 SELECT
     b.uid AS Uid,
     b.InvoiceNo,
@@ -1000,7 +1031,7 @@ SELECT
     CAST(b.FPACHARGES AS decimal(18,2)) AS FPACHARGES,
     CAST(b.CurrentBill AS decimal(18,2)) AS CurrentBill,
     CAST(b.BillAmount AS decimal(18,2)) AS BillAmount
-FROM dbo.ElectricityBills b
+FROM dbo.{tableName} b
 WHERE b.uid = @id";
 
             ElectricityBill? bill = null;
@@ -1088,12 +1119,7 @@ WHERE b.uid = @id";
                 }
             }
 
-            if (bill == null)
-            {
-                return NotFound();
-            }
-
-            return View("PrintView", bill);
+            return bill;
         }
 
 
@@ -1263,13 +1289,6 @@ WHERE b.uid = @id";
                 : (DateOnly?)null;
 
             DateOnly? ValidDate = currentOperator.ValidDate;
-            string FPAMONTH1 = currentOperator.FPAMonth1;
-            string FPAYEAR1 = currentOperator.FPAYEAR1;
-            decimal? FPARATE1 = currentOperator.FPARate1;
-
-            string FPAMONTH2 = currentOperator.FPAMonth2;
-            string FPAYEAR2 = currentOperator.FPAYEAR2;
-            decimal? FPARATE2 = currentOperator.FPARate2;
 
             var successResults = new List<string>();
             var failureResults = new List<string>();
@@ -1280,8 +1299,7 @@ WHERE b.uid = @id";
                 {
                     var result = ElectrcityFunctions.GenerateEBillForCustomer(
                         customerId, billingMonth, billingYear, previousMonth, previousYear,
-                        IssueDate, DueDate, ValidDate, ViewBag.UserName,
-                        FPAMONTH1, FPAYEAR1, FPARATE1, FPAMONTH2, FPAYEAR2, FPARATE2);
+                        IssueDate, DueDate, ValidDate, ViewBag.UserName);
 
                     if (!string.IsNullOrWhiteSpace(result) &&
                         result.StartsWith("Bill created successfully", StringComparison.OrdinalIgnoreCase))
@@ -2086,6 +2104,238 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
             if (pagedBills.TotalItemCount == 0)
             {
                 ViewBag.ErrorMessage = "No electricity bills found for the selected filters.";
+            }
+
+            return View(pagedBills);
+        }
+
+        [HttpGet]
+        public IActionResult AllBillsComparison(
+            string? selectedProject,
+            string? selectedBlock,
+            string? selectedMonth,
+            string? selectedYear,
+            string? btNoSearch,
+            int? page)
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+            {
+                return RedirectToAction("Index", "Login");
+            }
+
+            selectedProject = string.IsNullOrWhiteSpace(selectedProject) ? null : selectedProject.Trim();
+            selectedBlock = string.IsNullOrWhiteSpace(selectedBlock) ? null : selectedBlock.Trim();
+            selectedMonth = string.IsNullOrWhiteSpace(selectedMonth) ? null : selectedMonth.Trim();
+            selectedYear = string.IsNullOrWhiteSpace(selectedYear) ? null : selectedYear.Trim();
+            btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
+
+            var projects = _dbContext.CustomersDetails
+                .AsNoTracking()
+                .Where(c => c.Project != null && c.Project.Trim() != "")
+                .Select(c => c.Project!.Trim())
+                .Distinct()
+                .OrderBy(p => p)
+                .ToList();
+
+            var months = new List<string>
+            {
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"
+            };
+
+            var years = _dbContext.EBillComparisons
+                .AsNoTracking()
+                .Where(b => b.BillingYear != null && b.BillingYear.Trim() != "")
+                .Select(b => b.BillingYear!.Trim())
+                .Distinct()
+                .OrderByDescending(y => y)
+                .ToList();
+
+            if (!years.Any())
+            {
+                years = Enumerable.Range(DateTime.Now.Year - 5, 8)
+                    .Select(y => y.ToString())
+                    .Reverse()
+                    .ToList();
+            }
+
+            List<string> blocks = new();
+            if (!string.IsNullOrEmpty(selectedProject))
+            {
+                blocks = _dbContext.CustomersDetails
+                    .AsNoTracking()
+                    .Where(c => c.Project != null
+                                && c.Project.Trim() == selectedProject
+                                && c.Block != null
+                                && c.Block.Trim() != "")
+                    .Select(c => c.Block!.Trim())
+                    .Distinct()
+                    .OrderBy(b => b)
+                    .ToList();
+            }
+
+            ViewBag.Projects = projects;
+            ViewBag.Blocks = blocks;
+            ViewBag.Months = months;
+            ViewBag.Years = years;
+            ViewBag.SelectedProject = selectedProject;
+            ViewBag.SelectedBlock = selectedBlock;
+            ViewBag.SelectedMonth = selectedMonth;
+            ViewBag.SelectedYear = selectedYear;
+            ViewBag.BTNoSearch = btNoSearch;
+
+            var hasBtNo = !string.IsNullOrEmpty(btNoSearch);
+            var hasProject = !string.IsNullOrEmpty(selectedProject);
+            var hasMonth = !string.IsNullOrEmpty(selectedMonth);
+            var hasYear = !string.IsNullOrEmpty(selectedYear);
+            var hasBlock = !string.IsNullOrEmpty(selectedBlock);
+
+            if (!hasBtNo && !hasProject && !hasMonth && !hasYear && !hasBlock)
+            {
+                return View(new StaticPagedList<BillDTO>(Array.Empty<BillDTO>(), 1, AllBillsPageSize, 0));
+            }
+
+            if (!hasBtNo)
+            {
+                if (!hasProject || !hasMonth || !hasYear)
+                {
+                    ViewBag.ErrorMessage = "Select Project, Month and Year to search, or enter BT No only.";
+                    return View(new StaticPagedList<BillDTO>(Array.Empty<BillDTO>(), 1, AllBillsPageSize, 0));
+                }
+            }
+
+            var whereSql = new System.Text.StringBuilder(" WHERE 1=1 ");
+            var parameters = new List<Microsoft.Data.SqlClient.SqlParameter>();
+
+            if (hasBtNo)
+            {
+                whereSql.Append(" AND b.BTNo LIKE @btNo ");
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@btNo", "%" + btNoSearch + "%"));
+            }
+            else
+            {
+                whereSql.Append(" AND LTRIM(RTRIM(c.Project)) = @project ");
+                whereSql.Append(" AND b.BillingMonth = @month ");
+                whereSql.Append(" AND b.BillingYear = @year ");
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@project", selectedProject));
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@month", selectedMonth));
+                parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@year", selectedYear));
+
+                if (hasBlock)
+                {
+                    whereSql.Append(" AND LTRIM(RTRIM(c.Block)) = @block ");
+                    parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@block", selectedBlock));
+                }
+            }
+
+            var fromSql = @"
+FROM dbo.EBill_Comparison b
+INNER JOIN dbo.CustomersDetail c ON b.BTNo = c.BTNo ";
+
+            int pageNumber = page ?? 1;
+            if (pageNumber < 1) pageNumber = 1;
+            int skip = (pageNumber - 1) * AllBillsPageSize;
+
+            var countSql = "SELECT COUNT(1) " + fromSql + whereSql;
+            var dataSql = @"
+SELECT
+    b.uid AS Uid,
+    c.CustomerNo,
+    b.BTNo AS Btno,
+    c.CustomerName,
+    b.BillingMonth,
+    b.BillingYear,
+    b.DueDate,
+    b.PaymentStatus,
+    CAST(b.BillAmountAfterDueDate AS decimal(18,2)) AS BillAmountAfterDueDate,
+    CAST(b.Arrears AS decimal(18,2)) AS Arrears,
+    CAST(b.AmountPaid AS decimal(18,2)) AS AmountPaid,
+    CAST(b.TotalUnit AS decimal(18,2)) AS TotalUnit,
+    CAST(b.BillAmount AS decimal(18,2)) AS BillAmount,
+    CASE
+        WHEN b.TotalUnit IS NULL OR CAST(b.TotalUnit AS decimal(18,4)) = 0 THEN NULL
+        ELSE CAST(b.EnergyCoast AS decimal(18,4)) / CAST(b.TotalUnit AS decimal(18,4))
+    END AS UnitRate
+" + fromSql + whereSql + @"
+ORDER BY c.Project, c.Block, b.BTNo, b.BillingYear DESC, b.BillingMonth
+OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
+
+            var pageParams = parameters
+                .Select(p => new Microsoft.Data.SqlClient.SqlParameter(p.ParameterName, p.Value ?? DBNull.Value))
+                .ToList();
+            pageParams.Add(new Microsoft.Data.SqlClient.SqlParameter("@skip", skip));
+            pageParams.Add(new Microsoft.Data.SqlClient.SqlParameter("@take", AllBillsPageSize));
+
+            var countParams = parameters
+                .Select(p => new Microsoft.Data.SqlClient.SqlParameter(p.ParameterName, p.Value ?? DBNull.Value))
+                .ToList();
+
+            var rows = new List<BillDTO>();
+            int totalCount = 0;
+
+            var connection = _dbContext.Database.GetDbConnection();
+            var shouldClose = connection.State != System.Data.ConnectionState.Open;
+            if (shouldClose)
+            {
+                connection.Open();
+            }
+
+            try
+            {
+                using (var countCmd = connection.CreateCommand())
+                {
+                    countCmd.CommandText = countSql;
+                    foreach (var p in countParams)
+                    {
+                        countCmd.Parameters.Add(p);
+                    }
+                    totalCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                }
+
+                using (var dataCmd = connection.CreateCommand())
+                {
+                    dataCmd.CommandText = dataSql;
+                    foreach (var p in pageParams)
+                    {
+                        dataCmd.Parameters.Add(p);
+                    }
+
+                    using var reader = dataCmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        rows.Add(new BillDTO
+                        {
+                            Uid = reader.GetInt32(reader.GetOrdinal("Uid")),
+                            CustomerNo = reader["CustomerNo"] as string ?? string.Empty,
+                            Btno = reader["Btno"] as string,
+                            CustomerName = reader["CustomerName"] as string,
+                            BillingMonth = reader["BillingMonth"] as string,
+                            BillingYear = reader["BillingYear"] as string,
+                            DueDate = reader["DueDate"] == DBNull.Value ? null : DateOnly.FromDateTime(Convert.ToDateTime(reader["DueDate"])),
+                            PaymentStatus = reader["PaymentStatus"] as string,
+                            BillAmountAfterDueDate = reader["BillAmountAfterDueDate"] == DBNull.Value ? null : Convert.ToDecimal(reader["BillAmountAfterDueDate"]),
+                            Arrears = reader["Arrears"] == DBNull.Value ? null : Convert.ToDecimal(reader["Arrears"]),
+                            AmountPaid = reader["AmountPaid"] == DBNull.Value ? null : Convert.ToDecimal(reader["AmountPaid"]),
+                            TotalUnit = reader["TotalUnit"] == DBNull.Value ? null : Convert.ToDecimal(reader["TotalUnit"]),
+                            BillAmount = reader["BillAmount"] == DBNull.Value ? null : Convert.ToDecimal(reader["BillAmount"]),
+                            UnitRate = reader["UnitRate"] == DBNull.Value ? null : Convert.ToDecimal(reader["UnitRate"])
+                        });
+                    }
+                }
+            }
+            finally
+            {
+                if (shouldClose)
+                {
+                    connection.Close();
+                }
+            }
+
+            var pagedBills = new StaticPagedList<BillDTO>(rows, pageNumber, AllBillsPageSize, totalCount);
+
+            if (pagedBills.TotalItemCount == 0)
+            {
+                ViewBag.ErrorMessage = "No comparison electricity bills found for the selected filters.";
             }
 
             return View(pagedBills);
