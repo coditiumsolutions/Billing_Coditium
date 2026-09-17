@@ -37,6 +37,8 @@ public partial class ReadingSheet
 
     public int? Difference3 { get; set; }
 
+    public decimal? MDIReading { get; set; }
+
     public string? CreatedBy { get; set; }
     public DateTime? CreatedOn { get; set; }
     public string? History { get; set; }

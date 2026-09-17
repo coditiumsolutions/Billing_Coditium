@@ -5,80 +5,156 @@
     Layout = "_LayoutSSQCustomers";
 }
 
-<div class="container-fluid">
-    <div class="card">
-        <div class="card-header bg-warning text-white">
-            <h4 class="mb-0"><i class="fas fa-edit"></i> @ViewData["Title"]</h4>
-        </div>
-        <div class="card-body">
-            <form asp-action="Edit" method="post">
-                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-                <input type="hidden" asp-for="Uid" />
-                <div class="row">
-                    <div class="col-md-3 form-group">
-                        <label asp-for="CustomerNo"></label>
-                        <input asp-for="CustomerNo" class="form-control" />
-                        <span asp-validation-for="CustomerNo" class="text-danger"></span>
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="Btno"></label>
-                        <input asp-for="Btno" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="CustomerName"></label>
-                        <input asp-for="CustomerName" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="MobileNo"></label>
-                        <input asp-for="MobileNo" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="Project"></label>
-                        <input asp-for="Project" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="SubProject"></label>
-                        <input asp-for="SubProject" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="Sector"></label>
-                        <input asp-for="Sector" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="Block"></label>
-                        <input asp-for="Block" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="PloNo"></label>
-                        <input asp-for="PloNo" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="Category"></label>
-                        <input asp-for="Category" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="TariffName"></label>
-                        <input asp-for="TariffName" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="Cnicno"></label>
-                        <input asp-for="Cnicno" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="City"></label>
-                        <input asp-for="City" class="form-control" />
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label asp-for="MeterNo"></label>
-                        <input asp-for="MeterNo" class="form-control" />
-                    </div>
+<style>
+    .ecust-form-page { max-width: 1100px; }
+    .ecust-form-page h4 { color: #000; font-weight: 600; margin-bottom: 0.75rem; }
+    .ecust-form-card {
+        padding: 0.75rem 1rem 1rem;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        margin-bottom: 1rem;
+    }
+    .ecust-form-card .form-row-pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.75rem;
+        row-gap: 0.35rem;
+        padding: 0.45rem 0.1rem;
+        border-bottom: 1px solid #e8edf3;
+    }
+    .ecust-form-card .form-row-pair:last-of-type { border-bottom: none; }
+    .ecust-form-card .form-label-col {
+        flex: 0 0 18%;
+        max-width: 18%;
+        font-weight: 400;
+        font-size: 0.9rem;
+        color: #000;
+        margin-bottom: 0;
+        white-space: nowrap;
+    }
+    .ecust-form-card .form-field-col {
+        flex: 0 0 28%;
+        max-width: 28%;
+    }
+    .ecust-form-card .form-control {
+        padding: 0.25rem 0.45rem;
+        font-size: 0.9rem;
+        height: calc(1.5em + 0.5rem + 2px);
+        color: #0d6efd;
+        font-weight: 500;
+    }
+    .ecust-form-card select.form-control { color: #0d6efd; }
+    .ecust-form-actions {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: center;
+        padding-top: 0.5rem;
+    }
+</style>
+
+<div class="ecust-form-page container-fluid">
+    <h4><i class="fas fa-edit"></i> @ViewData["Title"]</h4>
+
+    <div class="ecust-form-card">
+        <form asp-action="Edit" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="Uid" />
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="CustomerNo">Customer No</label>
+                <div class="form-field-col"><input asp-for="CustomerNo" class="form-control" /></div>
+                <label class="form-label-col" asp-for="Btno">BT No</label>
+                <div class="form-field-col"><input asp-for="Btno" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="CustomerName">Customer Name</label>
+                <div class="form-field-col"><input asp-for="CustomerName" class="form-control" /></div>
+                <label class="form-label-col" asp-for="MobileNo">Mobile No</label>
+                <div class="form-field-col"><input asp-for="MobileNo" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="Project">Project</label>
+                <div class="form-field-col"><input asp-for="Project" class="form-control" /></div>
+                <label class="form-label-col" asp-for="SubProject">Sub Project</label>
+                <div class="form-field-col"><input asp-for="SubProject" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="Sector">Sector</label>
+                <div class="form-field-col"><input asp-for="Sector" class="form-control" /></div>
+                <label class="form-label-col" asp-for="Block">Block</label>
+                <div class="form-field-col"><input asp-for="Block" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="PloNo">Plot No</label>
+                <div class="form-field-col"><input asp-for="PloNo" class="form-control" /></div>
+                <label class="form-label-col" asp-for="Category">Category</label>
+                <div class="form-field-col"><input asp-for="Category" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="TariffName">Tariff Name</label>
+                <div class="form-field-col"><input asp-for="TariffName" class="form-control" /></div>
+                <label class="form-label-col" asp-for="FurtherTax">Further Tax</label>
+                <div class="form-field-col">
+                    <select asp-for="FurtherTax" class="form-control">
+                        <option value="">-- Select --</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                    </select>
                 </div>
-                <div class="mt-3">
-                    <button type="submit" class="btn btn-warning">Save</button>
-                    <a asp-action="ECustomers" class="btn btn-secondary">Back to List</a>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="SalesTax">Sales Tax</label>
+                <div class="form-field-col">
+                    <select asp-for="SalesTax" class="form-control">
+                        <option value="">-- Select --</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                    </select>
                 </div>
-            </form>
-        </div>
+                <label class="form-label-col" asp-for="ExtraTax">Extra Tax</label>
+                <div class="form-field-col">
+                    <select asp-for="ExtraTax" class="form-control">
+                        <option value="">-- Select --</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="IncomeTax">Income Tax</label>
+                <div class="form-field-col">
+                    <select asp-for="IncomeTax" class="form-control">
+                        <option value="">-- Select --</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                    </select>
+                </div>
+                <label class="form-label-col" asp-for="Cnicno">CNIC No</label>
+                <div class="form-field-col"><input asp-for="Cnicno" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="City">City</label>
+                <div class="form-field-col"><input asp-for="City" class="form-control" /></div>
+                <label class="form-label-col" asp-for="MeterNo">Meter No</label>
+                <div class="form-field-col"><input asp-for="MeterNo" class="form-control" /></div>
+            </div>
+
+            <div class="ecust-form-actions">
+                <button type="submit" class="btn btn-warning">Save</button>
+                <a asp-action="ECustomers" class="btn btn-secondary">Back to List</a>
+            </div>
+        </form>
     </div>
 </div>
 

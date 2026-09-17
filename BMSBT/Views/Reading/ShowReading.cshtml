@@ -61,10 +61,7 @@
                 <th>Detail</th>
                 <th>Present1</th>
                 <th>Previous1</th>
-                <th>Present2</th>
-                <th>Previous2</th>
-                <th>Present3</th>
-                <th>Previous3</th>
+                <th>MDI Reading</th>
                 <th>Actions</th> <!-- New Column for Edit -->
             </tr>
         </thead>
@@ -81,11 +78,9 @@
                     <td>@item.CustomerNo</td>
                     <td>@item.Present1</td>
                     <td>@item.Previous1</td>
-                    <td>@item.Present2</td>
-                    <td>@item.Previous2</td>
-                    <td>@item.Present3</td>
-                    <td>@item.Previous3</td>
+                    <td>@item.MDIReading</td>
                     <td>
+                        <a asp-action="ViewReading" asp-route-id="@item.Uid" class="btn btn-info btn-sm">View</a>
                         <a asp-action="EditReading" asp-route-id="@item.Uid" class="btn btn-warning btn-sm">Edit</a>
                     </td>
                 </tr>

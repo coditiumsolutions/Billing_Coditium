@@ -3,129 +3,167 @@
 @{
     ViewData["Title"] = "E-Customer Details";
     Layout = "_LayoutSSQCustomers";
+
+    string Fmt(object? value) => value == null || (value is string s && string.IsNullOrWhiteSpace(s))
+        ? "—"
+        : value.ToString() ?? "—";
 }
 
-@await Html.PartialAsync("_SSQCustomerDetailStyles")
+<style>
+    .ecust-form-page { max-width: 1100px; }
+    .ecust-form-page h4 { color: #000; font-weight: 600; margin-bottom: 0.75rem; }
+    .ecust-form-card {
+        padding: 0.75rem 1rem 1rem;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        margin-bottom: 1rem;
+    }
+    .ecust-form-card .form-row-pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.75rem;
+        row-gap: 0.35rem;
+        padding: 0.45rem 0.1rem;
+        border-bottom: 1px solid #e8edf3;
+    }
+    .ecust-form-card .form-row-pair:last-of-type { border-bottom: none; }
+    .ecust-form-card .form-label-col {
+        flex: 0 0 18%;
+        max-width: 18%;
+        font-weight: 400;
+        font-size: 0.9rem;
+        color: #000;
+        margin-bottom: 0;
+        white-space: nowrap;
+    }
+    .ecust-form-card .form-field-col {
+        flex: 0 0 28%;
+        max-width: 28%;
+        font-weight: 500;
+        font-size: 0.9rem;
+        color: #0d6efd;
+        word-break: break-word;
+    }
+    .ecust-form-actions {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: center;
+    }
+</style>
 
-<div class="container-fluid cm-detail-page px-2 px-md-2">
-    <div class="card cm-detail-card shadow-sm border-0">
-        <div class="card-header">
-            <p class="cm-header-name">
-                @(string.IsNullOrWhiteSpace(Model.CustomerName) ? "—" : Model.CustomerName)
-                @if (!string.IsNullOrWhiteSpace(Model.Btno))
-                {
-                    <span class="cm-badge-soft ml-2">BTNo @Model.Btno</span>
-                }
-                else if (Model.Uid > 0)
-                {
-                    <span class="cm-badge-soft ml-2">ID @Model.Uid</span>
-                }
-            </p>
-        </div>
+<div class="ecust-form-page container-fluid">
+    <h4>
+        @(string.IsNullOrWhiteSpace(Model.CustomerName) ? "E-Customer Details" : Model.CustomerName)
+        @if (!string.IsNullOrWhiteSpace(Model.Btno))
+        {
+            <small class="text-muted">(BTNo @Model.Btno)</small>
+        }
+    </h4>
 
-        <div class="card-body p-0">
-            <div class="table-responsive cm-table-wrap">
-                <table class="cm-detail-table mb-0">
-                    <tbody>
-                        <tr>
-                            <th scope="row">Customer No</th>
-                            <td>@Model.CustomerNo</td>
-                            <th scope="row">BT No</th>
-                            <td>@Model.Btno</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Customer Name</th>
-                            <td>@Model.CustomerName</td>
-                            <th scope="row">Father Name</th>
-                            <td>@Model.FatherName</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">CNIC No</th>
-                            <td>@Model.Cnicno</td>
-                            <th scope="row">Mobile No</th>
-                            <td>@Model.MobileNo</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Telephone No</th>
-                            <td>@Model.TelephoneNo</td>
-                            <th scope="row">City</th>
-                            <td>@Model.City</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Project</th>
-                            <td>@Model.Project</td>
-                            <th scope="row">Sub Project</th>
-                            <td>@Model.SubProject</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Block</th>
-                            <td>@Model.Block</td>
-                            <th scope="row">Sector</th>
-                            <td>@Model.Sector</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Plot No</th>
-                            <td>@Model.PloNo</td>
-                            <th scope="row">Plot Type</th>
-                            <td>@Model.PlotType</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Category</th>
-                            <td>@Model.Category</td>
-                            <th scope="row">Size</th>
-                            <td>@Model.Size</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Tariff Name</th>
-                            <td>@Model.TariffName</td>
-                            <th scope="row">Meter No</th>
-                            <td>@Model.MeterNo</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Meter Type</th>
-                            <td>@Model.MeterType</td>
-                            <th scope="row">Installed On</th>
-                            <td>@Model.InstalledOn</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Bank No</th>
-                            <td>@Model.BankNo</td>
-                            <th scope="row">NTN Number</th>
-                            <td>@Model.Ntnnumber</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">BT No Maintenance</th>
-                            <td>@Model.BtnoMaintenance</td>
-                            <th scope="row">Location Seq No</th>
-                            <td>@Model.LocationSeqNo</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Bill Status</th>
-                            <td>@Model.BillStatus</td>
-                            <th scope="row">Bill Status Maintenance</th>
-                            <td>@Model.BillStatusMaint</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Bill Generation Status</th>
-                            <td>@Model.BillGenerationStatus</td>
-                            <th scope="row">Generated Month/Year</th>
-                            <td>@Model.GeneratedMonthYear</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+    <div class="ecust-form-card">
+        <div class="form-row-pair">
+            <div class="form-label-col">Customer No</div>
+            <div class="form-field-col">@Fmt(Model.CustomerNo)</div>
+            <div class="form-label-col">BT No</div>
+            <div class="form-field-col">@Fmt(Model.Btno)</div>
         </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Customer Name</div>
+            <div class="form-field-col">@Fmt(Model.CustomerName)</div>
+            <div class="form-label-col">Father Name</div>
+            <div class="form-field-col">@Fmt(Model.FatherName)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">CNIC No</div>
+            <div class="form-field-col">@Fmt(Model.Cnicno)</div>
+            <div class="form-label-col">Mobile No</div>
+            <div class="form-field-col">@Fmt(Model.MobileNo)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Telephone No</div>
+            <div class="form-field-col">@Fmt(Model.TelephoneNo)</div>
+            <div class="form-label-col">City</div>
+            <div class="form-field-col">@Fmt(Model.City)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Project</div>
+            <div class="form-field-col">@Fmt(Model.Project)</div>
+            <div class="form-label-col">Sub Project</div>
+            <div class="form-field-col">@Fmt(Model.SubProject)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Block</div>
+            <div class="form-field-col">@Fmt(Model.Block)</div>
+            <div class="form-label-col">Sector</div>
+            <div class="form-field-col">@Fmt(Model.Sector)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Plot No</div>
+            <div class="form-field-col">@Fmt(Model.PloNo)</div>
+            <div class="form-label-col">Plot Type</div>
+            <div class="form-field-col">@Fmt(Model.PlotType)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Category</div>
+            <div class="form-field-col">@Fmt(Model.Category)</div>
+            <div class="form-label-col">Size</div>
+            <div class="form-field-col">@Fmt(Model.Size)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Tariff Name</div>
+            <div class="form-field-col">@Fmt(Model.TariffName)</div>
+            <div class="form-label-col">Further Tax</div>
+            <div class="form-field-col">@Fmt(Model.FurtherTax)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Sales Tax</div>
+            <div class="form-field-col">@Fmt(Model.SalesTax)</div>
+            <div class="form-label-col">Extra Tax</div>
+            <div class="form-field-col">@Fmt(Model.ExtraTax)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Income Tax</div>
+            <div class="form-field-col">@Fmt(Model.IncomeTax)</div>
+            <div class="form-label-col">Meter No</div>
+            <div class="form-field-col">@Fmt(Model.MeterNo)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Meter Type</div>
+            <div class="form-field-col">@Fmt(Model.MeterType)</div>
+            <div class="form-label-col">Installed On</div>
+            <div class="form-field-col">@Fmt(Model.InstalledOn)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Bank No</div>
+            <div class="form-field-col">@Fmt(Model.BankNo)</div>
+            <div class="form-label-col">NTN Number</div>
+            <div class="form-field-col">@Fmt(Model.Ntnnumber)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">BT No Maintenance</div>
+            <div class="form-field-col">@Fmt(Model.BtnoMaintenance)</div>
+            <div class="form-label-col">Location Seq No</div>
+            <div class="form-field-col">@Fmt(Model.LocationSeqNo)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Bill Status</div>
+            <div class="form-field-col">@Fmt(Model.BillStatus)</div>
+            <div class="form-label-col">Bill Status Maintenance</div>
+            <div class="form-field-col">@Fmt(Model.BillStatusMaint)</div>
+        </div>
+        <div class="form-row-pair">
+            <div class="form-label-col">Bill Generation Status</div>
+            <div class="form-field-col">@Fmt(Model.BillGenerationStatus)</div>
+            <div class="form-label-col">Generated Month/Year</div>
+            <div class="form-field-col">@Fmt(Model.GeneratedMonthYear)</div>
+        </div>
+    </div>
 
-        <div class="cm-card-footer-actions">
-            <small class="text-muted mb-0 d-none d-sm-block pr-2">Electricity customer detail</small>
-            <div class="btn-group-actions" role="group">
-                <a asp-action="Edit" asp-route-id="@Model.Uid" class="btn btn-warning" title="Edit customer">
-                    <i class="fas fa-edit"></i><span class="d-none d-sm-inline"> Edit</span>
-                </a>
-                <a asp-action="ECustomers" class="btn btn-outline-secondary" title="Back to list">
-                    <i class="fas fa-arrow-left"></i><span class="d-none d-sm-inline"> Back to List</span>
-                </a>
-            </div>
-        </div>
+    <div class="ecust-form-actions">
+        <a asp-action="Edit" asp-route-id="@Model.Uid" class="btn btn-warning">Edit</a>
+        <a asp-action="ECustomers" class="btn btn-secondary">Back to List</a>
     </div>
 </div>

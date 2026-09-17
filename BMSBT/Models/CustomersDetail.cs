@@ -100,4 +100,16 @@ public partial class CustomersDetail
 
     [Display(Name = "Meter No")]
     public string? MeterNo { get; set; }
+
+    [Display(Name = "Further Tax")]
+    public string? FurtherTax { get; set; }
+
+    [Display(Name = "Sales Tax")]
+    public string? SalesTax { get; set; }
+
+    [Display(Name = "Extra Tax")]
+    public string? ExtraTax { get; set; }
+
+    [Display(Name = "Income Tax")]
+    public string? IncomeTax { get; set; }
 }

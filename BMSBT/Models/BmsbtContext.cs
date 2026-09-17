@@ -235,6 +235,18 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.TariffType)
                 .HasMaxLength(100)
                 .IsUnicode(false);
+            entity.Property(e => e.FurtherTax)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.SalesTax)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.ExtraTax)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.IncomeTax)
+                .HasMaxLength(10)
+                .IsUnicode(false);
             entity.Property(e => e.TelephoneNo)
                 .HasMaxLength(50)
                 .IsUnicode(false)
@@ -285,12 +297,16 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.BillSurcharge).HasConversion(intToNullableDecimal);
             entity.Property(e => e.BillAmountAfterDueDate).HasConversion(intToNullableDecimal);
             entity.Property(e => e.AmountPaid).HasConversion(intToNullableDecimal);
+            entity.Property(e => e.SalesTax).HasConversion(intToNullableDecimal);
+            entity.Property(e => e.ExtraTax).HasConversion(intToNullableDecimal);
+            entity.Property(e => e.IncomeTax).HasConversion(intToNullableDecimal);
 
             entity.Property(e => e.BillAmount).HasColumnType("decimal(18, 0)");
             entity.Property(e => e.CurrentBill).HasColumnType("decimal(18, 0)");
             entity.Property(e => e.TotalUnit).HasColumnType("decimal(18, 0)");
             entity.Property(e => e.Arrears).HasColumnType("decimal(18, 1)");
             entity.Property(e => e.FPACHARGES).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.MDIAmount).HasColumnType("decimal(18, 2)");
 
             entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
             entity.Property(e => e.Gst).HasColumnName("GST");
@@ -343,6 +359,19 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.Gst).HasColumnName("GST");
             entity.Property(e => e.Ptvfee).HasColumnName("PTVFEE");
             entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
+            entity.Property(e => e.MDIAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.SalesTax).HasConversion(
+                new ValueConverter<decimal?, int?>(
+                    v => v.HasValue ? Convert.ToInt32(Math.Round(v.Value, MidpointRounding.AwayFromZero)) : null,
+                    v => v.HasValue ? (decimal?)v.Value : null));
+            entity.Property(e => e.ExtraTax).HasConversion(
+                new ValueConverter<decimal?, int?>(
+                    v => v.HasValue ? Convert.ToInt32(Math.Round(v.Value, MidpointRounding.AwayFromZero)) : null,
+                    v => v.HasValue ? (decimal?)v.Value : null));
+            entity.Property(e => e.IncomeTax).HasConversion(
+                new ValueConverter<decimal?, int?>(
+                    v => v.HasValue ? Convert.ToInt32(Math.Round(v.Value, MidpointRounding.AwayFromZero)) : null,
+                    v => v.HasValue ? (decimal?)v.Value : null));
             entity.Property(e => e.BillingDate).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.Uid).ValueGeneratedOnAdd();
         });
@@ -505,6 +534,9 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.Year)
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            entity.Property(e => e.MDIReading)
+                .HasColumnType("decimal(18, 2)")
+                .HasColumnName("MDIReading");
         });
 
         modelBuilder.Entity<TariffMaint>(entity =>

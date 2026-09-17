@@ -1,4 +1,4 @@
-# Version: 1.3 | UpdatedAt: 14/09/2026
+# Version: 1.9 | UpdatedAt: 17/09/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -124,6 +124,10 @@ dbo.CustomersDetail
 - History: varchar(-1) NULL
 - MeterNo: varchar(150) NULL
 - BillGenerationStatus: varchar(500) NULL
+- FurtherTax: varchar(10) NULL
+- SalesTax: varchar(10) NULL
+- ExtraTax: varchar(10) NULL
+- IncomeTax: varchar(10) NULL
 
 dbo.CustomersMaintenance
 - uid: int(10) NOT NULL
@@ -224,6 +228,7 @@ dbo.EBill_Comparison
 - MF@: int(10) NULL
 - UnitRate: decimal(18,2) NULL
 - MDIReading: decimal(18,2) NULL
+- MDIAmount: decimal(18,2) NULL
 - DeferredAmount: int(10) NULL
 - FaultyMeter: varchar(50) NULL
 - AMIMeter: varchar(100) NULL
@@ -296,6 +301,7 @@ dbo.ElectricityBills
 - MF@: int(10) NULL
 - UnitRate: decimal(18,2) NULL
 - MDIReading: decimal(18,2) NULL
+- MDIAmount: decimal(18,2) NULL
 - DeferredAmount: int(10) NULL
 - FaultyMeter: varchar(50) NULL
 - AMIMeter: varchar(100) NULL
@@ -619,6 +625,7 @@ dbo.ReadingSheet
 - Previous3: int(10) NULL
 - Present3: int(10) NULL
 - Difference3: int(10) NULL
+- MDIReading: decimal(18,2) NULL
 - CreatedBy: varchar(50) NULL
 - CreatedOn: datetime NULL
 - History: varchar(-1) NULL

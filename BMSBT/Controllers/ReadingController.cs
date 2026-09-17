@@ -274,6 +274,28 @@ namespace BMSBT.Controllers
                             bool exists = _context.ReadingSheets.Any(r => r.Btno == btno && r.Year == year && r.Month == month);
                             if (!exists)
                             {
+                                // Column J (10): MDI Reading — only set when cell has a value
+                                decimal? mdiReading = null;
+                                var mdiCell = worksheet.Cells[row, 10];
+                                var mdiText = mdiCell.Text?.Trim();
+                                if (!string.IsNullOrEmpty(mdiText)
+                                    && decimal.TryParse(
+                                        mdiText,
+                                        NumberStyles.Any,
+                                        CultureInfo.InvariantCulture,
+                                        out var mdiParsed))
+                                {
+                                    mdiReading = mdiParsed;
+                                }
+                                else if (mdiCell.Value != null
+                                         && decimal.TryParse(
+                                             Convert.ToString(mdiCell.Value, CultureInfo.InvariantCulture),
+                                             NumberStyles.Any,
+                                             CultureInfo.InvariantCulture,
+                                             out mdiParsed))
+                                {
+                                    mdiReading = mdiParsed;
+                                }
 
                                 readingList.Add(new ReadingSheet
                                 {
@@ -282,31 +304,12 @@ namespace BMSBT.Controllers
                                     Year = worksheet.Cells[row, 3].Text,
                                     Previous1 = int.TryParse(worksheet.Cells[row, 4].Text, out int p1) ? p1 : (int?)null,
                                     Present1 = int.TryParse(worksheet.Cells[row, 5].Text, out int pr1) ? pr1 : (int?)null,
-
-
-
-                                    //Previous1 = int.TryParse(worksheet.Cells[row, 12].Text, out int p1) ? p1 : (int?)null,
-                                    //Present1 = int.TryParse(worksheet.Cells[row, 4].Text, out int pr1) ? pr1 : (int?)null,
-
-                                    //Previous2 = 0, // int.TryParse(worksheet.Cells[row, 15].Text, out int p2) ? p2 : (int?)null,
-                                    //Present2 = 0, //int.TryParse(worksheet.Cells[row, 5].Text, out int pr2) ? pr2 : (int?)null,
-
-                                    //Previous3 = 0, //  int.TryParse(worksheet.Cells[row, 17].Text, out int p3) ? p3 : (int?)null,
-                                    //Present3 = 0, // int.TryParse(worksheet.Cells[row, 6].Text, out int pr3) ? pr3 : (int?)null,
-
-
+                                    Previous2 = int.TryParse(worksheet.Cells[row, 6].Text, out int p2) ? p2 : (int?)null,
+                                    Present2 = int.TryParse(worksheet.Cells[row, 7].Text, out int pr2) ? pr2 : (int?)null,
+                                    Previous3 = int.TryParse(worksheet.Cells[row, 8].Text, out int p3) ? p3 : (int?)null,
+                                    Present3 = int.TryParse(worksheet.Cells[row, 9].Text, out int pr3) ? pr3 : (int?)null,
+                                    MDIReading = mdiReading,
                                     CustomerNo = uploadInfo
-                                    //TarrifName = worksheet.Cells[row, 5].Text,
-                                    // MeterType = worksheet.Cells[row, 6].Text,
-                                    // Previous1 = int.TryParse(worksheet.Cells[row, 7].Text, out int p1) ? p1 : (int?)null,
-                                    //Present1 = int.TryParse(worksheet.Cells[row, 8].Text, out int pr1) ? pr1 : (int?)null,
-                                    //Difference1 = int.TryParse(worksheet.Cells[row, 9].Text, out int d1) ? d1 : (int?)null,
-                                    //Previous2 = int.TryParse(worksheet.Cells[row, 10].Text, out int p2) ? p2 : (int?)null,
-                                    //Present2 = int.TryParse(worksheet.Cells[row, 11].Text, out int pr2) ? pr2 : (int?)null,
-                                    //Difference2 = int.TryParse(worksheet.Cells[row, 12].Text, out int d2) ? d2 : (int?)null,
-                                    //Previous3 = int.TryParse(worksheet.Cells[row, 13].Text, out int p3) ? p3 : (int?)null,
-                                    //Present3 = int.TryParse(worksheet.Cells[row, 14].Text, out int pr3) ? pr3 : (int?)null,
-                                    //Difference3 = int.TryParse(worksheet.Cells[row, 15].Text, out int d3) ? d3 : (int?)null
                                 });
                             }
 
@@ -509,7 +512,22 @@ namespace BMSBT.Controllers
                 existingReading.Month = model.Month;
                 existingReading.Year = model.Year;
                 existingReading.CustomerNo = model.CustomerNo;
+                existingReading.Previous1 = model.Previous1;
                 existingReading.Present1 = model.Present1;
+                existingReading.Previous2 = model.Previous2;
+                existingReading.Present2 = model.Present2;
+                existingReading.Previous3 = model.Previous3;
+                existingReading.Present3 = model.Present3;
+                existingReading.MDIReading = model.MDIReading;
+                existingReading.Difference1 = (model.Previous1 != null && model.Present1 != null)
+                    ? model.Present1 - model.Previous1
+                    : existingReading.Difference1;
+                existingReading.Difference2 = (model.Previous2 != null && model.Present2 != null)
+                    ? model.Present2 - model.Previous2
+                    : existingReading.Difference2;
+                existingReading.Difference3 = (model.Previous3 != null && model.Present3 != null)
+                    ? model.Present3 - model.Previous3
+                    : existingReading.Difference3;
 
                 _context.SaveChanges();
                 TempData["SuccessMessage"] = "Reading updated successfully!";

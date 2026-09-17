@@ -1030,7 +1030,11 @@ SELECT
     b.Sector,
     CAST(b.FPACHARGES AS decimal(18,2)) AS FPACHARGES,
     CAST(b.CurrentBill AS decimal(18,2)) AS CurrentBill,
-    CAST(b.BillAmount AS decimal(18,2)) AS BillAmount
+    CAST(b.BillAmount AS decimal(18,2)) AS BillAmount,
+    CAST(b.MDIAmount AS decimal(18,2)) AS MDIAmount,
+    CAST(b.SalesTax AS decimal(18,2)) AS SalesTax,
+    CAST(b.ExtraTax AS decimal(18,2)) AS ExtraTax,
+    CAST(b.IncomeTax AS decimal(18,2)) AS IncomeTax
 FROM dbo.{tableName} b
 WHERE b.uid = @id";
 
@@ -1107,7 +1111,11 @@ WHERE b.uid = @id";
                         Sector = Str(reader["Sector"]),
                         FPACHARGES = Dec(reader["FPACHARGES"]),
                         CurrentBill = Dec(reader["CurrentBill"]),
-                        BillAmount = Dec(reader["BillAmount"])
+                        BillAmount = Dec(reader["BillAmount"]),
+                        MDIAmount = Dec(reader["MDIAmount"]),
+                        SalesTax = Dec(reader["SalesTax"]),
+                        ExtraTax = Dec(reader["ExtraTax"]),
+                        IncomeTax = Dec(reader["IncomeTax"])
                     };
                 }
             }

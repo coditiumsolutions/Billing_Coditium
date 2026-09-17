@@ -145,7 +145,7 @@ namespace BMSBT.Controllers
         // POST: SSQCustomers/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("CustomerNo,Btno,CustomerName,GeneratedMonthYear,LocationSeqNo,Cnicno,FatherName,InstalledOn,MobileNo,TelephoneNo,MeterType,Ntnnumber,City,Project,SubProject,TariffName,BankNo,BtnoMaintenance,Category,Block,PlotType,Size,Sector,PloNo,BillStatusMaint,BillStatus,BillGenerationStatus,History,MeterNo")] CustomersDetail customersDetail)
+        public async Task<IActionResult> Create([Bind("CustomerNo,Btno,CustomerName,GeneratedMonthYear,LocationSeqNo,Cnicno,FatherName,InstalledOn,MobileNo,TelephoneNo,MeterType,Ntnnumber,City,Project,SubProject,TariffName,BankNo,BtnoMaintenance,Category,Block,PlotType,Size,Sector,PloNo,BillStatusMaint,BillStatus,BillGenerationStatus,History,MeterNo,FurtherTax,SalesTax,ExtraTax,IncomeTax")] CustomersDetail customersDetail)
         {
             if (ModelState.IsValid)
             {
@@ -199,7 +199,7 @@ namespace BMSBT.Controllers
         // POST: SSQCustomers/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Uid,CustomerNo,Btno,CustomerName,GeneratedMonthYear,LocationSeqNo,Cnicno,FatherName,InstalledOn,MobileNo,TelephoneNo,MeterType,Ntnnumber,City,Project,SubProject,TariffName,BankNo,BtnoMaintenance,Category,Block,PlotType,Size,Sector,PloNo,BillStatusMaint,BillStatus,BillGenerationStatus,History,MeterNo")] CustomersDetail customersDetail)
+        public async Task<IActionResult> Edit(int id, [Bind("Uid,CustomerNo,Btno,CustomerName,GeneratedMonthYear,LocationSeqNo,Cnicno,FatherName,InstalledOn,MobileNo,TelephoneNo,MeterType,Ntnnumber,City,Project,SubProject,TariffName,BankNo,BtnoMaintenance,Category,Block,PlotType,Size,Sector,PloNo,BillStatusMaint,BillStatus,BillGenerationStatus,History,MeterNo,FurtherTax,SalesTax,ExtraTax,IncomeTax")] CustomersDetail customersDetail)
         {
             if (id != customersDetail.Uid)
             {
@@ -247,6 +247,10 @@ namespace BMSBT.Controllers
                     existing.BillGenerationStatus = customersDetail.BillGenerationStatus;
                     existing.History = customersDetail.History;
                     existing.MeterNo = customersDetail.MeterNo;
+                    existing.FurtherTax = customersDetail.FurtherTax;
+                    existing.SalesTax = customersDetail.SalesTax;
+                    existing.ExtraTax = customersDetail.ExtraTax;
+                    existing.IncomeTax = customersDetail.IncomeTax;
 
                     var newSnapshot = CustomerAuditHelper.CreateElectricitySnapshot(existing);
                     var (oldData, newData) = AuditDiffHelper.BuildDiff(oldSnapshot, newSnapshot);

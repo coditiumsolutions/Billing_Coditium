@@ -1,43 +1,149 @@
 ﻿@model BMSBT.Models.ReadingSheet
 @{
-    ViewData["Title"] = "ViewReading";
+    ViewData["Title"] = "View Reading";
     Layout = "~/Views/Shared/_LayoutReadingSheet.cshtml";
+
+    string Fmt(object? value) => value == null || (value is string s && string.IsNullOrWhiteSpace(s))
+        ? "—"
+        : value.ToString() ?? "—";
 }
 
-<h4>Reading Details</h4>
+<style>
+    .reading-detail-page {
+        max-width: 960px;
+    }
 
-@if (TempData["SuccessMessage"] != null)
-{
-    <div class="alert alert-success">@TempData["SuccessMessage"]</div>
-}
+    .reading-detail-page h4 {
+        margin-bottom: 0.75rem;
+        color: #000;
+        font-weight: 600;
+        font-size: 1.15rem;
+    }
 
-<form asp-action="UpdateReading" method="post">
-    <input type="hidden" name="id" value="@Model.Uid" />
+    .reading-detail-card {
+        padding: 0.75rem 1rem 1rem;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background-color: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        margin-bottom: 1rem;
+    }
 
-    <table class="table table-bordered">
-        <tr><th>BT No</th><td>@Model.Btno</td></tr>
-          <tr>
-            <th>Billing Month</th>
-            <td>
-                <input type="text" name="billingMonth" value="@Model.Month" class="form-control" />
-            </td>
-        </tr>
-        <tr>
-            <th>Previous Reading</th>
-            <td>
-                <input type="number" name="previousReading" value="@Model.Previous1" class="form-control" />
-            </td>
-        </tr>
-        <tr>
-            <th>Present Reading</th>
-            <td>
-                <input type="number" name="presentReading" value="@Model.Present1" class="form-control" />
-            </td>
-        </tr>
-        <tr><th>Created By</th><td>@Model.CreatedBy, @Model.CreatedOn</td></tr>
-        <tr><th>History</th><td><pre>@Model.History</pre></td></tr>
-    </table>
+    .reading-detail-card .form-row-pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.75rem;
+        row-gap: 0.35rem;
+        padding: 0.45rem 0.1rem;
+        border-bottom: 1px solid #e8edf3;
+    }
 
-    <button type="submit" class="btn btn-primary">Update Reading</button>
-    <a asp-action="Index" class="btn btn-secondary">Back to List</a>
-</form>
+    .reading-detail-card .form-row-pair:last-of-type {
+        border-bottom: none;
+    }
+
+    /* Title columns — black, not bold */
+    .reading-detail-card .form-label-col {
+        flex: 0 0 18%;
+        max-width: 18%;
+        font-weight: 400;
+        font-size: 0.9rem;
+        color: #000;
+        margin-bottom: 0;
+        white-space: nowrap;
+    }
+
+    /* Field columns — blue */
+    .reading-detail-card .form-field-col {
+        flex: 0 0 28%;
+        max-width: 28%;
+        font-weight: 500;
+        font-size: 0.9rem;
+        color: #0d6efd;
+        margin-bottom: 0;
+        word-break: break-word;
+    }
+
+    .reading-detail-card .form-field-col.wide {
+        flex: 0 0 74%;
+        max-width: 74%;
+    }
+
+    .reading-detail-card .form-field-col pre {
+        margin: 0;
+        color: #0d6efd;
+        white-space: pre-wrap;
+        font-family: inherit;
+        font-size: 0.875rem;
+    }
+
+    .reading-detail-actions {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: center;
+    }
+</style>
+
+<div class="reading-detail-page">
+    <h4>Reading Details</h4>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+    }
+
+    <div class="reading-detail-card">
+        <div class="form-row-pair">
+            <div class="form-label-col">BT No</div>
+            <div class="form-field-col">@Fmt(Model.Btno)</div>
+            <div class="form-label-col">Customer No / Detail</div>
+            <div class="form-field-col">@Fmt(Model.CustomerNo)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Billing Month</div>
+            <div class="form-field-col">@Fmt(Model.Month)</div>
+            <div class="form-label-col">Billing Year</div>
+            <div class="form-field-col">@Fmt(Model.Year)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Previous Reading 1</div>
+            <div class="form-field-col">@Fmt(Model.Previous1)</div>
+            <div class="form-label-col">Present Reading 1</div>
+            <div class="form-field-col">@Fmt(Model.Present1)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Previous Reading 2</div>
+            <div class="form-field-col">@Fmt(Model.Previous2)</div>
+            <div class="form-label-col">Present Reading 2</div>
+            <div class="form-field-col">@Fmt(Model.Present2)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Previous Reading 3</div>
+            <div class="form-field-col">@Fmt(Model.Previous3)</div>
+            <div class="form-label-col">Present Reading 3</div>
+            <div class="form-field-col">@Fmt(Model.Present3)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">MDI Reading</div>
+            <div class="form-field-col">@Fmt(Model.MDIReading)</div>
+            <div class="form-label-col">Created By</div>
+            <div class="form-field-col">@Fmt(Model.CreatedBy)@(Model.CreatedOn != null ? $", {Model.CreatedOn}" : "")</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">History</div>
+            <div class="form-field-col wide"><pre>@Fmt(Model.History)</pre></div>
+        </div>
+    </div>
+
+    <div class="reading-detail-actions">
+        <a asp-action="EditReading" asp-route-id="@Model.Uid" class="btn btn-warning">Edit</a>
+        <a asp-action="ShowReading" class="btn btn-secondary">Back to List</a>
+    </div>
+</div>

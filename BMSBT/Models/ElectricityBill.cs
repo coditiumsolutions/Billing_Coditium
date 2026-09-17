@@ -91,4 +91,8 @@ public partial class ElectricityBill
     public string? Sector { get;set; }
     public decimal? FPACHARGES { get; set; }
     public decimal? CurrentBill { get; set; }
+    public decimal? MDIAmount { get; set; }
+    public decimal? SalesTax { get; set; }
+    public decimal? ExtraTax { get; set; }
+    public decimal? IncomeTax { get; set; }
 }
