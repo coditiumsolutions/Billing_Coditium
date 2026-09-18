@@ -263,7 +263,14 @@ namespace BMSBT.Controllers
                         string? btno = worksheet.Cells[row, 1].Value?.ToString();
                         string? month = worksheet.Cells[row, 2].Value?.ToString();
                         string? year = worksheet.Cells[row, 3].Value?.ToString();
-                        int? present1 = worksheet.Cells[row, 4].Value != null ? Convert.ToInt32(worksheet.Cells[row, 8].Value) : (int?)null;
+                        // Gate on Present1 (col 5). Empty Net Meter cols (6–9) may be "-" — never Convert.ToInt32 those.
+                        int? present1 = int.TryParse(
+                            worksheet.Cells[row, 5].Text?.Trim(),
+                            NumberStyles.Integer,
+                            CultureInfo.InvariantCulture,
+                            out int present1Val)
+                            ? present1Val
+                            : (int?)null;
 
                         if (!string.IsNullOrEmpty(btno) && !string.IsNullOrEmpty(year) &&
                                 !string.IsNullOrEmpty(month) && present1.HasValue)
