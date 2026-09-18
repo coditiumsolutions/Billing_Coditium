@@ -267,40 +267,47 @@ FUNCTION GenerateEBillForCustomer(customerId, currentMonth, currentYear, prevMon
     IF TariffName = "Commercial" AND ReadingSheet.MDIReading is not null:
         mdiAmount = ROUND(1 * 1250 * MDIReading, 0)
 
+    // ---------- 8. Energy + GST split (before FurtherTax) ----------
+    // amount1 already has Residential/Commercial minimum applied above
+    EnergyCoast = amount1
+    calcGst     = ROUND(EnergyCoast - (EnergyCoast / 1.18))   // 18% inclusive GST
+    EnergyCoast = EnergyCoast - calcGst                       // energy excluding GST
+
     furtherTax = 0
     IF TariffName = "Commercial" AND CustomersDetail.FurtherTax = "Yes":
-        // SumAmount = amount1; MDIFixedCharges = mdiAmount
-        amountFurtherTax = SumAmount + ExciseDuty + MDIFixedCharges + FinancialCost + SumAQTA
+        // amountFurtherTax = EnergyCost (ex-GST)
+        amountFurtherTax = EnergyCoast
         amountLess       = ROUND(amountFurtherTax * 18 / 100, 0)
         amountFurtherTax = amountFurtherTax - amountLess
         furtherTax       = ROUND(amountFurtherTax * 4 / 100, 0)
 
-    // commercialTaxBase = SumAmount + ExciseDuty + FinancialCost + SumAQTA + FPA + MDIFixedCharges
-    commercialTaxBase = SumAmount + 0 + 0 + 0 + TotalFPA + mdiAmount
+    // ExtraTax / IncomeTax base = EnergyCoast; SalesTax base = EnergyCoast + FPA
+    taxBaseEnergy = EnergyCoast
 
     salesTaxAmount = 0
     IF TariffName = "Commercial" AND CustomersDetail.SalesTax = "Yes" AND SumAmount > 600:
-        amountLess = ROUND(commercialTaxBase * 18 / 100, 0)
-        taxable     = commercialTaxBase - amountLess
-        IF commercialTaxBase > 15000:
+        salesTaxBase = EnergyCoast + TotalFPA
+        amountLess = ROUND(salesTaxBase * 18 / 100, 0)
+        taxable     = salesTaxBase - amountLess
+        IF salesTaxBase > 15000:
             salesTaxAmount = ROUND(taxable * 7.5 / 100, 0)
         ELSE:
             salesTaxAmount = ROUND(taxable * 5 / 100, 0)
 
     extraTaxAmount = 0
     IF TariffName = "Commercial" AND CustomersDetail.ExtraTax = "Yes" AND SumAmount > 600:
-        amountLess = ROUND(commercialTaxBase * 18 / 100, 0)
-        taxable     = commercialTaxBase - amountLess
-        IF commercialTaxBase <= 15000:
+        amountLess = ROUND(taxBaseEnergy * 18 / 100, 0)
+        taxable     = taxBaseEnergy - amountLess
+        IF taxBaseEnergy <= 15000:
             extraTaxAmount = ROUND(taxable * 7 / 100, 0)
-        ELSE IF commercialTaxBase <= 50000:
+        ELSE IF taxBaseEnergy <= 50000:
             extraTaxAmount = ROUND(taxable * 15 / 100, 0)
         ELSE:
             extraTaxAmount = ROUND(taxable * 17 / 100, 0)
 
     incomeTaxAmount = 0
     IF CustomersDetail.IncomeTax = "Yes" AND SumAmount > 600 AND TariffName = "Commercial":
-        TaxableAmount = SumAmount - ROUND(SumAmount * 18 / 100, 0)
+        TaxableAmount = taxBaseEnergy - ROUND(taxBaseEnergy * 18 / 100, 0)
         IF TaxableAmount <= 500:
             incomeTaxAmount = 0
         ELSE IF TaxableAmount <= 20000:
@@ -311,14 +318,7 @@ FUNCTION GenerateEBillForCustomer(customerId, currentMonth, currentYear, prevMon
 
     gstConfig = SUM TaxInformation WHERE TaxName = "GST"
                 AND ApplicableFor IN (customer.PlotType, "All")
-    // NOTE: gstConfig rate is loaded; actual GST uses hard-coded 18% split below
-
-
-    // ---------- 8. Energy + GST split ----------
-    // amount1 already has Residential/Commercial minimum applied above
-    EnergyCoast = amount1
-    calcGst     = ROUND(EnergyCoast - (EnergyCoast / 1.18))   // 18% inclusive GST
-    EnergyCoast = EnergyCoast - calcGst                       // energy excluding GST
+    // NOTE: gstConfig rate is loaded; actual GST uses hard-coded 18% split above
 
 
     // ---------- 9. Totals ----------
@@ -382,10 +382,10 @@ FUNCTION GenerateEBillForCustomer(customerId, currentMonth, currentYear, prevMon
 | Energy (net) / EnergyCost | `amount1 − GST` |
 | OPC | `Round(Units × TaxRate(OPC))` (AwayFromZero; e.g. 5×9.9 → 50) |
 | PTV Fee | `TaxRate(PTVFee)` by PlotType |
-| Further Tax | Commercial + FurtherTax=Yes: base = SumAmount + MDIAmount; strip 18%; then 4%; saved to FURTHERTAX; added to BillAmount |
-| Sales Tax | Commercial + SalesTax=Yes + SumAmount>600: base = SumAmount+FPA+MDI(+…); strip 18%; then 7.5% if base>15000 else 5%; saved to SalesTax |
-| Extra Tax | Commercial + ExtraTax=Yes + SumAmount>600: same base; strip 18%; then 7% / 15% / 17% by base ≤15k / ≤50k / >50k; saved to ExtraTax |
-| Income Tax | IncomeTax=Yes + SumAmount>600 + Commercial: Taxable=SumAmount−18%; ≤500→0; ≤20k→10%; >20k→1950+12% of (Taxable−20000); saved to IncomeTax |
+| Further Tax | Commercial + FurtherTax=Yes: base = EnergyCoast; strip 18%; then 4%; saved to FURTHERTAX; added to BillAmount |
+| Sales Tax | Commercial + SalesTax=Yes + SumAmount>600: base = EnergyCoast + FPA; strip 18%; then 7.5% if base>15000 else 5%; saved to SalesTax |
+| Extra Tax | Commercial + ExtraTax=Yes + SumAmount>600: base = EnergyCoast; strip 18%; then 7% / 15% / 17% by base ≤15k / ≤50k / >50k; saved to ExtraTax |
+| Income Tax | IncomeTax=Yes + SumAmount>600 + Commercial: Taxable=EnergyCoast−18%; ≤500→0; ≤20k→10%; >20k→1950+12% of (Taxable−20000); saved to IncomeTax |
 | MDI Amount | Commercial only: `Round(1 × 1250 × ReadingSheet.MDIReading)`; added to BillAmount |
 | FPA (each active row) | If `TotalUnit > 50`: `val1=Round(u×r,0); val2=Round(val1×1.5%,0); val3=Round((val1+val2)×18%,0); FPA=val1+val2+val3`; else `FPA=0`. `TotalFPA = sum` |
 | Bill Amount | `Round(EnergyCost + OPC + PTVFee + GST + TotalFPA + FurtherTax + MDIAmount + SalesTax + ExtraTax + IncomeTax)` |
@@ -443,7 +443,7 @@ Use this block to write what you want changed. Keep it simple.
             TotalFPA = sum. Fail if bill missing for an active period.
 
 [x] Further Tax in BillAmount for Commercial when CustomersDetail.FurtherTax = Yes
-    Base = SumAmount(+ Excise/MDI/Financial/AQTA when available); strip 18%; then 4%.
+    Base = SumAmount only; strip 18%; then 4%.
 
 [x] CustomersDetail tax flags (Yes/No)
     FurtherTax : varchar(10) — used in bill generation (Commercial + Yes → FurtherTax calc)

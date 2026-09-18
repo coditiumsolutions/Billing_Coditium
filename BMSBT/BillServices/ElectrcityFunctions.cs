@@ -273,48 +273,45 @@ namespace BMSBT.BillServices
                     MidpointRounding.AwayFromZero);
             }
 
+            //GST & ENERGY COAST — Lotus Round (AwayFromZero)
+            // Calculate before FurtherTax so base can use EnergyCost
+            var gst = GetTaxAmount("GST", customer.PlotType);
+            double grossAmount = Convert.ToDouble(amount1);
+            double calcgst = Math.Round(grossAmount - (grossAmount / 1.18), 0, MidpointRounding.AwayFromZero);
+            double EnergyCoast = grossAmount - calcgst;
+
             // FURTHERTAX — only when CustomersDetail.FurtherTax = Yes AND TariffName = Commercial
-            // amountFurtherTax = SumAmount + ExciseDuty + MDIFixedCharges + FinancialCost + SumAQTA
+            // amountFurtherTax = EnergyCost
             // amountLess = Round(amountFurtherTax * 18/100, 0)
             // FurtherTax = Round((amountFurtherTax - amountLess) * 4/100, 0)
-            // SumAmount = amount1 (units × Rate1 after minimum); MDIFixedCharges = MDIAmount; others = 0 for now
             double furtherTax = 0;
             if (string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(customer.FurtherTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase))
             {
-                double sumAmount = Convert.ToDouble(amount1);
-                double exciseduty = 0;
-                double mdiFixedCharges = mdiAmount;
-                double financialCost = 0;
-                double sumAQTA = 0;
-
-                double amountFurtherTax = sumAmount + exciseduty + mdiFixedCharges + financialCost + sumAQTA;
+                double amountFurtherTax = EnergyCoast;
                 double amountLess = Math.Round(amountFurtherTax * 18 / 100, 0, MidpointRounding.AwayFromZero);
                 amountFurtherTax = amountFurtherTax - amountLess;
                 furtherTax = Math.Round(amountFurtherTax * 4 / 100, 0, MidpointRounding.AwayFromZero);
             }
 
-            // Shared commercial tax base (SalesTax / ExtraTax):
-            // SumAmount + ExciseDuty + FinancialCost + SumAQTA + FPA + MDIFixedCharges
+            // ExtraTax / IncomeTax base = EnergyCoast; SalesTax base = EnergyCoast + FPA
             double sumAmountTax = Convert.ToDouble(amount1);
-            double excisedutyTax = 0;
-            double financialCostTax = 0;
-            double sumAQTATax = 0;
-            double commercialTaxBase = sumAmountTax + excisedutyTax + financialCostTax + sumAQTATax + TotalFPACHAR + mdiAmount;
+            double taxBaseEnergy = EnergyCoast;
 
             // SALESTAX — Commercial + CustomersDetail.SalesTax = Yes
             // SumAmount <= 600 → 0
-            // else strip 18%, then: base > 15000 → 7.5%, else → 5%
+            // else base = EnergyCoast + FPA, strip 18%, then: base > 15000 → 7.5%, else → 5%
             double salesTaxAmount = 0;
             if (string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(customer.SalesTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase)
                 && sumAmountTax > 600)
             {
-                double billAmountForSalesTax = commercialTaxBase;
+                double salesTaxBase = EnergyCoast + TotalFPACHAR;
+                double billAmountForSalesTax = salesTaxBase;
                 double amountLess = Math.Round(billAmountForSalesTax * 18 / 100, 0, MidpointRounding.AwayFromZero);
                 billAmountForSalesTax = billAmountForSalesTax - amountLess;
-                // Threshold uses original base (before strip), matching Lotus If BillAmountForSalesTax > 15000
-                if (commercialTaxBase > 15000)
+                // Threshold uses original base (before strip)
+                if (salesTaxBase > 15000)
                     salesTaxAmount = Math.Round(billAmountForSalesTax * 7.5 / 100, 0, MidpointRounding.AwayFromZero);
                 else
                     salesTaxAmount = Math.Round(billAmountForSalesTax * 5 / 100, 0, MidpointRounding.AwayFromZero);
@@ -322,26 +319,26 @@ namespace BMSBT.BillServices
 
             // EXTRATAX — Commercial + CustomersDetail.ExtraTax = Yes
             // SumAmount <= 600 → 0
-            // else strip 18%, then: <=15000 → 7%; >15000 & <=50000 → 15%; >50000 → 17%
+            // else base = EnergyCoast, strip 18%, then: <=15000 → 7%; >15000 & <=50000 → 15%; >50000 → 17%
             double extraTaxAmount = 0;
             if (string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(customer.ExtraTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase)
                 && sumAmountTax > 600)
             {
-                double billAmountForExtraTax = commercialTaxBase;
+                double billAmountForExtraTax = taxBaseEnergy;
                 double amountLess = Math.Round(billAmountForExtraTax * 18 / 100, 0, MidpointRounding.AwayFromZero);
                 double taxableBase = billAmountForExtraTax - amountLess;
 
-                if (commercialTaxBase <= 15000)
+                if (taxBaseEnergy <= 15000)
                     extraTaxAmount = Math.Round(taxableBase * 7 / 100, 0, MidpointRounding.AwayFromZero);
-                else if (commercialTaxBase <= 50000)
+                else if (taxBaseEnergy <= 50000)
                     extraTaxAmount = Math.Round(taxableBase * 15 / 100, 0, MidpointRounding.AwayFromZero);
                 else
                     extraTaxAmount = Math.Round(taxableBase * 17 / 100, 0, MidpointRounding.AwayFromZero);
             }
 
             // INCOMETAX — CustomersDetail.IncomeTax = Yes; SumAmount <= 600 → 0
-            // Commercial: TaxableAmount = SumAmount − Round(SumAmount×18%,0)
+            // Commercial: TaxableAmount = EnergyCoast − Round(EnergyCoast×18%,0)
             //   <= 500 → 0; >500 & <=20000 → Round(Taxable×10%,0);
             //   >20000 → 1950 + Round((Taxable−20000)×12%,0)
             // Residential (NTN empty): 0 for now (no residential rate provided)
@@ -350,7 +347,7 @@ namespace BMSBT.BillServices
                 && sumAmountTax > 600
                 && string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase))
             {
-                double taxableAmount = sumAmountTax;
+                double taxableAmount = taxBaseEnergy;
                 double amountLess = Math.Round(taxableAmount * 18 / 100, 0, MidpointRounding.AwayFromZero);
                 taxableAmount = taxableAmount - amountLess;
 
@@ -368,12 +365,6 @@ namespace BMSBT.BillServices
                     incomeTaxAmount = 1950 + incomeTaxAmount;
                 }
             }
-
-            //GST & ENERGY COAST — Lotus Round (AwayFromZero)
-            var gst = GetTaxAmount("GST", customer.PlotType);
-            double grossAmount = Convert.ToDouble(amount1);
-            double calcgst = Math.Round(grossAmount - (grossAmount / 1.18), 0, MidpointRounding.AwayFromZero);
-            double EnergyCoast = grossAmount - calcgst;
 
             // BillAmount / TotalBill
             double billAmount = Math.Round(
