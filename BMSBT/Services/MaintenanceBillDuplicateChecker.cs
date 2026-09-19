@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 namespace BMSBT.Services;
 
 /// <summary>
-/// Central duplicate policy: a maintenance bill is considered duplicate when
-/// one already exists for the same BT number (including alternate maintenance BT),
-/// billing month, and billing year — allowing common month/year format differences.
+/// Central duplicate policy: a maintenance bill is considered already generated when
+/// a row exists in <c>MBill_Comparison</c> for the same BT number (including alternate
+/// maintenance BT), billing month, and billing year — allowing common month/year format differences.
 /// </summary>
 public static class MaintenanceBillDuplicateChecker
 {
@@ -156,6 +156,10 @@ public static class MaintenanceBillDuplicateChecker
         return false;
     }
 
+    /// <summary>
+    /// True when a row already exists in <c>MBill_Comparison</c> for the same BT number(s),
+    /// billing month, and billing year (month/year format variants allowed).
+    /// </summary>
     public static bool BillExists(
         BmsbtContext db,
         IReadOnlyList<string> btKeys,
@@ -173,9 +177,8 @@ public static class MaintenanceBillDuplicateChecker
         var monthSet = months.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var yearArray = years.ToArray();
 
-        // Filter by year in SQL (translates to IN). Month + BT are matched in memory so EF does not
-        // try to translate string.Equals(..., OrdinalIgnoreCase) or Trim on the server.
-        var rows = db.MaintenanceBills.AsNoTracking()
+        // Filter by year in SQL (translates to IN). Month + BT matched in memory for format variants.
+        var rows = db.MBillComparisons.AsNoTracking()
             .Where(b => b.BillingYear != null && yearArray.Contains(b.BillingYear))
             .Select(b => new { b.Btno, b.BillingMonth })
             .ToList();
@@ -204,7 +207,7 @@ public static class MaintenanceBillDuplicateChecker
         var monthSet = months.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var yearArray = years.ToArray();
 
-        var rows = await db.MaintenanceBills.AsNoTracking()
+        var rows = await db.MBillComparisons.AsNoTracking()
             .Where(b => b.BillingYear != null && yearArray.Contains(b.BillingYear))
             .Select(b => new { b.Btno, b.BillingMonth })
             .ToListAsync(cancellationToken);
@@ -213,5 +216,43 @@ public static class MaintenanceBillDuplicateChecker
             r.BillingMonth != null &&
             monthSet.Contains(r.BillingMonth) &&
             BtnoMatchesAnyKey(r.Btno, btKeys));
+    }
+
+    /// <summary>
+    /// Builds an <see cref="MBillComparison"/> row from a newly created <see cref="MaintenanceBill"/>.
+    /// </summary>
+    public static MBillComparison ToComparisonRow(MaintenanceBill bill)
+    {
+        return new MBillComparison
+        {
+            InvoiceNo = bill.InvoiceNo,
+            CustomerNo = bill.CustomerNo,
+            CustomerName = bill.CustomerName,
+            PlotStatus = bill.PlotStatus,
+            MeterNo = bill.MeterNo,
+            Btno = bill.Btno,
+            BillingMonth = bill.BillingMonth,
+            BillingYear = bill.BillingYear,
+            BillingDate = bill.BillingDate,
+            DueDate = bill.DueDate,
+            IssueDate = bill.IssueDate,
+            ValidDate = bill.ValidDate,
+            PaymentStatus = bill.PaymentStatus,
+            PaymentDate = bill.PaymentDate,
+            PaymentMethod = bill.PaymentMethod,
+            BankDetail = bill.BankDetail,
+            LastUpdated = bill.LastUpdated,
+            MaintCharges = bill.MaintCharges,
+            BillAmountInDueDate = bill.BillAmountInDueDate,
+            BillSurcharge = bill.BillSurcharge,
+            BillAmountAfterDueDate = bill.BillAmountAfterDueDate,
+            Arrears = bill.Arrears,
+            History = bill.History,
+            TaxAmount = bill.TaxAmount,
+            Fine = bill.Fine,
+            OtherCharges = bill.OtherCharges,
+            WaterCharges = bill.WaterCharges,
+            PaymentAmount = bill.PaymentAmount
+        };
     }
 }

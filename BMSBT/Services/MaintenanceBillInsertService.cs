@@ -137,6 +137,7 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         };
 
         _dbContext.MaintenanceBills.Add(bill);
+        _dbContext.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return bill;

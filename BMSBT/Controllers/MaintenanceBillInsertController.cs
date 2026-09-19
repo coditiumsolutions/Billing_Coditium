@@ -111,6 +111,25 @@ public class MaintenanceBillInsertController : ControllerBase
                     string btNoForLookup = customer.BTNoMaintenance ?? customer.BTNo;
                     string statusValue = "";
                     bool shouldGenerate = false;
+                    var btKeysForDuplicate = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer);
+
+                    // Primary rule: if MBill_Comparison already has BTNo + Month + Year → do not generate
+                    var alreadyInComparison = !request.AllowDuplicate
+                        && MaintenanceBillDuplicateChecker.BillExists(
+                            _dbContext, btKeysForDuplicate, billingMonth, billingYear);
+
+                    if (alreadyInComparison)
+                    {
+                        statusValue = MaintenanceBillDuplicateChecker.BuildAlreadyGeneratedStatus(billingMonth, billingYear);
+                        customer.BillGenerationStatus = statusValue;
+                        updates.Add(new
+                        {
+                            uid = customer.Uid,
+                            status = statusValue,
+                            billStatus = customer.BillStatusMaint ?? ""
+                        });
+                        continue;
+                    }
 
                     // 1. Calculate Last Month
                     var (lastMonth, lastYear) = GetPreviousMonthYear(billingMonth, billingYear);
@@ -162,7 +181,6 @@ public class MaintenanceBillInsertController : ControllerBase
 
                     if (shouldGenerate)
                     {
-                        var btKeysForDuplicate = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer);
                         var isDuplicate = !request.AllowDuplicate
                             && MaintenanceBillDuplicateChecker.BillExists(
                                 _dbContext, btKeysForDuplicate, billingMonth, billingYear);

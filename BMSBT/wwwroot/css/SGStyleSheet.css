@@ -132,6 +132,20 @@
     text-decoration: none !important;
 }
 
+/* Home button — strong contrast against light (#f8f9fa) second navbar */
+.navbar2-top .left-section a.btn-topbar-home {
+    background-color: #00203F !important;
+    border-color: #00203F !important;
+    color: #fff !important;
+    font-weight: 600;
+}
+
+.navbar2-top .left-section a.btn-topbar-home:hover {
+    background-color: #DAA03D !important;
+    border-color: #DAA03D !important;
+    color: #00203F !important;
+}
+
 .navbar2-top .left-section a.btn-topbar:hover,
 .navbar2-top .right-section a.btn-topbar:hover {
     background-color: #DAA03D;

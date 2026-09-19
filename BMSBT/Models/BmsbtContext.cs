@@ -62,6 +62,8 @@ public partial class BmsbtContext : DbContext
 
     public virtual DbSet<EBillComparison> EBillComparisons { get; set; }
 
+    public virtual DbSet<MBillComparison> MBillComparisons { get; set; }
+
     public virtual DbSet<MaintenanceBill> MaintenanceBills { get; set; }
 
     public virtual DbSet<MaintenanceTarrif> MaintenanceTarrifs { get; set; }
@@ -439,6 +441,21 @@ public partial class BmsbtContext : DbContext
                 .HasConversion(
                     v => v.HasValue ? (decimal)v.Value : (decimal?)null,
                     v => v.HasValue ? (int)Math.Round(v.Value, MidpointRounding.AwayFromZero) : (int?)null);
+        });
+
+        modelBuilder.Entity<MBillComparison>(entity =>
+        {
+            entity.ToTable("MBill_Comparison");
+            entity.HasKey(e => e.Uid);
+            entity.Property(e => e.Uid).HasColumnName("uid");
+            entity.Property(e => e.Btno)
+                .HasMaxLength(50)
+                .IsUnicode(false)
+                .HasColumnName("BTNo");
+            entity.Property(e => e.BillingMonth).HasMaxLength(50).IsUnicode(false);
+            entity.Property(e => e.BillingYear).HasMaxLength(50).IsUnicode(false);
+            entity.Property(e => e.MaintCharges).HasColumnType("decimal(18,0)");
+            entity.Property(e => e.Arrears).HasColumnType("decimal(18,1)");
         });
 
         modelBuilder.Entity<MeterType>(entity =>

@@ -1,0 +1,272 @@
+@using BMSBT.DTO
+@using X.PagedList
+@using X.PagedList.Mvc.Core
+@model IPagedList<MaintenanceBillListDto>
+@{
+    ViewData["Title"] = "MBillsComparison";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+
+    var selectedProject = ViewBag.SelectedProject as string;
+    var selectedBlock = ViewBag.SelectedBlock as string;
+    var selectedMonth = ViewBag.SelectedMonth as string;
+    var selectedYear = ViewBag.SelectedYear as string;
+    var btNoSearch = ViewBag.BTNoSearch as string;
+    var projects = ViewBag.Projects as List<string> ?? new List<string>();
+    var blocks = ViewBag.Blocks as List<string> ?? new List<string>();
+    var months = ViewBag.Months as List<string> ?? new List<string>();
+    var years = ViewBag.Years as List<string> ?? new List<string>();
+    var bills = Model ?? new StaticPagedList<MaintenanceBillListDto>(Array.Empty<MaintenanceBillListDto>(), 1, 50, 0);
+}
+
+<style>
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        min-width: 120px;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .all-bills-table thead th {
+        font-weight: 600;
+        font-size: 0.8rem;
+        background: #f1f5f9;
+        color: #475569;
+        white-space: nowrap;
+    }
+
+    .all-bills-table th.col-btno,
+    .all-bills-table td.col-btno {
+        min-width: 9rem;
+        white-space: nowrap;
+    }
+
+    .all-bills-table th.col-name,
+    .all-bills-table td.col-name {
+        min-width: 12rem;
+    }
+
+    .all-bills-table th.col-bmonth,
+    .all-bills-table td.col-bmonth {
+        min-width: 8rem;
+        white-space: nowrap;
+    }
+</style>
+
+<div class="mb-3">
+    <span class="font-weight-bold text-primary">MBillsComparison</span>
+    <span class="text-muted">| MBill_Comparison bills report</span>
+</div>
+
+@if (!string.IsNullOrEmpty(ViewBag.ErrorMessage as string))
+{
+    <div class="alert alert-warning">@ViewBag.ErrorMessage</div>
+}
+
+<form method="get" asp-action="MBillsComparison" asp-controller="MaintenanceNew" id="mBillsComparisonFilterForm">
+    <div class="form-row align-items-end">
+        <div class="form-group col-md-2 mb-2">
+            <label class="font-weight-bold small" for="selectedProject">Project</label>
+            <select name="selectedProject" id="selectedProject" class="form-control">
+                <option value="">-- Select Project --</option>
+                @foreach (var project in projects)
+                {
+                    if (project == selectedProject)
+                    {
+                        <option value="@project" selected="selected">@project</option>
+                    }
+                    else
+                    {
+                        <option value="@project">@project</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="form-group col-md-2 mb-2">
+            <label class="font-weight-bold small" for="selectedBlock">Block</label>
+            <select name="selectedBlock" id="selectedBlock" class="form-control">
+                <option value="">-- All Blocks --</option>
+                @foreach (var blk in blocks)
+                {
+                    if (string.Equals(blk, selectedBlock, StringComparison.Ordinal))
+                    {
+                        <option value="@blk" selected="selected">@blk</option>
+                    }
+                    else
+                    {
+                        <option value="@blk">@blk</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="form-group col-md-2 mb-2">
+            <label class="font-weight-bold small" for="selectedMonth">Month</label>
+            <select name="selectedMonth" id="selectedMonth" class="form-control">
+                <option value="">-- Select Month --</option>
+                @foreach (var month in months)
+                {
+                    if (string.Equals(month, selectedMonth, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <option value="@month" selected="selected">@month</option>
+                    }
+                    else
+                    {
+                        <option value="@month">@month</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="form-group col-md-2 mb-2">
+            <label class="font-weight-bold small" for="selectedYear">Year</label>
+            <select name="selectedYear" id="selectedYear" class="form-control">
+                <option value="">-- Select Year --</option>
+                @foreach (var year in years)
+                {
+                    if (string.Equals(year, selectedYear, StringComparison.Ordinal))
+                    {
+                        <option value="@year" selected="selected">@year</option>
+                    }
+                    else
+                    {
+                        <option value="@year">@year</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="form-group col-md-4 mb-2">
+            <label class="font-weight-bold small" for="btNoSearch">Search by BTNo</label>
+            <input type="text"
+                   name="btNoSearch"
+                   id="btNoSearch"
+                   value="@btNoSearch"
+                   class="form-control"
+                   placeholder="Optional" />
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <button type="submit" class="btn btn-theme">Search</button>
+    </div>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-bordered table-striped mb-0 all-bills-table">
+        <thead>
+            <tr>
+                <th class="col-btno">BT No</th>
+                <th class="col-name">Customer Name</th>
+                <th class="col-bmonth">B-Month</th>
+                <th>T-Bill</th>
+                <th>Late-Bill</th>
+                <th>Arrears</th>
+                <th>Bill-Paid</th>
+                <th>Maint</th>
+                <th>Pay-Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (bills.Any())
+            {
+                @foreach (var bill in bills)
+                {
+                    var billingPeriod = $"{bill.BillingMonth} {bill.BillingYear}".Trim();
+                    <tr style="cursor: default;">
+                        <td class="col-btno">@bill.Btno</td>
+                        <td class="col-name">@bill.CustomerName</td>
+                        <td class="col-bmonth">@billingPeriod</td>
+                        <td>@bill.BillAmountInDueDate</td>
+                        <td>@bill.BillAmountAfterDueDate</td>
+                        <td>@bill.Arrears</td>
+                        <td>@bill.PaymentAmount</td>
+                        <td>@bill.MaintCharges</td>
+                        <td>@bill.PaymentStatus</td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="9" class="text-center text-muted py-4">
+                        @(string.IsNullOrEmpty(selectedProject)
+                            ? "Select Project, Month and Year, then click Search. BTNo is optional."
+                            : "No records found for the selected filters.")
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (bills.TotalItemCount > 0)
+{
+    <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap">
+        <div class="text-muted small mb-2 mb-md-0">
+            Showing @bills.FirstItemOnPage–@bills.LastItemOnPage of @bills.TotalItemCount
+        </div>
+        <div>
+            @Html.PagedListPager(bills, pageNumber => Url.Action("MBillsComparison", new
+            {
+                selectedProject,
+                selectedBlock,
+                selectedMonth,
+                selectedYear,
+                btNoSearch,
+                page = pageNumber
+            }),
+            new PagedListRenderOptions
+            {
+                LiElementClasses = new[] { "page-item" },
+                PageClasses = new[] { "page-link" },
+                UlElementClasses = new[] { "pagination mb-0" },
+                DisplayLinkToFirstPage = PagedListDisplayMode.Always,
+                DisplayLinkToLastPage = PagedListDisplayMode.Always,
+                DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
+                DisplayLinkToNextPage = PagedListDisplayMode.Always,
+                MaximumPageNumbersToDisplay = 5
+            })
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            var blocksUrl = '@Url.Action("GetBlocksByProject", "MaintenanceNew")';
+            var previouslySelectedBlock = '@(selectedBlock ?? "")';
+
+            function loadBlocks(project, keepSelectedBlock) {
+                var $block = $('#selectedBlock');
+                $block.empty().append($('<option>', { value: '', text: '-- All Blocks --' }));
+                if (!project) return;
+
+                $.getJSON(blocksUrl, { project: project }, function (blockList) {
+                    (blockList || []).forEach(function (blk) {
+                        var opt = $('<option>', { value: blk, text: blk });
+                        if (keepSelectedBlock && blk === previouslySelectedBlock) {
+                            opt.prop('selected', true);
+                        }
+                        $block.append(opt);
+                    });
+                });
+            }
+
+            $('#selectedProject').on('change', function () {
+                previouslySelectedBlock = '';
+                loadBlocks($(this).val(), false);
+            });
+        });
+    </script>
+}

@@ -369,116 +369,196 @@ namespace BMSBT.Controllers
 
 
 
-        public async Task<IActionResult> GenerateBill(
+        private const int GenerateBillPageSize = 50;
+
+        public IActionResult GenerateBill(
             string selectedProject,
+            string selectedBlock,
+            string selectedStatus,
             string btNoSearch,
-            string? selectedBlock,
-            string selectedBillCategory = "Residential",
-            bool loadMdFile = false)
+            int? page)
         {
-            // Set Operator Name, Billing Month, Billing Year from session and Operators Setup
             string userName = HttpContext.Session.GetString("UserName");
-            
-            // 1. Force the displayed Operator Name to match the logged-in session user (e.g., "shahid")
             ViewBag.OperatorName = userName;
+
+            string? billingMonth = null;
+            string? billingYear = null;
 
             if (!string.IsNullOrEmpty(userName))
             {
-                // 2. Fetch the billing month and year from the setup that matches this user
+                var userKey = userName.Trim();
                 var operatorSetup = _dbContext.OperatorsSetups
-                    .AsEnumerable()
-                    .FirstOrDefault(o => string.Equals(o.OperatorName?.Trim(), userName.Trim(), StringComparison.OrdinalIgnoreCase)
-                                      || string.Equals(o.OperatorID?.Trim(), userName.Trim(), StringComparison.OrdinalIgnoreCase));
+                    .AsNoTracking()
+                    .FirstOrDefault(o =>
+                        (o.OperatorName != null && o.OperatorName == userKey) ||
+                        (o.OperatorID != null && o.OperatorID == userKey));
+
+                // Fallback case-insensitive match only if exact miss
+                if (operatorSetup == null)
+                {
+                    operatorSetup = _dbContext.OperatorsSetups
+                        .AsNoTracking()
+                        .AsEnumerable()
+                        .FirstOrDefault(o =>
+                            string.Equals(o.OperatorName?.Trim(), userKey, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(o.OperatorID?.Trim(), userKey, StringComparison.OrdinalIgnoreCase));
+                }
 
                 if (operatorSetup != null)
                 {
-                    ViewBag.BillingMonth = operatorSetup.BillingMonth;
-                    ViewBag.BillingYear = operatorSetup.BillingYear;
+                    billingMonth = operatorSetup.BillingMonth?.Trim();
+                    billingYear = operatorSetup.BillingYear?.Trim();
+                    ViewBag.BillingMonth = billingMonth;
+                    ViewBag.BillingYear = billingYear;
                 }
             }
 
-            // Dropdown projects
             var projects = _dbContext.CustomersMaintenance
-                .Where(p => !string.IsNullOrWhiteSpace(p.Project))
-                .Select(p => p.Project.Trim())
+                .AsNoTracking()
+                .Where(p => p.Project != null && p.Project != "")
+                .Select(p => p.Project)
                 .Distinct()
+                .OrderBy(p => p)
                 .ToList();
 
-
-
-
-            // Start with empty result
-            var filteredData = new List<MaintSectorCustomersViewModel>();
-
-            // Only load if project is selected
-            if (!string.IsNullOrEmpty(selectedProject))
+            var blocks = new List<string>();
+            if (!string.IsNullOrWhiteSpace(selectedProject))
             {
+                var trimProj = selectedProject.Trim();
+                blocks = _dbContext.CustomersMaintenance
+                    .AsNoTracking()
+                    .Where(c => c.Project == trimProj && c.Block != null && c.Block != "")
+                    .Select(c => c.Block)
+                    .Distinct()
+                    .OrderBy(b => b)
+                    .ToList();
+            }
 
-                var query = _dbContext.CustomersMaintenance
-            .Where(c => c.Project.Trim() == selectedProject.Trim());
+            if (string.IsNullOrWhiteSpace(selectedStatus))
+            {
+                selectedStatus = "Not Generated";
+            }
 
-                if (!string.IsNullOrEmpty(btNoSearch))
+            IPagedList<CustomersMaintenance> pagedCustomers =
+                new StaticPagedList<CustomersMaintenance>(Array.Empty<CustomersMaintenance>(), 1, GenerateBillPageSize, 0);
+
+            bool hasBtNoSearch = !string.IsNullOrWhiteSpace(btNoSearch);
+            bool hasProjectFilter = !string.IsNullOrWhiteSpace(selectedProject);
+            bool canApplyStatusFilter = !string.IsNullOrWhiteSpace(billingMonth)
+                                        && !string.IsNullOrWhiteSpace(billingYear);
+
+            // Search when BTNo is entered and/or Project is selected
+            if (hasBtNoSearch || hasProjectFilter)
+            {
+                var query = _dbContext.CustomersMaintenance.AsNoTracking().AsQueryable();
+
+                if (hasProjectFilter)
                 {
-                    query = query.Where(c => c.BTNo.Contains(btNoSearch));
+                    var trimProject = selectedProject.Trim();
+                    query = query.Where(c => c.Project == trimProject);
                 }
 
                 if (!string.IsNullOrWhiteSpace(selectedBlock))
                 {
                     var trimBlock = selectedBlock.Trim();
-                    query = query.Where(c => c.Block != null && c.Block.Trim() == trimBlock);
+                    query = query.Where(c => c.Block == trimBlock);
                 }
 
-                filteredData = query.GroupBy(c => c.Block)
-                .Select(g => new MaintSectorCustomersViewModel
+                if (hasBtNoSearch)
                 {
-                    Block = g.Key,
-                    Customers = g.ToList()
-                 })
-                .OrderBy(g => g.Block)
-                .ToList();
+                    var term = btNoSearch.Trim();
+                    query = query.Where(c =>
+                        (c.BTNo != null && c.BTNo.Contains(term)) ||
+                        (c.BTNoMaintenance != null && c.BTNoMaintenance.Contains(term)));
+                }
 
+                // Status = Generated / Not Generated from MBill_Comparison (BillingMonth + BillingYear + BTNo)
+                // BillGenerationStatus is only used for Generation Remark column (not here)
+                if (canApplyStatusFilter)
+                {
+                    var month = billingMonth!;
+                    var year = billingYear!;
+                    var billedBtNosQuery = _dbContext.MBillComparisons
+                        .AsNoTracking()
+                        .Where(b => b.BillingMonth == month
+                                    && b.BillingYear == year
+                                    && b.Btno != null)
+                        .Select(b => b.Btno!);
+
+                    if (string.Equals(selectedStatus, "Generated", StringComparison.OrdinalIgnoreCase))
+                    {
+                        query = query.Where(c =>
+                            (c.BTNo != null && billedBtNosQuery.Contains(c.BTNo)) ||
+                            (c.BTNoMaintenance != null && billedBtNosQuery.Contains(c.BTNoMaintenance)));
+                    }
+                    else if (string.Equals(selectedStatus, "Not Generated", StringComparison.OrdinalIgnoreCase))
+                    {
+                        query = query.Where(c =>
+                            (c.BTNo == null || !billedBtNosQuery.Contains(c.BTNo)) &&
+                            (c.BTNoMaintenance == null || !billedBtNosQuery.Contains(c.BTNoMaintenance)));
+                    }
+                }
+
+                int pageNumber = page ?? 1;
+                pagedCustomers = query
+                    .OrderBy(c => c.Block)
+                    .ThenBy(c => c.BTNo)
+                    .ToPagedList(pageNumber, GenerateBillPageSize);
             }
 
-            if (string.IsNullOrWhiteSpace(selectedBillCategory))
+            // Status column: when Status filter is applied, page rows already match it.
+            // Otherwise resolve bill presence only for current page BTNos (~50).
+            var billedBtNoSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (pagedCustomers.Count > 0 && canApplyStatusFilter)
             {
-                selectedBillCategory = "Residential";
-            }
+                if (string.Equals(selectedStatus, "Generated", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var c in pagedCustomers)
+                    {
+                        if (!string.IsNullOrWhiteSpace(c.BTNo))
+                            billedBtNoSet.Add(c.BTNo!);
+                        if (!string.IsNullOrWhiteSpace(c.BTNoMaintenance))
+                            billedBtNoSet.Add(c.BTNoMaintenance!);
+                    }
+                }
+                else if (!string.Equals(selectedStatus, "Not Generated", StringComparison.OrdinalIgnoreCase))
+                {
+                    var pageBtNos = pagedCustomers
+                        .SelectMany(c => new[] { c.BTNo, c.BTNoMaintenance })
+                        .Where(s => !string.IsNullOrWhiteSpace(s))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
 
-            if (loadMdFile)
-            {
-                try
-                {
-                    ViewBag.BillingLogicMarkdown = await _billingLogicReader.ReadBillingLogicAsync(selectedBillCategory);
+                    if (pageBtNos.Count > 0)
+                    {
+                        var month = billingMonth!;
+                        var year = billingYear!;
+                        var billedOnPage = _dbContext.MBillComparisons
+                            .AsNoTracking()
+                            .Where(b => b.BillingMonth == month
+                                        && b.BillingYear == year
+                                        && b.Btno != null
+                                        && pageBtNos.Contains(b.Btno))
+                            .Select(b => b.Btno!)
+                            .Distinct()
+                            .ToList();
+
+                        billedBtNoSet = new HashSet<string>(billedOnPage, StringComparer.OrdinalIgnoreCase);
+                    }
                 }
-                catch (Exception ex)
-                {
-                    ViewBag.BillingLogicMarkdown = $"Unable to load billing logic file: {ex.Message}";
-                }
+                // Not Generated filter → leave set empty so Status column shows Not Generated
             }
 
             ViewBag.Projects = projects;
+            ViewBag.Blocks = blocks;
             ViewBag.SelectedProject = selectedProject;
-            ViewBag.BTNoSearch = btNoSearch;
             ViewBag.SelectedBlock = selectedBlock;
-            ViewBag.SelectedBillCategory = selectedBillCategory;
+            ViewBag.SelectedStatus = selectedStatus;
+            ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.Statuses = new List<string> { "Not Generated", "Generated" };
+            ViewBag.BilledBtNos = billedBtNoSet;
 
-            if (!string.IsNullOrWhiteSpace(selectedProject))
-            {
-                var trimProj = selectedProject.Trim();
-                ViewBag.Blocks = _dbContext.CustomersMaintenance
-                    .Where(c => c.Project != null && c.Project.Trim() == trimProj && !string.IsNullOrWhiteSpace(c.Block))
-                    .Select(c => c.Block!.Trim())
-                    .Distinct()
-                    .OrderBy(b => b)
-                    .ToList();
-            }
-            else
-            {
-                ViewBag.Blocks = new List<string>();
-            }
-
-            return View(filteredData);
-
+            return View(pagedCustomers);
         }
 
 
@@ -1407,6 +1487,244 @@ namespace BMSBT.Controllers
 
             TempData["ErrorMessage"] = "Bill not found for update";
             return RedirectToAction("Operations");
+        }
+
+        private const int AllMBillsPageSize = 50;
+
+        [HttpGet]
+        public IActionResult MBills(
+            string? selectedProject,
+            string? selectedBlock,
+            string? selectedMonth,
+            string? selectedYear,
+            string? btNoSearch,
+            int? page)
+        {
+            return AllMaintenanceBillsPage(
+                fromComparison: false,
+                selectedProject,
+                selectedBlock,
+                selectedMonth,
+                selectedYear,
+                btNoSearch,
+                page);
+        }
+
+        [HttpGet]
+        public IActionResult MBillsComparison(
+            string? selectedProject,
+            string? selectedBlock,
+            string? selectedMonth,
+            string? selectedYear,
+            string? btNoSearch,
+            int? page)
+        {
+            return AllMaintenanceBillsPage(
+                fromComparison: true,
+                selectedProject,
+                selectedBlock,
+                selectedMonth,
+                selectedYear,
+                btNoSearch,
+                page);
+        }
+
+        private IActionResult AllMaintenanceBillsPage(
+            bool fromComparison,
+            string? selectedProject,
+            string? selectedBlock,
+            string? selectedMonth,
+            string? selectedYear,
+            string? btNoSearch,
+            int? page)
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+            {
+                return RedirectToAction("Index", "Login");
+            }
+
+            selectedProject = string.IsNullOrWhiteSpace(selectedProject) ? null : selectedProject.Trim();
+            selectedBlock = string.IsNullOrWhiteSpace(selectedBlock) ? null : selectedBlock.Trim();
+            selectedMonth = string.IsNullOrWhiteSpace(selectedMonth) ? null : selectedMonth.Trim();
+            selectedYear = string.IsNullOrWhiteSpace(selectedYear) ? null : selectedYear.Trim();
+            btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
+
+            var projects = _dbContext.CustomersMaintenance
+                .AsNoTracking()
+                .Where(c => c.Project != null && c.Project != "")
+                .Select(c => c.Project)
+                .Distinct()
+                .OrderBy(p => p)
+                .ToList();
+
+            var months = new List<string>
+            {
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"
+            };
+
+            List<string> years;
+            if (fromComparison)
+            {
+                years = _dbContext.MBillComparisons
+                    .AsNoTracking()
+                    .Where(b => b.BillingYear != null && b.BillingYear != "")
+                    .Select(b => b.BillingYear!)
+                    .Distinct()
+                    .OrderByDescending(y => y)
+                    .ToList();
+            }
+            else
+            {
+                years = _dbContext.MaintenanceBills
+                    .AsNoTracking()
+                    .Where(b => b.BillingYear != null && b.BillingYear != "")
+                    .Select(b => b.BillingYear!)
+                    .Distinct()
+                    .OrderByDescending(y => y)
+                    .ToList();
+            }
+
+            if (!years.Any())
+            {
+                years = Enumerable.Range(DateTime.Now.Year - 5, 8)
+                    .Select(y => y.ToString())
+                    .Reverse()
+                    .ToList();
+            }
+
+            List<string> blocks = new();
+            if (!string.IsNullOrEmpty(selectedProject))
+            {
+                blocks = _dbContext.CustomersMaintenance
+                    .AsNoTracking()
+                    .Where(c => c.Project == selectedProject && c.Block != null && c.Block != "")
+                    .Select(c => c.Block)
+                    .Distinct()
+                    .OrderBy(b => b)
+                    .ToList();
+            }
+
+            ViewBag.Projects = projects;
+            ViewBag.Blocks = blocks;
+            ViewBag.Months = months;
+            ViewBag.Years = years;
+            ViewBag.SelectedProject = selectedProject;
+            ViewBag.SelectedBlock = selectedBlock;
+            ViewBag.SelectedMonth = selectedMonth;
+            ViewBag.SelectedYear = selectedYear;
+            ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.FromComparison = fromComparison;
+
+            var hasBtNo = !string.IsNullOrEmpty(btNoSearch);
+            var hasProject = !string.IsNullOrEmpty(selectedProject);
+            var hasMonth = !string.IsNullOrEmpty(selectedMonth);
+            var hasYear = !string.IsNullOrEmpty(selectedYear);
+            var hasBlock = !string.IsNullOrEmpty(selectedBlock);
+
+            string viewName = fromComparison ? "MBillsComparison" : "MBills";
+
+            // Project + Month + Year required; Block and BTNo are optional
+            if (!hasProject && !hasMonth && !hasYear && !hasBlock && !hasBtNo)
+            {
+                return View(viewName, new StaticPagedList<MaintenanceBillListDto>(
+                    Array.Empty<MaintenanceBillListDto>(), 1, AllMBillsPageSize, 0));
+            }
+
+            if (!hasProject || !hasMonth || !hasYear)
+            {
+                ViewBag.ErrorMessage = "Select Project, Month and Year to search. Search by BTNo is optional.";
+                return View(viewName, new StaticPagedList<MaintenanceBillListDto>(
+                    Array.Empty<MaintenanceBillListDto>(), 1, AllMBillsPageSize, 0));
+            }
+
+            // Resolve BTNos for Project / Block from CustomersMaintenance (supports BTNo + BTNoMaintenance)
+            var customerQuery = _dbContext.CustomersMaintenance.AsNoTracking()
+                .Where(c => c.Project == selectedProject);
+
+            if (hasBlock)
+            {
+                customerQuery = customerQuery.Where(c => c.Block == selectedBlock);
+            }
+
+            var projectBtNos = customerQuery
+                .Select(c => c.BTNo)
+                .Where(b => b != null && b != "")
+                .Concat(
+                    customerQuery
+                        .Select(c => c.BTNoMaintenance)
+                        .Where(b => b != null && b != ""))
+                .Distinct();
+
+            IQueryable<MaintenanceBillListDto> query;
+            if (fromComparison)
+            {
+                query =
+                    from b in _dbContext.MBillComparisons.AsNoTracking()
+                    where b.Btno != null && projectBtNos.Contains(b.Btno)
+                    select new MaintenanceBillListDto
+                    {
+                        Uid = b.Uid,
+                        Btno = b.Btno,
+                        CustomerName = b.CustomerName,
+                        Project = selectedProject,
+                        Block = selectedBlock,
+                        BillingMonth = b.BillingMonth,
+                        BillingYear = b.BillingYear,
+                        BillAmountInDueDate = b.BillAmountInDueDate,
+                        BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                        Arrears = b.Arrears,
+                        PaymentAmount = b.PaymentAmount,
+                        MaintCharges = b.MaintCharges,
+                        PaymentStatus = b.PaymentStatus
+                    };
+            }
+            else
+            {
+                query =
+                    from b in _dbContext.MaintenanceBills.AsNoTracking()
+                    where b.Btno != null && projectBtNos.Contains(b.Btno)
+                    select new MaintenanceBillListDto
+                    {
+                        Uid = b.Uid,
+                        Btno = b.Btno,
+                        CustomerName = b.CustomerName,
+                        Project = selectedProject,
+                        Block = selectedBlock,
+                        BillingMonth = b.BillingMonth,
+                        BillingYear = b.BillingYear,
+                        BillAmountInDueDate = b.BillAmountInDueDate,
+                        BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                        Arrears = b.Arrears,
+                        PaymentAmount = b.PaymentAmount,
+                        MaintCharges = b.MaintCharges,
+                        PaymentStatus = b.PaymentStatus
+                    };
+            }
+
+            // Month / Year from dropdowns (always applied)
+            var monthVariants = MaintenanceBillDuplicateChecker.MonthVariants(selectedMonth).ToList();
+            var yearVariants = MaintenanceBillDuplicateChecker.YearVariants(selectedYear).ToList();
+            query = query.Where(r =>
+                r.BillingMonth != null && monthVariants.Contains(r.BillingMonth) &&
+                r.BillingYear != null && yearVariants.Contains(r.BillingYear));
+
+            // BTNo is optional — apply only when a value is entered
+            if (hasBtNo)
+            {
+                query = query.Where(r => r.Btno != null && r.Btno.Contains(btNoSearch!));
+            }
+
+            int pageNumber = page ?? 1;
+            if (pageNumber < 1) pageNumber = 1;
+
+            var paged = query
+                .OrderBy(r => r.Btno)
+                .ThenByDescending(r => r.BillingYear)
+                .ThenBy(r => r.BillingMonth)
+                .ToPagedList(pageNumber, AllMBillsPageSize);
+
+            return View(viewName, paged);
         }
     }
 }

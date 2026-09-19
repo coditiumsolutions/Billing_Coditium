@@ -1,19 +1,31 @@
-@model IEnumerable<BMSBT.ViewModels.MaintSectorCustomersViewModel>
+@model X.PagedList.IPagedList<BMSBT.Models.CustomersMaintenance>
+@using X.PagedList
+@using X.PagedList.Mvc.Core
 @{
-    ViewData["Title"] = "Generate maintenance bill";
+    ViewData["Title"] = "Generate Bills";
     Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
-    var accordionId = "accordionSectors";
-    int count = 0;
     var selectedProject = ViewBag.SelectedProject as string;
     var selectedBlock = ViewBag.SelectedBlock as string;
+    var selectedStatus = ViewBag.SelectedStatus as string ?? "Not Generated";
     var btNoSearch = ViewBag.BTNoSearch as string;
     var projects = ViewBag.Projects as List<string> ?? new List<string>();
     var blocks = ViewBag.Blocks as List<string> ?? new List<string>();
-    var selectedBillCategory = ViewBag.SelectedBillCategory as string ?? "Residential";
-    var billingLogicMarkdown = ViewBag.BillingLogicMarkdown as string ?? "";
+    var statuses = ViewBag.Statuses as List<string> ?? new List<string> { "Not Generated", "Generated" };
+    var billedBtNos = ViewBag.BilledBtNos as HashSet<string> ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     string operatorName = ViewBag.OperatorName as string ?? "";
     string billingMonth = ViewBag.BillingMonth as string ?? "";
     string billingYear = ViewBag.BillingYear as string ?? "";
+
+    bool IsBillGenerated(BMSBT.Models.CustomersMaintenance c)
+    {
+        if (billedBtNos.Count == 0)
+            return false;
+        if (!string.IsNullOrWhiteSpace(c.BTNo) && billedBtNos.Contains(c.BTNo))
+            return true;
+        if (!string.IsNullOrWhiteSpace(c.BTNoMaintenance) && billedBtNos.Contains(c.BTNoMaintenance))
+            return true;
+        return false;
+    }
 }
 
 <style>
@@ -68,8 +80,7 @@
         padding: 1rem 1.25rem;
     }
 
-    .cm-filter-body .form-control,
-    .cm-filter-body .custom-select {
+    .cm-filter-body .form-control {
         border-radius: 6px;
         font-size: 0.875rem;
     }
@@ -79,11 +90,33 @@
         font-weight: 500;
     }
 
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.28rem 0.85rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        min-width: 120px;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
     .cm-table-wrap {
         border-radius: 6px;
         border: 1px solid var(--cm-border);
         overflow: hidden;
-        margin: 0;
+        margin: 0.5rem 0.75rem 0.75rem;
+    }
+
+    .cm-gen-table {
+        width: 100%;
+        margin-bottom: 0;
     }
 
     .cm-gen-table thead th {
@@ -93,24 +126,25 @@
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        padding: 0.65rem 0.5rem;
+        padding: 0.65rem 0.75rem;
         border-bottom: 1px solid var(--cm-border);
-        vertical-align: middle;
         border-top: none;
+        white-space: nowrap;
     }
 
     .cm-gen-table tbody td {
-        padding: 0.5rem 0.5rem;
+        padding: 0.55rem 0.75rem;
         border-bottom: 1px solid var(--cm-border);
         vertical-align: middle;
         font-size: 0.875rem;
+        background: var(--cm-row-even);
     }
 
-    .cm-gen-table tbody tr:nth-child(even) {
+    .cm-gen-table tbody tr:nth-child(even) td {
         background: var(--cm-row-odd);
     }
 
-    .cm-gen-table tbody tr:hover {
+    .cm-gen-table tbody tr:hover td {
         background: var(--cm-row-hover) !important;
     }
 
@@ -118,60 +152,10 @@
         border-bottom: none;
     }
 
-    .cm-accordion-gen .card {
-        border: 1px solid var(--cm-border);
-        border-radius: 8px;
-        margin-bottom: 0.5rem;
-        overflow: hidden;
-    }
-
-    .cm-accordion-gen .card-header {
-        padding: 0;
-        background: #f8fafc;
-        border-bottom: 1px solid var(--cm-border);
-    }
-
-    .cm-accordion-gen .btn-link {
-        font-weight: 600;
-        color: var(--cm-heading);
-        text-decoration: none;
-        width: 100%;
-        text-align: left;
-        padding: 0.65rem 1rem;
-    }
-
-    .cm-accordion-gen .btn-link:hover {
-        color: #1e40af;
-        text-decoration: none;
-    }
-
-    .cm-accordion-gen .card-body {
-        padding: 0;
-    }
-
-    .cm-card-footer-actions {
+    .cm-grid-pager {
+        padding: 0.75rem 1rem 1rem;
         background: #f8fafc;
         border-top: 1px solid var(--cm-border);
-        padding: 0.65rem 1rem;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .cm-card-footer-actions .btn-group-actions .btn {
-        border-radius: 6px;
-        font-weight: 500;
-        font-size: 0.875rem;
-        padding: 0.4rem 0.75rem;
-        display: inline-flex;
-        align-items: center;
-        margin-left: 0.25rem;
-        margin-bottom: 0.25rem;
-    }
-
-    .cm-card-footer-actions .btn-group-actions .btn i {
-        font-size: 0.9rem;
     }
 
     #loadingOverlayGen {
@@ -216,37 +200,34 @@
 
 <div class="container-fluid cm-detail-page px-2 px-md-2">
     <div class="card cm-detail-card shadow-sm border-0">
-        <div class="card-header">
-            <p class="cm-header-name mb-0">
-                <i class="fas fa-file-invoice mr-1 text-muted" aria-hidden="true"></i> Generate maintenance bill
-                @if (!string.IsNullOrWhiteSpace(selectedProject))
-                {
-                    <span class="cm-badge-soft ml-2">@selectedProject</span>
-                }
+        <div class="card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+            <p class="cm-header-name mb-1 mb-md-0">
+                <i class="fas fa-file-invoice text-muted mr-2" aria-hidden="true"></i>Generate Bills
+                <span class="cm-badge-soft ml-2">Maintenance</span>
             </p>
-            <div class="mt-2 small text-muted">
+            <small class="text-muted mb-0">
                 @if (!string.IsNullOrWhiteSpace(operatorName))
                 {
                     <span class="mr-3"><i class="fas fa-user-cog mr-1" aria-hidden="true"></i>@operatorName</span>
                 }
                 @if (!string.IsNullOrWhiteSpace(billingMonth))
                 {
-                    <span class="mr-3"><i class="far fa-calendar-alt mr-1" aria-hidden="true"></i>Month @billingMonth</span>
+                    <span class="mr-2"><i class="far fa-calendar-alt mr-1" aria-hidden="true"></i>@billingMonth</span>
                 }
                 @if (!string.IsNullOrWhiteSpace(billingYear))
                 {
-                    <span><i class="far fa-calendar mr-1" aria-hidden="true"></i>Year @billingYear</span>
+                    <span><i class="far fa-calendar mr-1" aria-hidden="true"></i>@billingYear</span>
                 }
-            </div>
+            </small>
         </div>
 
-        <div class="card-body cm-filter-body border-bottom-0">
-            <form method="get" asp-action="GenerateBill" asp-controller="MaintenanceNew">
-                <div class="form-row">
+        <div class="card-body cm-filter-body border-bottom">
+            <form method="get" asp-action="GenerateBill" asp-controller="MaintenanceNew" id="generateBillFilterForm">
+                <div class="form-row align-items-end">
                     <div class="form-group col-md-3 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="selectedProject">Project</label>
-                        <select name="selectedProject" id="selectedProject" class="form-control" onchange="document.getElementById('selectedBlock').value=''; this.form.submit();">
-                            <option value="">— Select project —</option>
+                        <label class="font-weight-bold text-secondary small text-uppercase" for="selectedProject">Project</label>
+                        <select name="selectedProject" id="selectedProject" class="form-control">
+                            <option value="">-- Select Project --</option>
                             @foreach (var project in projects)
                             {
                                 if (project == selectedProject)
@@ -260,10 +241,11 @@
                             }
                         </select>
                     </div>
-                    <div class="form-group col-md-2 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="selectedBlock">Block</label>
+
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold text-secondary small text-uppercase" for="selectedBlock">Block</label>
                         <select name="selectedBlock" id="selectedBlock" class="form-control">
-                            <option value="">— All blocks —</option>
+                            <option value="">-- All Blocks --</option>
                             @foreach (var blk in blocks)
                             {
                                 if (string.Equals(blk, selectedBlock, StringComparison.Ordinal))
@@ -277,209 +259,181 @@
                             }
                         </select>
                     </div>
-                    <div class="form-group col-md-2 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="selectedBillCategory">Bill category</label>
-                        <select name="selectedBillCategory" id="selectedBillCategory" class="form-control">
-                            @if (selectedBillCategory == "Residential")
+
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold text-secondary small text-uppercase" for="selectedStatus">Status</label>
+                        <select name="selectedStatus" id="selectedStatus" class="form-control">
+                            @foreach (var status in statuses)
                             {
-                                <option value="Residential" selected="selected">Residential</option>
-                            }
-                            else
-                            {
-                                <option value="Residential">Residential</option>
-                            }
-                            @if (selectedBillCategory == "Commercial")
-                            {
-                                <option value="Commercial" selected="selected">Commercial</option>
-                            }
-                            else
-                            {
-                                <option value="Commercial">Commercial</option>
-                            }
-                            @if (selectedBillCategory == "Apartment")
-                            {
-                                <option value="Apartment" selected="selected">Apartment</option>
-                            }
-                            else
-                            {
-                                <option value="Apartment">Apartment</option>
+                                if (string.Equals(status, selectedStatus, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <option value="@status" selected="selected">@status</option>
+                                }
+                                else
+                                {
+                                    <option value="@status">@status</option>
+                                }
                             }
                         </select>
                     </div>
-                    @if (!string.IsNullOrEmpty(selectedProject))
-                    {
-                        <div class="form-group col-md-3 mb-2 mb-md-0">
-                            <label class="font-weight-bold small text-muted mb-1" for="btNoSearch">Search by BTNo</label>
-                            <input type="text" name="btNoSearch" id="btNoSearch" value="@btNoSearch" class="form-control" placeholder="Enter BTNo…" />
-                        </div>
-                        <div class="form-group col-md-2 d-flex align-items-end mb-0">
-                            <button type="submit" class="btn btn-primary btn-block">
-                                <i class="fas fa-search mr-1" aria-hidden="true"></i>Search
-                            </button>
-                        </div>
-                    }
+
+                    <div class="form-group col-md-3 mb-0">
+                        <label class="font-weight-bold text-secondary small text-uppercase" for="btNoSearch">Search by BTNo</label>
+                        <input type="text" name="btNoSearch" id="btNoSearch" value="@btNoSearch" class="form-control" placeholder="Enter BTNo..." autocomplete="off" />
+                    </div>
                 </div>
+
                 <div class="mt-3 d-flex flex-wrap align-items-center">
-                    <button id="generateMBillButton" type="button" class="btn btn-outline-primary">
-                        <i class="fas fa-cogs mr-1" aria-hidden="true"></i> Generate MBill
+                    <button type="submit" class="btn btn-theme mr-2">
+                        <i class="fas fa-search mr-1" aria-hidden="true"></i>Search
                     </button>
-                    <div class="form-check ml-md-3 mt-2 mt-md-0 mb-0">
+                    <button id="generateMBillButton" type="button" class="btn btn-theme mr-2">
+                        <i class="fas fa-cogs mr-1" aria-hidden="true"></i>Generate Bill
+                    </button>
+                    <div class="form-check mb-0 mt-2 mt-md-0">
                         <input class="form-check-input" type="checkbox" id="allowDuplicateMBill" />
                         <label class="form-check-label small text-muted" for="allowDuplicateMBill">
                             Allow duplicate (testing)
                         </label>
                     </div>
-                    <small class="text-muted ml-md-3 mt-2 mt-md-0">Select rows in the grid below, then run Generate MBill.</small>
                 </div>
             </form>
         </div>
-    </div>
 
-    @if (!string.IsNullOrWhiteSpace(billingLogicMarkdown))
-    {
-        <div class="card cm-detail-card shadow-sm border-0">
-            <div class="card-header">
-                <p class="cm-header-name mb-0">
-                    <i class="fas fa-book mr-1 text-muted" aria-hidden="true"></i> Loaded billing logic (.md)
-                </p>
+        @if ((!string.IsNullOrEmpty(selectedProject) || !string.IsNullOrWhiteSpace(btNoSearch))
+             && (string.IsNullOrWhiteSpace(billingMonth) || string.IsNullOrWhiteSpace(billingYear)))
+        {
+            <div class="alert alert-warning mb-0 mx-3 mt-3">
+                Operator billing month/year is not set. Update Operator Setup to filter by generation status.
             </div>
-            <div class="card-body p-0">
-                <textarea class="form-control border-0 rounded-0" rows="12" readonly style="font-size: 0.8125rem;">@billingLogicMarkdown</textarea>
-            </div>
-        </div>
-    }
+        }
 
-    <div class="card cm-detail-card shadow-sm border-0">
-        <div class="card-header d-flex flex-wrap align-items-center justify-content-between">
-            <p class="cm-header-name mb-0">
-                <i class="fas fa-th-list mr-1 text-muted" aria-hidden="true"></i> Customers by block
-            </p>
-            @if (Model != null && Model.Any())
-            {
-                <span class="small text-muted">@Model.Sum(g => g.Customers.Count) record(s)</span>
-            }
-        </div>
-        <div class="card-body p-3">
-            @if (Model == null || !Model.Any())
-            {
-                <p class="text-muted mb-0 small">Choose a project to load customers. Use Search to filter by BTNo.</p>
-            }
-            else
-            {
-                <div class="accordion cm-accordion-gen" id="@accordionId">
-                    @foreach (var group in Model)
+        <div class="table-responsive cm-table-wrap">
+            <table class="table table-sm mb-0 cm-gen-table">
+                <thead>
+                    <tr>
+                        <th style="width:40px">
+                            <input type="checkbox" id="selectAllCustomers" title="Select all on this page" />
+                        </th>
+                        <th>BT Number</th>
+                        <th>Customer Name</th>
+                        <th>Sector</th>
+                        <th>Block</th>
+                        <th>Status</th>
+                        <th>Generation Remark</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Any())
                     {
-                        var collapseId = $"collapse_{count}";
-                        var headingId = $"heading_{count}";
-                        <div class="card">
-                            <div class="card-header" id="@headingId">
-                                <h2 class="mb-0">
-                                    <button class="btn btn-link collapsed" type="button"
-                                            data-toggle="collapse" data-target="#@collapseId"
-                                            aria-expanded="false" aria-controls="@collapseId">
-                                        <i class="fas fa-chevron-right mr-2 small text-muted collapse-caret-gen" aria-hidden="true"></i>
-                                        Block <strong>@group.Block</strong>
-                                        <span class="text-muted font-weight-normal ml-2">(@group.Customers.Count)</span>
-                                    </button>
-                                </h2>
-                            </div>
-                            <div id="@collapseId" class="collapse" aria-labelledby="@headingId" data-parent="#@accordionId">
-                                <div class="card-body">
-                                    <div class="table-responsive cm-table-wrap">
-                                        <table class="table table-sm mb-0 cm-gen-table">
-                                            <thead>
-                                                <tr>
-                                                    <th style="width:2.5rem;">
-                                                        <input type="checkbox" title="Select all in block" onclick="toggleGroupCheckboxes(this, '@collapseId')" />
-                                                    </th>
-                                                    <th>BT number</th>
-                                                    <th>Customer name</th>
-                                                    <th>Project</th>
-                                                    <th>Block</th>
-                                                    <th>House no</th>
-                                                    <th>Size</th>
-                                                    <th>Bill status</th>
-                                                    <th>Gen status</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach (var customer in group.Customers)
-                                                {
-                                                    <tr ondblclick="window.location.href='@Url.Action("ViewCustomer", "SGCustomers", new { id = customer.Uid })'" style="cursor: pointer;">
-                                                        <td>
-                                                            <input type="checkbox" name="selectedCustomers"
-                                                                   value="@customer.Uid"
-                                                                   class="record-checkbox checkbox-@collapseId" />
-                                                        </td>
-                                                        <td>@customer.BTNo</td>
-                                                        <td>@customer.CustomerName</td>
-                                                        <td>@customer.Project</td>
-                                                        <td>@customer.Block</td>
-                                                        <td>@customer.PloNo</td>
-                                                        <td>@customer.Size</td>
-                                                        <td>@customer.BillStatusMaint</td>
-                                                        <td>@customer.BillGenerationStatus</td>
-                                                    </tr>
-                                                }
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        count++;
+                        @foreach (var customer in Model)
+                        {
+                            var rowStatus = IsBillGenerated(customer) ? "Generated" : "Not Generated";
+                            <tr ondblclick="window.location.href='@Url.Action("Details", "CustomersMaintenance", new { id = customer.Uid })'"
+                                style="cursor: pointer;">
+                                <td>
+                                    <input type="checkbox" name="selectedCustomers"
+                                           value="@customer.Uid"
+                                           data-btno="@customer.BTNo"
+                                           class="customer-checkbox" />
+                                </td>
+                                <td>@customer.BTNo</td>
+                                <td>@customer.CustomerName</td>
+                                <td>@customer.Sector</td>
+                                <td>@customer.Block</td>
+                                <td>@rowStatus</td>
+                                <td class="small text-danger">@customer.BillGenerationStatus</td>
+                            </tr>
+                        }
                     }
-                </div>
-            }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                @(string.IsNullOrEmpty(selectedProject) && string.IsNullOrWhiteSpace(btNoSearch)
+                                    ? "Enter BTNo and/or select filters, then click Search to load customers."
+                                    : "No records found for the selected filters.")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
 
-        <div class="cm-card-footer-actions">
-            <small class="text-muted mb-0 d-none d-sm-block pr-2">
-                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Double-click a row to open customer view.
-            </small>
-            <div class="btn-group-actions btn-group flex-wrap justify-content-end" role="group" aria-label="Navigation">
-                <a class="btn btn-outline-dark"
-                   href="@Url.Action("CustomersMaintenance", "MaintenanceNew")"
-                   title="Back to customer grid">
-                    <i class="fas fa-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> Grid</span>
-                </a>
-                <a class="btn btn-outline-secondary"
-                   href="@Url.Action("SearchBill", "MaintenanceNew")"
-                   title="Search bills">
-                    <i class="fas fa-search" aria-hidden="true"></i><span class="d-none d-sm-inline"> Bills</span>
-                </a>
+        @if (Model != null && Model.TotalItemCount > 0)
+        {
+            <div class="cm-grid-pager d-flex justify-content-between align-items-center flex-wrap">
+                <div class="text-muted small mb-2 mb-md-0">
+                    Showing @Model.FirstItemOnPage–@Model.LastItemOnPage of @Model.TotalItemCount
+                </div>
+                <div>
+                    @Html.PagedListPager(Model, pageNumber => Url.Action("GenerateBill", new
+                    {
+                        selectedProject,
+                        selectedBlock,
+                        selectedStatus,
+                        btNoSearch,
+                        page = pageNumber
+                    }),
+                    new PagedListRenderOptions
+                    {
+                        LiElementClasses = new[] { "page-item" },
+                        PageClasses = new[] { "page-link" },
+                        UlElementClasses = new[] { "pagination mb-0" },
+                        DisplayLinkToFirstPage = PagedListDisplayMode.Always,
+                        DisplayLinkToLastPage = PagedListDisplayMode.Always,
+                        DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
+                        DisplayLinkToNextPage = PagedListDisplayMode.Always,
+                        MaximumPageNumbersToDisplay = 5
+                    })
+                </div>
             </div>
-        </div>
+        }
     </div>
 </div>
 
 @section Scripts {
     <script>
-        function toggleGroupCheckboxes(source, groupId) {
-            var selector = '.checkbox-' + groupId;
-            var checked = source.checked;
-            document.querySelectorAll(selector).forEach(function (cb) { cb.checked = checked; });
-        }
-
         $(document).ready(function () {
-            $('.cm-accordion-gen .collapse').on('show.bs.collapse', function () {
-                $(this).prev('.card-header').find('.collapse-caret-gen').removeClass('fa-chevron-right').addClass('fa-chevron-down');
-            });
-            $('.cm-accordion-gen .collapse').on('hide.bs.collapse', function () {
-                $(this).prev('.card-header').find('.collapse-caret-gen').removeClass('fa-chevron-down').addClass('fa-chevron-right');
-            });
+            var blocksUrl = '@Url.Action("GetBlocksByProject", "MaintenanceNew")';
+            var previouslySelectedBlock = '@(selectedBlock ?? "")';
 
-            function getSelectedIds() {
-                return $('.record-checkbox:checked').map(function () {
-                    return +this.value;
-                }).get();
+            function loadBlocks(project, keepSelectedBlock) {
+                var $block = $('#selectedBlock');
+                $block.empty().append($('<option>', { value: '', text: '-- All Blocks --' }));
+
+                if (!project) {
+                    return;
+                }
+
+                $.getJSON(blocksUrl, { project: project }, function (blocks) {
+                    (blocks || []).forEach(function (blk) {
+                        var opt = $('<option>', { value: blk, text: blk });
+                        if (keepSelectedBlock && blk === previouslySelectedBlock) {
+                            opt.prop('selected', true);
+                        }
+                        $block.append(opt);
+                    });
+                });
             }
 
+            // Changing Project only refreshes Block list — does not run Search
+            $('#selectedProject').on('change', function () {
+                previouslySelectedBlock = '';
+                loadBlocks($(this).val(), false);
+            });
+
+            $('#selectAllCustomers').on('change', function () {
+                $('.customer-checkbox').prop('checked', this.checked);
+            });
+
             $('#generateMBillButton').on('click', function () {
-                var selectedIds = getSelectedIds();
-                var selectedProject = $('#selectedProject').val() || '';
-                var btNoSearch = $('#btNoSearch').val() || '';
-                var billCategory = $('#selectedBillCategory').val() || '';
+                var selectedIds = $('.customer-checkbox:checked').map(function () {
+                    return +this.value;
+                }).get();
+
+                var selectedProjectVal = $('#selectedProject').val() || '';
+                var btNoSearchVal = $('#btNoSearch').val() || '';
                 var allowDuplicate = $('#allowDuplicateMBill').is(':checked');
 
                 if (!selectedIds.length) {
@@ -495,29 +449,18 @@
                     contentType: 'application/json',
                     data: JSON.stringify({
                         customerUids: selectedIds,
-                        selectedProject: selectedProject,
-                        btNoSearch: btNoSearch,
-                        billCategory: billCategory,
+                        selectedProject: selectedProjectVal,
+                        btNoSearch: btNoSearchVal,
+                        billCategory: 'Residential',
                         allowDuplicate: allowDuplicate
                     }),
                     success: function (response) {
                         $('#loadingOverlayGen').hide();
                         if (response && response.success) {
-                            if (response.updates && response.updates.length > 0) {
-                                response.updates.forEach(function (update) {
-                                    var checkbox = $('.record-checkbox[value="' + update.uid + '"]');
-                                    var row = checkbox.closest('tr');
-                                    var tds = row.find('td');
-                                    if (typeof update.billStatus !== 'undefined' && update.billStatus !== null) {
-                                        tds.eq(tds.length - 2).text(update.billStatus);
-                                    }
-                                    tds.eq(tds.length - 1).text(update.status || '');
-                                    checkbox.prop('checked', false);
-                                });
-                            }
                             alert(response.message || 'MBills process completed.');
+                            window.location.reload();
                         } else {
-                            alert('MBill generation completed, but response was unexpected.');
+                            alert((response && response.message) || 'MBill generation completed, but response was unexpected.');
                         }
                     },
                     error: function (xhr) {
@@ -527,7 +470,7 @@
                             window.location.href = '@Url.Action("AccessDenied", "Login")';
                         } else {
                             var errorMsg = 'An error occurred while generating MBills.';
-                            if (xhr.responseJSON && xhr.responseMsg) {
+                            if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             } else if (xhr.responseText) {
                                 try {

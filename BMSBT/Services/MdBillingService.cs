@@ -256,6 +256,7 @@ public class MdBillingService : IMdBillingService
         };
 
         _db.MaintenanceBills.Add(bill);
+        _db.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
 
         customer.BillGenerationStatus = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(billingMonth, billingYear);
         customer.BillStatusMaint = "Unpaid";
