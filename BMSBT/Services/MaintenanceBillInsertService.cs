@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BMSBT.Services;
 
 /// <summary>
-/// Isolated service responsible only for inserting records into MaintenanceBills.
-/// Does not depend on MaintenanceNew controllers or views.
+/// Isolated service for generating maintenance bills into MBill_Comparison only
+/// (not MaintenanceBills). Does not depend on MaintenanceNew controllers or views.
 /// </summary>
 public interface IMaintenanceBillInsertService
 {
@@ -136,7 +136,7 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 : null
         };
 
-        _dbContext.MaintenanceBills.Add(bill);
+        // Generation writes only to MBill_Comparison (not MaintenanceBills).
         _dbContext.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -214,12 +214,23 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
     /// <summary>
     /// Fetches the arrears amount from the previous month's unpaid bill.
+    /// Prefers MBill_Comparison (where new generations are stored), then MaintenanceBills for older rows.
     /// </summary>
     private async Task<decimal> GetArrearsAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
     {
+        var prevComparison = await _dbContext.MBillComparisons
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (prevComparison != null && !IsPaidStatus(prevComparison.PaymentStatus))
+        {
+            return prevComparison.BillAmountAfterDueDate ?? 0m;
+        }
+
         var prevBill = await _dbContext.MaintenanceBills
             .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
-            .OrderByDescending(b => b.Uid) // Get the latest bill for that month if multiple exist
+            .OrderByDescending(b => b.Uid)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (prevBill != null && !IsPaidStatus(prevBill.PaymentStatus))

@@ -1,4 +1,4 @@
-# Version: 1.1 | UpdatedAt: 01/08/2026
+# Version: 1.2 | UpdatedAt: 22/09/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -122,7 +122,13 @@ dbo.CustomersDetail
 - BillStatus: varchar(-1) NULL
 - History: varchar(-1) NULL
 - MeterNo: varchar(150) NULL
-- BillGenerationStatus: varchar(50) NULL
+- BillGenerationStatus: varchar(500) NULL
+- TariffType: varchar(100) NULL
+- AMIMeter: varchar(50) NULL
+- FurtherTax: varchar(10) NULL
+- SalesTax: varchar(10) NULL
+- ExtraTax: varchar(10) NULL
+- IncomeTax: varchar(10) NULL
 
 dbo.CustomersMaintenance
 - uid: int(10) NOT NULL
@@ -227,6 +233,7 @@ dbo.EBill_Comparison
 - FaultyMeter: varchar(50) NULL
 - AMIMeter: varchar(100) NULL
 - TariffType: varchar(100) NULL
+- MDIAmount: decimal(18,2) NULL
 
 dbo.ElectricityBills
 - uid: int(10) NOT NULL
@@ -299,6 +306,7 @@ dbo.ElectricityBills
 - FaultyMeter: varchar(50) NULL
 - AMIMeter: varchar(100) NULL
 - TariffType: varchar(100) NULL
+- MDIAmount: decimal(18,2) NULL
 
 dbo.ElectricityBills_Copy
 - uid: int(10) NOT NULL
@@ -458,7 +466,7 @@ dbo.FpaCharges
 - Id: int(10) NOT NULL
 - FPAMonth: nchar(10) NULL
 - FPAYear: nvarchar(50) NULL
-- FPARate: decimal(18) NULL
+- FPARate: decimal(18,4) NULL
 - Status: bit NULL
 
 dbo.Inventory
@@ -503,8 +511,10 @@ dbo.MaintenanceBills
 - OtherCharges: int(10) NULL
 - WaterCharges: int(10) NULL
 - FineDept: varchar(100) NULL
-- PaymentAmount: int(10) NULL
+- PaymentAmount: int(10) NULL [REMOVED]
 - Tag: varchar(100) NULL
+- PaidAmount: int(10) NULL
+- AMI: varchar(50) NULL
 
 dbo.MaintenanceTarrif
 - UID: int(10) NOT NULL
@@ -621,6 +631,7 @@ dbo.ReadingSheet
 - CreatedBy: varchar(50) NULL
 - CreatedOn: datetime NULL
 - History: varchar(-1) NULL
+- MDIReading: decimal(18,2) NULL
 
 dbo.SessionCache
 - Id: nvarchar(449) NOT NULL

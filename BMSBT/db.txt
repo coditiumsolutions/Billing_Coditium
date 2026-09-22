@@ -1,4 +1,4 @@
-# Version: 1.9 | UpdatedAt: 17/09/2026
+# Version: 2.0 | UpdatedAt: 22/09/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -128,6 +128,7 @@ dbo.CustomersDetail
 - SalesTax: varchar(10) NULL
 - ExtraTax: varchar(10) NULL
 - IncomeTax: varchar(10) NULL
+- AMIMeter: varchar(50) NULL
 
 dbo.CustomersMaintenance
 - uid: int(10) NOT NULL
@@ -510,8 +511,10 @@ dbo.MaintenanceBills
 - OtherCharges: int(10) NULL
 - WaterCharges: int(10) NULL
 - FineDept: varchar(100) NULL
-- PaymentAmount: int(10) NULL
+- PaymentAmount: int(10) NULL [REMOVED]
 - Tag: varchar(100) NULL
+- PaidAmount: int(10) NULL
+- AMI: varchar(50) NULL
 
 dbo.MaintenanceTarrif
 - UID: int(10) NOT NULL

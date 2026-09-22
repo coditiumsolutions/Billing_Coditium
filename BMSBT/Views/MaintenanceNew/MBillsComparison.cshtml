@@ -153,7 +153,7 @@
                    id="btNoSearch"
                    value="@btNoSearch"
                    class="form-control"
-                   placeholder="Optional" />
+                   placeholder="Search by BTNo alone" />
         </div>
     </div>
 
@@ -183,7 +183,9 @@
                 @foreach (var bill in bills)
                 {
                     var billingPeriod = $"{bill.BillingMonth} {bill.BillingYear}".Trim();
-                    <tr style="cursor: default;">
+                    <tr ondblclick="window.location.href='@Url.Action("PrintViewComparison", "MaintenanceNew", new { id = bill.Uid })'"
+                        style="cursor: pointer;"
+                        title="Double-click to open bill">
                         <td class="col-btno">@bill.Btno</td>
                         <td class="col-name">@bill.CustomerName</td>
                         <td class="col-bmonth">@billingPeriod</td>
@@ -200,8 +202,8 @@
             {
                 <tr>
                     <td colspan="9" class="text-center text-muted py-4">
-                        @(string.IsNullOrEmpty(selectedProject)
-                            ? "Select Project, Month and Year, then click Search. BTNo is optional."
+                        @(string.IsNullOrEmpty(selectedProject) && string.IsNullOrEmpty(btNoSearch)
+                            ? "Select Project, Month and Year, or enter Search by BTNo alone, then click Search."
                             : "No records found for the selected filters.")
                     </td>
                 </tr>

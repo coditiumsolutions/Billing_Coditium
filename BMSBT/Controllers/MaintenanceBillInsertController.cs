@@ -134,11 +134,16 @@ public class MaintenanceBillInsertController : ControllerBase
                     // 1. Calculate Last Month
                     var (lastMonth, lastYear) = GetPreviousMonthYear(billingMonth, billingYear);
 
-                    // 2. Check if Last Month Bill exists
-                    var lastMonthBillExists = _dbContext.MaintenanceBills.Any(b =>
-                        b.Btno == btNoForLookup &&
-                        b.BillingMonth == lastMonth &&
-                        b.BillingYear == lastYear);
+                    // 2. Check if Last Month Bill exists (MBill_Comparison or legacy MaintenanceBills)
+                    var lastMonthBillExists =
+                        _dbContext.MBillComparisons.Any(b =>
+                            b.Btno == btNoForLookup &&
+                            b.BillingMonth == lastMonth &&
+                            b.BillingYear == lastYear)
+                        || _dbContext.MaintenanceBills.Any(b =>
+                            b.Btno == btNoForLookup &&
+                            b.BillingMonth == lastMonth &&
+                            b.BillingYear == lastYear);
 
                     if (lastMonthBillExists)
                     {
@@ -153,10 +158,14 @@ public class MaintenanceBillInsertController : ControllerBase
 
                         foreach (var m in olderMonths)
                         {
-                            if (_dbContext.MaintenanceBills.Any(b =>
-                                b.Btno == btNoForLookup &&
-                                b.BillingMonth == m.month &&
-                                b.BillingYear == m.year))
+                            if (_dbContext.MBillComparisons.Any(b =>
+                                    b.Btno == btNoForLookup &&
+                                    b.BillingMonth == m.month &&
+                                    b.BillingYear == m.year)
+                                || _dbContext.MaintenanceBills.Any(b =>
+                                    b.Btno == btNoForLookup &&
+                                    b.BillingMonth == m.month &&
+                                    b.BillingYear == m.year))
                             {
                                 anyOlderBillExists = true;
                                 break;

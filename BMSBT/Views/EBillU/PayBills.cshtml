@@ -1,140 +1,220 @@
 @model BMSBT.ViewModels.BillSearchViewModel
 @{
-    ViewData["Title"] = "Pay Bill(s)";
+    ViewData["Title"] = "Pay Bill(s) Here";
     Layout = "~/Views/Shared/_LayoutEBills.cshtml";
+
+    var pageNumber = (ViewBag.PageNumber as int?) ?? 1;
+    var totalPages = (ViewBag.TotalPages as int?) ?? 0;
+    var totalCount = (ViewBag.TotalCount as int?) ?? 0;
+    var paidOnDefault = DateTime.Today.ToString("yyyy-MM-dd");
+    var hasSearch = !string.IsNullOrWhiteSpace(Model.SelectedSector) || !string.IsNullOrWhiteSpace(Model.BtnoSearch);
 }
 
 <style>
-    .search-row {
-        margin-bottom: 1rem;
+    .pay-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.75rem;
     }
 
-    .search-row .form-label {
-        font-weight: 600;
-        font-size: 0.9rem;
-        margin-bottom: 4px;
+    .pay-header-row h4 {
+        margin: 0;
+        font-weight: 400;
+        color: #000;
     }
 
-    .search-row .form-control,
-    .search-row .form-select {
-        padding: 4px 10px;
-        font-size: 0.88rem;
-        height: 34px;
+    .pay-header-row .alert {
+        margin: 0;
+        padding: 0.35rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        flex: 1 1 auto;
+        max-width: 36rem;
+    }
+
+    .pay-filter-table {
         width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 0.65rem;
+        background: #fff;
+        border: 1px solid #c5d4e4;
     }
 
-    .search-row .btn-search {
-        padding: 6px 16px;
-        font-size: 0.88rem;
+    .pay-filter-table th,
+    .pay-filter-table td {
+        border: 1px solid #c5d4e4;
+        padding: 0.3rem 0.45rem;
+        vertical-align: middle;
+    }
+
+    .pay-filter-table th {
+        width: 8%;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #00203F;
+        background-color: #e8f0f8;
+        white-space: nowrap;
+        text-align: left;
+    }
+
+    .pay-filter-table td {
+        width: 14%;
+        background-color: #fff;
+    }
+
+    .pay-filter-table .form-control,
+    .pay-filter-table .form-select {
+        padding: 0.15rem 0.4rem;
+        font-size: 0.8rem;
+        height: 28px;
+        line-height: 1.2;
         width: 100%;
+        border-radius: 3px;
     }
 
-    .search-actions-row {
+    .pay-filter-table .btn-compact {
+        padding: 0.15rem 0.65rem;
+        font-size: 0.8rem;
+        line-height: 1.2;
+        height: 28px;
+        min-width: 5.5rem;
+        white-space: nowrap;
+    }
+
+    .pay-filter-table .td-action {
+        width: 8%;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .pay-results-table {
+        font-size: 0.85rem;
         margin-top: 0.5rem;
+        margin-bottom: 0;
+    }
+
+    .pay-results-table thead th {
+        font-size: 0.78rem;
+        font-weight: 600;
+        background: #f1f5f9;
+        color: #475569;
+        padding: 0.4rem 0.5rem;
+        white-space: nowrap;
+    }
+
+    .pay-results-table td {
+        padding: 0.35rem 0.5rem;
+        vertical-align: middle;
     }
 </style>
 
-
-
-<h4>Pay Bill(s)</h4>
+<div class="pay-header-row">
+    <h4>
+        Pay Bill(s) Here
+        @if (hasSearch)
+        {
+            <span class="text-muted">- Total Search: @totalCount</span>
+        }
+    </h4>
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success mb-0">@TempData["SuccessMessage"]</div>
+    }
+    else if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger mb-0">@TempData["ErrorMessage"]</div>
+    }
+</div>
 
 @if (!ViewData.ModelState.IsValid)
 {
-    <div class="alert alert-danger">
+    <div class="alert alert-danger py-2">
         @Html.ValidationSummary(false)
     </div>
 }
 
-@{
-    var pageNumber = (ViewBag.PageNumber as int?) ?? 1;
-    var totalPages = (ViewBag.TotalPages as int?) ?? 0;
-}
-
-@if (TempData["ErrorMessage"] != null)
-{
-    <div class="alert alert-danger mt-2">@TempData["ErrorMessage"]</div>
-}
-@if (TempData["SuccessMessage"] != null)
-{
-    <div class="alert alert-success mt-2">@TempData["SuccessMessage"]</div>
-}
-
-<form asp-action="PayBills" method="get" class="mb-4">
-    <div class="row g-2 search-row align-items-end">
-        <div class="col-md-2">
-            <label class="form-label">Billing Month</label>
-            <select class="form-select" name="selectedMonth">
-                <option value="">-- Select Month --</option>
-                @foreach (var month in Model.Months)
-                {
-                    <option value="@month" selected="@(Model.SelectedMonth == month ? "selected" : null)">@month</option>
-                }
-            </select>
-        </div>
-
-        <div class="col-md-2">
-            <label class="form-label">Billing Year</label>
-            <select class="form-select" name="selectedYear">
-                <option value="">-- Select Year --</option>
-                @foreach (var year in Model.Years)
-                {
-                    <option value="@year" selected="@(Model.SelectedYear == year ? "selected" : null)">@year</option>
-                }
-            </select>
-        </div>
-
-        <div class="col-md-2">
-            <label class="form-label">Block</label>
-            <select class="form-select" name="selectedSector">
-                <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedSector) ? "selected" : null)">-- Select Block --</option>
-                @foreach (var sector in Model.Sectors)
-                {
-                    <option value="@sector" selected="@(Model.SelectedSector == sector ? "selected" : null)">@sector</option>
-                }
-            </select>
-        </div>
-
-        <div class="col-md-3">
-            <label class="form-label">Search by BT No (optional)</label>
-            <input type="text" name="btnoSearch" class="form-control" value="@Model.BtnoSearch" placeholder="Enter BT No" />
-        </div>
-
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-primary btn-search">Search</button>
-        </div>
-    </div>
+<form asp-action="PayBills" method="get" class="mb-2">
+    <table class="pay-filter-table">
+        <tbody>
+            <tr>
+                <td>
+                    <select class="form-select" name="selectedMonth" title="Billing Month">
+                        <option value="">-- Month --</option>
+                        @foreach (var month in Model.Months)
+                        {
+                            <option value="@month" selected="@(Model.SelectedMonth == month ? "selected" : null)">@month</option>
+                        }
+                    </select>
+                </td>
+                <td>
+                    <select class="form-select" name="selectedYear" title="Billing Year">
+                        <option value="">-- Year --</option>
+                        @foreach (var year in Model.Years)
+                        {
+                            <option value="@year" selected="@(Model.SelectedYear == year ? "selected" : null)">@year</option>
+                        }
+                    </select>
+                </td>
+                <th>Block</th>
+                <td>
+                    <select class="form-select" name="selectedSector">
+                        <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedSector) ? "selected" : null)">-- Select --</option>
+                        @foreach (var sector in Model.Sectors)
+                        {
+                            <option value="@sector" selected="@(Model.SelectedSector == sector ? "selected" : null)">@sector</option>
+                        }
+                    </select>
+                </td>
+                <th>BT No</th>
+                <td>
+                    <input type="text" name="btnoSearch" class="form-control" value="@Model.BtnoSearch" placeholder="Optional" />
+                </td>
+                <td class="td-action">
+                    <button type="submit" class="btn btn-primary btn-compact">Search</button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
 </form>
 
-<div class="row g-2 search-row align-items-end mb-4">
-    <div class="col-md-4">
-        <label class="form-label">Payment Status</label>
-        <select class="form-select" id="PaymentStatus" name="PaymentStatus">
-            <option value="">-- Select Payment Status --</option>
-            <option value="paid" selected="@(Model.SelectedPaymentStatus == "paid" ? "selected" : null)">paid</option>
-            <option value="paid with surcharge" selected="@(Model.SelectedPaymentStatus == "paid with surcharge" ? "selected" : null)">
-                paid with surcharge
-            </option>
-            <option value="partially paid" selected="@(Model.SelectedPaymentStatus == "partially paid" ? "selected" : null)">partially paid</option>
-        </select>
-    </div>
-    <div class="col-md-3">
-        <label class="form-label">Paid On</label>
-        <input type="date" id="PaidOn" name="PaidOn" class="form-control" />
-    </div>
-    <div class="col-md-3">
-        <label class="form-label">Bank Branch</label>
-        <select id="BankBranch" name="BankBranch" class="form-select">
-            <option value="">-- Select Bank Branch --</option>
-            <option value="Allied Bank">Allied Bank</option>
-            <option value="UBL Bank">UBL Bank</option>
-        </select>
-    </div>
-    <div class="col-md-2">
-        <button type="button" id="updatePayStatusBtn" class="btn btn-warning btn-search" style="width: 100%;">
-            Update Pay Status
-        </button>
-    </div>
-</div>
+<table class="pay-filter-table">
+    <tbody>
+        <tr>
+            <th>Payment Status</th>
+            <td>
+                <select class="form-select" id="PaymentStatus" name="PaymentStatus">
+                    <option value="">-- Select --</option>
+                    <option value="paid" selected="@(Model.SelectedPaymentStatus == "paid" ? "selected" : null)">paid</option>
+                    <option value="paid with surcharge" selected="@(Model.SelectedPaymentStatus == "paid with surcharge" ? "selected" : null)">
+                        paid with surcharge
+                    </option>
+                    <option value="partially paid" selected="@(Model.SelectedPaymentStatus == "partially paid" ? "selected" : null)">partially paid</option>
+                </select>
+            </td>
+            <th>Paid On</th>
+            <td>
+                <input type="date" id="PaidOn" name="PaidOn" class="form-control" value="@paidOnDefault" />
+            </td>
+            <th>Bank Branch</th>
+            <td>
+                <select id="BankBranch" name="BankBranch" class="form-select">
+                    <option value="">-- Select --</option>
+                    <option value="Allied Bank">Allied Bank</option>
+                    <option value="UBL Bank">UBL Bank</option>
+                </select>
+            </td>
+            <td class="td-action" colspan="3">
+                <button type="button" id="updatePayStatusBtn" class="btn btn-warning btn-compact">
+                    Update Pay Status
+                </button>
+            </td>
+        </tr>
+    </tbody>
+</table>
 
 <form asp-action="UpdatePayStatus" asp-controller="EBillU" method="post" id="updatePayStatusForm" style="display:none;">
     @Html.AntiForgeryToken()
@@ -152,65 +232,82 @@
 
 @if (Model.Results != null && Model.Results.Any())
 {
-    <table class="table table-bordered table-striped mt-4">
-        <thead class="table-light">
-            <tr>
-                <th class="text-center" style="width:70px;">Select</th>
-                <th>Invoice No</th>
-                <th>BT No</th>
-                <th>Billing Month</th>
-                <th>Billing Year</th>
-                <th>Bill Amount</th>
-                <th>Block</th>
-                <th>Payment Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var bill in Model.Results)
-            {
-                <tr ondblclick="window.location.href='@Url.Action("PrintView", "EBillU", new { id = bill.Uid })'" style="cursor: pointer;">
-                    <td class="text-center">
-                        <input type="radio" name="selectedBillUid" value="@bill.Uid" />
-                    </td>
-                    <td>@bill.InvoiceNo</td>
-                    <td>@bill.Btno</td>
-                    <td>@bill.BillingMonth</td>
-                    <td>@bill.BillingYear</td>
-                    <td>@bill.BillAmount</td>
-                    <td>@bill.Block</td>
-                    <td>@(string.IsNullOrWhiteSpace(bill.PaymentStatus) ? "Unpaid" : bill.PaymentStatus)</td>
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped pay-results-table">
+            <thead>
+                <tr>
+                    <th class="text-center" style="width:70px;">Select</th>
+                    <th>Invoice No</th>
+                    <th>BT No</th>
+                    <th>Billing Month</th>
+                    <th>Billing Year</th>
+                    <th>Bill Amount</th>
+                    <th>Block</th>
+                    <th>Payment Status</th>
                 </tr>
-            }
-        </tbody>
-
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var bill in Model.Results)
+                {
+                    <tr ondblclick="window.location.href='@Url.Action("PrintView", "EBillU", new { id = bill.Uid })'" style="cursor: pointer;">
+                        <td class="text-center">
+                            <input type="radio" name="selectedBillUid" value="@bill.Uid" />
+                        </td>
+                        <td>@bill.InvoiceNo</td>
+                        <td>@bill.Btno</td>
+                        <td>@bill.BillingMonth</td>
+                        <td>@bill.BillingYear</td>
+                        <td>@bill.BillAmount</td>
+                        <td>@bill.Block</td>
+                        <td>@(string.IsNullOrWhiteSpace(bill.PaymentStatus) ? "Unpaid" : bill.PaymentStatus)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 
     @if (totalPages > 1)
     {
+        var maxPagesToShow = 5;
+        var half = maxPagesToShow / 2;
+        var startPage = Math.Max(1, pageNumber - half);
+        var endPage = Math.Min(totalPages, startPage + maxPagesToShow - 1);
+        if (endPage - startPage + 1 < maxPagesToShow)
+        {
+            startPage = Math.Max(1, endPage - maxPagesToShow + 1);
+        }
+
+        string PageUrl(int p) => Url.Action("PayBills", "EBillU", new
+        {
+            selectedMonth = Model.SelectedMonth,
+            selectedYear = Model.SelectedYear,
+            selectedSector = Model.SelectedSector,
+            btnoSearch = Model.BtnoSearch,
+            page = p,
+            PaymentStatus = Model.SelectedPaymentStatus
+        })!;
+
         <nav aria-label="Pay bills pagination" class="mt-3">
-            <ul class="pagination justify-content-center">
+            <ul class="pagination justify-content-center mb-0">
                 <li class="page-item @(pageNumber <= 1 ? "disabled" : null)">
-                    <a class="page-link"
-                       href="@Url.Action("PayBills", "EBillU", new { selectedMonth = Model.SelectedMonth, selectedYear = Model.SelectedYear, selectedSector = Model.SelectedSector, btnoSearch = Model.BtnoSearch, page = pageNumber - 1 })">
-                        Previous
-                    </a>
+                    <a class="page-link" href="@(pageNumber <= 1 ? "#" : PageUrl(1))" aria-label="First" title="First">&laquo;</a>
+                </li>
+                <li class="page-item @(pageNumber <= 1 ? "disabled" : null)">
+                    <a class="page-link" href="@(pageNumber <= 1 ? "#" : PageUrl(pageNumber - 1))" aria-label="Previous" title="Previous">&lsaquo;</a>
                 </li>
 
-                @for (int p = 1; p <= totalPages; p++)
+                @for (int p = startPage; p <= endPage; p++)
                 {
                     <li class="page-item @(p == pageNumber ? "active" : null)">
-                        <a class="page-link"
-                           href="@Url.Action("PayBills", "EBillU", new { selectedMonth = Model.SelectedMonth, selectedYear = Model.SelectedYear, selectedSector = Model.SelectedSector, btnoSearch = Model.BtnoSearch, page = p })">
-                            @p
-                        </a>
+                        <a class="page-link" href="@PageUrl(p)">@p</a>
                     </li>
                 }
 
                 <li class="page-item @(pageNumber >= totalPages ? "disabled" : null)">
-                    <a class="page-link"
-                       href="@Url.Action("PayBills", "EBillU", new { selectedMonth = Model.SelectedMonth, selectedYear = Model.SelectedYear, selectedSector = Model.SelectedSector, btnoSearch = Model.BtnoSearch, page = pageNumber + 1 })">
-                        Next
-                    </a>
+                    <a class="page-link" href="@(pageNumber >= totalPages ? "#" : PageUrl(pageNumber + 1))" aria-label="Next" title="Next">&rsaquo;</a>
+                </li>
+                <li class="page-item @(pageNumber >= totalPages ? "disabled" : null)">
+                    <a class="page-link" href="@(pageNumber >= totalPages ? "#" : PageUrl(totalPages))" aria-label="Last" title="Last">&raquo;</a>
                 </li>
             </ul>
         </nav>
@@ -218,7 +315,7 @@
 }
 else if (!string.IsNullOrWhiteSpace(Model.SelectedSector) || !string.IsNullOrWhiteSpace(Model.BtnoSearch))
 {
-    <p class="text-danger">No records found for the given criteria.</p>
+    <p class="text-danger mb-0 mt-2">No records found for the given criteria.</p>
 }
 
 <script>

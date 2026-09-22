@@ -810,6 +810,7 @@ namespace BMSBT.Controllers
                 model.BtnoSearch = btnoSearch;
                 ViewBag.PageNumber = 1;
                 ViewBag.TotalPages = 0;
+                ViewBag.TotalCount = 0;
                 return View(model);
             }
 
@@ -855,6 +856,7 @@ namespace BMSBT.Controllers
 
             ViewBag.PageNumber = pageNumber;
             ViewBag.TotalPages = totalPages;
+            ViewBag.TotalCount = totalCount;
 
             return View(model);
         }

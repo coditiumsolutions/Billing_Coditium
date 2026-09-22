@@ -1,0 +1,367 @@
+@model BMSBT.Models.MBillComparison
+@{
+    ViewData["Title"] = "Maintenance Bill Details";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+
+    string Fmt(object? value)
+    {
+        if (value == null) return "—";
+        return value switch
+        {
+            DateOnly d => d.ToString("yyyy-MM-dd"),
+            DateTime dt => dt.ToString("yyyy-MM-dd HH:mm"),
+            decimal m => m.ToString("0.##"),
+            string s when string.IsNullOrWhiteSpace(s) => "—",
+            _ => string.IsNullOrWhiteSpace(value.ToString()) ? "—" : value.ToString()!
+        };
+    }
+}
+
+<style>
+    .bill-detail-page {
+        max-width: 1200px;
+    }
+
+    .bill-detail-page h4 {
+        margin-bottom: 1rem;
+        color: #000;
+        font-weight: 400;
+    }
+
+    .bill-summary-card {
+        padding: 0.85rem 1.25rem 1rem;
+        border: 1px solid #00203F;
+        border-radius: 6px;
+        background: linear-gradient(180deg, #f8fbff 0%, #eef5fb 100%);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        margin-bottom: 0.85rem;
+    }
+
+    .bill-summary-card .summary-title {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #00203F;
+        margin-bottom: 0.65rem;
+        letter-spacing: 0.02em;
+    }
+
+    .bill-summary-card .glance-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        background-color: #fff;
+        border: 1px solid #c5d4e4;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .bill-summary-card .glance-table th,
+    .bill-summary-card .glance-table td {
+        border: 1px solid #c5d4e4;
+        padding: 0.55rem 0.7rem;
+        vertical-align: middle;
+    }
+
+    .bill-summary-card .glance-table th {
+        width: 16%;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #00203F;
+        background-color: #e8f0f8;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .bill-summary-card .glance-table td {
+        width: 34%;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #0056b3;
+        background-color: #fff;
+        word-break: break-word;
+    }
+
+    .bill-summary-card .glance-table tr:nth-child(even) th {
+        background-color: #dfeaf5;
+    }
+
+    .bill-summary-card .glance-table tr:nth-child(even) td {
+        background-color: #f7fbff;
+    }
+
+    .bill-detail-card {
+        padding: 1rem 1.25rem;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background-color: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .bill-detail-card .form-row-pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        column-gap: 0.75rem;
+        row-gap: 0.35rem;
+        margin-bottom: 0;
+        padding: 0.55rem 0.35rem;
+        border-bottom: 1px solid #e2e8f0;
+        background-color: #fff;
+    }
+
+    .bill-detail-card .form-row-pair:nth-child(even) {
+        background-color: #f3f7fb;
+    }
+
+    .bill-detail-card .form-label-col {
+        flex: 0 0 10%;
+        max-width: 10%;
+        font-weight: 700;
+        font-size: 0.75rem;
+        color: #000;
+        margin-bottom: 0;
+        white-space: nowrap;
+        padding-top: 0.1rem;
+    }
+
+    .bill-detail-card .form-field-col {
+        flex: 0 0 20%;
+        max-width: 20%;
+        color: #0056b3;
+        font-weight: 400;
+        font-size: 0.875rem;
+        word-break: break-word;
+    }
+
+    .bill-detail-card .form-row-full {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        padding: 0.55rem 0.35rem;
+        border-bottom: 1px solid #e2e8f0;
+        background-color: #fff;
+    }
+
+    .bill-detail-card .form-row-full:nth-child(even) {
+        background-color: #f3f7fb;
+    }
+
+    .bill-detail-card .form-row-full .form-label-col {
+        flex: 0 0 10%;
+        max-width: 10%;
+    }
+
+    .bill-detail-card .form-row-full .form-field-col {
+        flex: 0 0 90%;
+        max-width: 90%;
+    }
+
+    .bill-detail-actions {
+        display: flex;
+        justify-content: center;
+        gap: 0.75rem;
+        margin-top: 1rem;
+        padding-top: 0.75rem;
+    }
+
+    .btn-bill {
+        min-width: 110px;
+        padding: 0.3rem 0.9rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        border-radius: 4px;
+        font-weight: 400;
+        border: 1px solid transparent;
+    }
+
+    .btn-bill-primary {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+    }
+
+    .btn-bill-primary:hover,
+    .btn-bill-primary:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+        text-decoration: none;
+    }
+
+    .btn-bill-secondary {
+        background-color: #fff;
+        border-color: #00203F;
+        color: #00203F;
+    }
+
+    .btn-bill-secondary:hover,
+    .btn-bill-secondary:focus {
+        background-color: #f1f5f9;
+        border-color: #00203F;
+        color: #00203F;
+        text-decoration: none;
+    }
+
+    @@media print {
+        .bill-detail-actions,
+        .sidebar,
+        .navbar,
+        .navbar1-top,
+        .navbar2-top,
+        .navbar3-top {
+            display: none !important;
+        }
+
+        .bill-detail-card {
+            box-shadow: none;
+            border: none;
+        }
+    }
+
+    @@media (max-width: 992px) {
+        .bill-detail-card .form-label-col {
+            flex: 0 0 14%;
+            max-width: 14%;
+        }
+
+        .bill-detail-card .form-field-col {
+            flex: 0 0 30%;
+            max-width: 30%;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .bill-detail-card .form-label-col,
+        .bill-detail-card .form-field-col,
+        .bill-detail-card .form-row-full .form-label-col,
+        .bill-detail-card .form-row-full .form-field-col {
+            flex: 0 0 100%;
+            max-width: 100%;
+        }
+    }
+</style>
+
+<div class="bill-detail-page">
+    <h4>Maintenance Bill Details</h4>
+
+    <div class="bill-summary-card">
+        <div class="summary-title">At a Glance</div>
+        <table class="glance-table">
+            <tbody>
+                <tr>
+                    <th>BT No</th>
+                    <td>@Fmt(Model.Btno)</td>
+                    <th>Pay-Status</th>
+                    <td>@Fmt(Model.PaymentStatus)</td>
+                </tr>
+                <tr>
+                    <th>Billing Month</th>
+                    <td>@Fmt(Model.BillingMonth)</td>
+                    <th>Billing Year</th>
+                    <td>@Fmt(Model.BillingYear)</td>
+                </tr>
+                <tr>
+                    <th>T-Bill</th>
+                    <td>@Fmt(Model.BillAmountInDueDate)</td>
+                    <th>Arrears</th>
+                    <td>@Fmt(Model.Arrears)</td>
+                </tr>
+                <tr>
+                    <th>Late-Bill</th>
+                    <td>@Fmt(Model.BillAmountAfterDueDate)</td>
+                    <th>Bill-Paid</th>
+                    <td>@Fmt(Model.PaymentAmount)</td>
+                </tr>
+                <tr>
+                    <th>Maint</th>
+                    <td>@Fmt(Model.MaintCharges)</td>
+                    <th>Invoice No</th>
+                    <td>@Fmt(Model.InvoiceNo)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="bill-summary-card">
+        <div class="summary-title">Charges &amp; Dates</div>
+        <table class="glance-table">
+            <tbody>
+                <tr>
+                    <th>Tax Amount</th>
+                    <td>@Fmt(Model.TaxAmount)</td>
+                    <th>Fine</th>
+                    <td>@Fmt(Model.Fine)</td>
+                </tr>
+                <tr>
+                    <th>Other Charges</th>
+                    <td>@Fmt(Model.OtherCharges)</td>
+                    <th>Water Charges</th>
+                    <td>@Fmt(Model.WaterCharges)</td>
+                </tr>
+                <tr>
+                    <th>Surcharge</th>
+                    <td>@Fmt(Model.BillSurcharge)</td>
+                    <th>Fine Dept</th>
+                    <td>@Fmt(Model.FineDept)</td>
+                </tr>
+                <tr>
+                    <th>Billing Date</th>
+                    <td>@Fmt(Model.BillingDate)</td>
+                    <th>Issue Date</th>
+                    <td>@Fmt(Model.IssueDate)</td>
+                </tr>
+                <tr>
+                    <th>Due Date</th>
+                    <td>@Fmt(Model.DueDate)</td>
+                    <th>Valid Date</th>
+                    <td>@Fmt(Model.ValidDate)</td>
+                </tr>
+                <tr>
+                    <th>Payment Date</th>
+                    <td>@Fmt(Model.PaymentDate)</td>
+                    <th>Payment Method</th>
+                    <td>@Fmt(Model.PaymentMethod)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="bill-detail-card">
+        <div class="form-row-pair">
+            <div class="form-label-col">Customer Name</div>
+            <div class="form-field-col">@Fmt(Model.CustomerName)</div>
+            <div class="form-label-col">Customer No</div>
+            <div class="form-field-col">@Fmt(Model.CustomerNo)</div>
+            <div class="form-label-col">UID</div>
+            <div class="form-field-col">@Fmt(Model.Uid)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Plot Status</div>
+            <div class="form-field-col">@Fmt(Model.PlotStatus)</div>
+            <div class="form-label-col">Meter No</div>
+            <div class="form-field-col">@Fmt(Model.MeterNo)</div>
+            <div class="form-label-col">Bank Detail</div>
+            <div class="form-field-col">@Fmt(Model.BankDetail)</div>
+        </div>
+
+        <div class="form-row-pair">
+            <div class="form-label-col">Last Updated</div>
+            <div class="form-field-col">@Fmt(Model.LastUpdated)</div>
+            <div class="form-label-col"></div>
+            <div class="form-field-col"></div>
+            <div class="form-label-col"></div>
+            <div class="form-field-col"></div>
+        </div>
+
+        <div class="form-row-full">
+            <div class="form-label-col">History</div>
+            <div class="form-field-col">@Fmt(Model.History)</div>
+        </div>
+
+        <div class="bill-detail-actions">
+            <button type="button" class="btn btn-bill btn-bill-primary" onclick="window.print()">Print</button>
+            <button type="button" class="btn btn-bill btn-bill-secondary" onclick="history.back()">Back</button>
+        </div>
+    </div>
+</div>

@@ -255,7 +255,7 @@ public class MdBillingService : IMdBillingService
             InvoiceNo = invoiceNo
         };
 
-        _db.MaintenanceBills.Add(bill);
+        // Generation writes only to MBill_Comparison (not MaintenanceBills).
         _db.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
 
         customer.BillGenerationStatus = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(billingMonth, billingYear);

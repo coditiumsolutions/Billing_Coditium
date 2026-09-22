@@ -39,6 +39,7 @@
 
         .sidebar h4 {
             color: #b8df10;
+            font-size: 0.95rem !important;
         }
 
         .sidebar-home-logo {
@@ -58,10 +59,22 @@
             color: white;
             background-color: #3B559E;
         }
-a {
+
+        a {
             text-decoration: none !important;
         }
-</style>
+
+        /* Slightly reduce sidebar font size */
+        .sidebar ul li a,
+        .sidebar .nav-link {
+            font-size: 13px !important;
+        }
+
+        .sidebar ul li a i,
+        .sidebar .nav-link i {
+            font-size: 12px !important;
+        }
+    </style>
 
 </head>
 <body>
@@ -77,25 +90,36 @@ a {
 
                 <ul class="nav flex-column">
 
-                    <li>
-                        <a asp-controller="EBillU" asp-action="Index">
-                            <i class="fas fa-chart-line" style="color: yellowgreen; font-size: 14px;"></i>
-                            Home
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#homeSubMenuEBill"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="homeSubMenuEBill">
+                            <span>
+                                <i class="fas fa-home" style="color: yellowgreen;"></i>
+                                &nbsp; Home
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
-                    </li>
 
-                    <li>
-                        <a asp-controller="SSQCustomers" asp-action="ECustomers">
-                            <i class="fas fa-users" style="color: yellowgreen; font-size: 14px;"></i>
-                            Customers
-                        </a>
-                    </li>
-
-                    <li>
-                        <a asp-controller="SGCustomers" asp-action="GenerateBill">
-                            <i class='fas fa-users' style="color: yellowgreen; font-size: 14px;"></i>
-                            Generate Bills
-                        </a>
+                        <div class="collapse" id="homeSubMenuEBill">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="EBillU" asp-action="Index">
+                                        <i class="fas fa-chart-line" style="color: yellowgreen;"></i>
+                                        Home
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="ECustomers">
+                                        <i class="fas fa-users" style="color: yellowgreen;"></i>
+                                        Customers
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
                     <!-- All Bills with collapsible internal links -->
@@ -107,7 +131,7 @@ a {
                            aria-expanded="false"
                            aria-controls="allBillsSubMenu">
                             <span>
-                                <i class="fas fa-list-alt" style="color: yellowgreen; font-size: 14px;"></i>
+                                <i class="fas fa-list-alt" style="color: yellowgreen;"></i>
                                 &nbsp; All Bills
                             </span>
                             <i class="fas fa-chevron-down twistee-caret"></i>
@@ -116,20 +140,26 @@ a {
                         <div class="collapse" id="allBillsSubMenu">
                             <ul class="nav flex-column ml-3">
                                 <li>
+                                    <a asp-controller="SGCustomers" asp-action="GenerateBill">
+                                        <i class="fas fa-users" style="color: yellowgreen;"></i>
+                                        Generate Bills
+                                    </a>
+                                </li>
+                                <li>
                                     <a asp-controller="EBillU" asp-action="AllBills">
-                                        <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-bolt" style="color: yellowgreen;"></i>
                                         EBills
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="AllBillsComparison">
-                                        <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-bolt" style="color: yellowgreen;"></i>
                                         EBillsComparison
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="AllBillsNM">
-                                        <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-bolt" style="color: yellowgreen;"></i>
                                         EBills NM
                                     </a>
                                 </li>
@@ -146,7 +176,7 @@ a {
                            aria-expanded="false"
                            aria-controls="printingSubMenu">
                             <span>
-                                <i class="fas fa-print" style="color: yellowgreen; font-size: 14px;"></i>
+                                <i class="fas fa-print" style="color: yellowgreen;"></i>
                                 &nbsp; Bill Prints
                             </span>
                             <i class="fas fa-chevron-down twistee-caret"></i>
@@ -156,31 +186,31 @@ a {
                             <ul class="nav flex-column ml-3">
                                 <li>
                                     <a asp-controller="EBillU" asp-action="SearchBill">
-                                        <i class="fas fa-search" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-search" style="color: yellowgreen;"></i>
                                         Search
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="PrintBill">
-                                        <i class="fas fa-print" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-print" style="color: yellowgreen;"></i>
                                         Print Bill
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="EBill">
-                                        <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                                         Print Bills
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="EBillAMI">
-                                        <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                                         Print Bills AMI
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="EBillNetMeter">
-                                        <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                                         Print Bills Net
                                     </a>
                                 </li>
@@ -197,7 +227,7 @@ a {
                            aria-expanded="false"
                            aria-controls="billPaymentsSubMenu">
                             <span>
-                                <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
+                                <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                                 &nbsp; Bill Payments
                             </span>
                             <i class="fas fa-chevron-down twistee-caret"></i>
@@ -207,19 +237,19 @@ a {
                             <ul class="nav flex-column ml-3">
                                 <li>
                                     <a asp-controller="EBillU" asp-action="PayBills">
-                                        <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                                         Pay Bill(s)
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="PaidDetails">
-                                        <i class="fas fa-file-alt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-file-alt" style="color: yellowgreen;"></i>
                                         Paid Detail
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="BillPayment" asp-action="PaymentForm">
-                                        <i class="fas fa-barcode" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-barcode" style="color: yellowgreen;"></i>
                                         Pay Barcode
                                     </a>
                                 </li>
@@ -236,7 +266,7 @@ a {
                            aria-expanded="false"
                            aria-controls="reportsSubMenu">
                             <span>
-                                <i class="fas fa-chart-line" style="color: yellowgreen; font-size: 14px;"></i>
+                                <i class="fas fa-chart-line" style="color: yellowgreen;"></i>
                                 &nbsp; Reports
                             </span>
                             <i class="fas fa-chevron-down twistee-caret"></i>
@@ -246,13 +276,13 @@ a {
                             <ul class="nav flex-column ml-3">
                                 <li>
                                     <a asp-controller="Dashboard" asp-action="EDashboard">
-                                        <i class="fas fa-clipboard-list" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-clipboard-list" style="color: yellowgreen;"></i>
                                         Summary
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillU" asp-action="BillReport">
-                                        <i class='fas fa-users' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-users" style="color: yellowgreen;"></i>
                                         Generated
                                     </a>
                                 </li>
@@ -269,7 +299,7 @@ a {
                            aria-expanded="false"
                            aria-controls="twisteeSubMenu">
                             <span>
-                                <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                                <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                                 &nbsp; Other Links
                             </span>
                             <i class="fas fa-chevron-down twistee-caret"></i>
@@ -279,21 +309,21 @@ a {
                             <ul class="nav flex-column ml-3">
                                 <li>
                                     <a asp-controller="EBillU" asp-action="SearchBills">
-                                        <i class='fas fa-users' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-users" style="color: yellowgreen;"></i>
                                         Home
                                     </a>
                                 </li>
 
                                 <li>
                                     <a asp-controller="EBillU" asp-action="GenerateBillMain">
-                                        <i class='fas fa-users' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-users" style="color: yellowgreen;"></i>
                                         Search Bills
                                     </a>
                                 </li>
 
                                 <li>
                                     <a asp-controller="EBillU" asp-action="GenerateEBill">
-                                        <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                                         Generate Bills
                                     </a>
                                 </li>
@@ -311,7 +341,7 @@ a {
                            aria-expanded="false"
                            aria-controls="twisteeSubMenuSettingsEBill">
                             <span>
-                                <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
+                                <i class="fas fa-cog" style="color: yellowgreen;"></i>
                                 &nbsp; Settings
                             </span>
                             <i class="fas fa-chevron-down twistee-caret"></i>
@@ -321,31 +351,31 @@ a {
                             <ul class="nav flex-column ml-3">
                                 <li>
                                     <a asp-controller="Tariff" asp-action="Index">
-                                        <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-cog" style="color: yellowgreen;"></i>
                                         Tariff
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="Tax" asp-action="Index">
-                                        <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-cog" style="color: yellowgreen;"></i>
                                         Taxes
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="Reading" asp-action="Index">
-                                        <i class='fas fa-cog' style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-cog" style="color: yellowgreen;"></i>
                                         Reading Sheet
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="OperatorSetup" asp-action="Index">
-                                        <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-cog" style="color: yellowgreen;"></i>
                                         Operator Setup
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="EBillLogic" asp-action="Index">
-                                        <i class="fas fa-file-alt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        <i class="fas fa-file-alt" style="color: yellowgreen;"></i>
                                         Bill Logic
                                     </a>
                                 </li>
@@ -353,17 +383,7 @@ a {
                         </div>
                     </li>
 
-                    
-
-                  
-
-                  
-
-                    
-
                 </ul>
-
-            </div>
 
             </div>
 
@@ -384,55 +404,68 @@ a {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     
-    <!-- caret toggle for collapsible submenus -->
+    <!-- Persist open main links until manually collapsed -->
     <script>
-        $(document).on('show.bs.collapse', '#ebillSummarySubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-        });
+        (function () {
+            var storageKey = 'ebillSidebarOpenMenus';
 
-        $(document).on('hide.bs.collapse', '#ebillSummarySubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-        });
+            function loadOpenMenus() {
+                try {
+                    var raw = localStorage.getItem(storageKey);
+                    return raw ? JSON.parse(raw) : [];
+                } catch (e) {
+                    return [];
+                }
+            }
 
-        $(document).on('show.bs.collapse', '#reportsSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-        });
+            function saveOpenMenus(ids) {
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify(ids));
+                } catch (e) { }
+            }
 
-        $(document).on('hide.bs.collapse', '#reportsSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-        });
+            function toggleLinkFor(id) {
+                return $('.sidebar a[href="#' + id + '"]');
+            }
 
-        $(document).on('show.bs.collapse', '#printingSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-        });
+            function setCaret(id, isOpen) {
+                var $link = toggleLinkFor(id);
+                var $caret = $link.find('.twistee-caret');
+                if (isOpen) {
+                    $caret.removeClass('fa-chevron-down').addClass('fa-chevron-up');
+                    $link.attr('aria-expanded', 'true');
+                } else {
+                    $caret.removeClass('fa-chevron-up').addClass('fa-chevron-down');
+                    $link.attr('aria-expanded', 'false');
+                }
+            }
 
-        $(document).on('hide.bs.collapse', '#printingSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-        });
+            var openMenus = loadOpenMenus();
+            openMenus.forEach(function (id) {
+                var $el = $('#' + id);
+                if ($el.length) {
+                    $el.addClass('show');
+                    setCaret(id, true);
+                }
+            });
 
-        $(document).on('show.bs.collapse', '#billPaymentsSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-        });
+            $(document).on('show.bs.collapse', '.sidebar .collapse', function () {
+                var id = this.id;
+                setCaret(id, true);
+                var menus = loadOpenMenus();
+                if (menus.indexOf(id) === -1) {
+                    menus.push(id);
+                    saveOpenMenus(menus);
+                }
+            });
 
-        $(document).on('hide.bs.collapse', '#billPaymentsSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-        });
-
-        $(document).on('show.bs.collapse', '#twisteeSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-        });
-
-        $(document).on('hide.bs.collapse', '#twisteeSubMenu', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-        });
-
-        $(document).on('show.bs.collapse', '#twisteeSubMenuSettingsEBill', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-        });
-
-        $(document).on('hide.bs.collapse', '#twisteeSubMenuSettingsEBill', function () {
-            $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-        });
+            $(document).on('hide.bs.collapse', '.sidebar .collapse', function () {
+                var id = this.id;
+                setCaret(id, false);
+                var menus = loadOpenMenus().filter(function (x) { return x !== id; });
+                saveOpenMenus(menus);
+            });
+        })();
     </script>
     
     @RenderSection("Scripts", required: false)
