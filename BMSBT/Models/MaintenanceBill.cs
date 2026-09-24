@@ -39,7 +39,8 @@ public partial class MaintenanceBill
 
     public DateOnly? PaymentDate { get; set; }
 
-    // Amount actually paid against this bill (matches MaintenanceBills.PaymentAmount int column)
+    // Amount actually paid (DB column renamed: PaymentAmount → PaidAmount)
+    [Column("PaidAmount")]
     public int? PaymentAmount { get; set; }
 
     public string? PaymentMethod { get; set; }

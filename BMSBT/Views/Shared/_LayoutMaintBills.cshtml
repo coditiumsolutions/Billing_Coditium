@@ -56,6 +56,24 @@
             font-size: 0.95rem !important;
         }
 
+        /* Main links — distinct accent color + keep divider */
+        .sidebar > ul > li > a,
+        .sidebar > ul > li > .nav-link {
+            color: #b8df10 !important;
+            font-weight: 600;
+        }
+
+        /* Sublinks — lighter color, no golden horizontal lines */
+        .sidebar .collapse ul li a {
+            color: rgba(255, 255, 255, 0.85) !important;
+            font-weight: 400;
+            border-bottom: none !important;
+        }
+
+        .sidebar .collapse ul li a:hover {
+            color: #fff !important;
+        }
+
         /* Hide Quick Links block on Maintenance sidebar */
         .quick-links-block {
             display: none !important;
@@ -148,6 +166,38 @@
                     <li class="nav-item">
                         <a class="nav-link d-flex justify-content-between align-items-center"
                            data-toggle="collapse"
+                           href="#printingSubMenuMaint"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="printingSubMenuMaint">
+                            <span>
+                                <i class="fas fa-print" style="color: yellowgreen;"></i>
+                                &nbsp; Printing
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
+                        </a>
+
+                        <div class="collapse" id="printingSubMenuMaint">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a href="@Url.Action("PrintMMultiBills", "MaintenanceNew")">
+                                        <i class="fas fa-print" style="color: yellowgreen;"></i>
+                                        Print Bills
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="@Url.Action("PrintMBillsAMI", "MaintenanceNew")">
+                                        <i class="fas fa-print" style="color: yellowgreen;"></i>
+                                        Print Bills AMI
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
                            href="#billPaymentsSubMenuMaint"
                            role="button"
                            aria-expanded="false"
@@ -182,111 +232,6 @@
                             <i class="fas fa-chart-pie" style="color: yellowgreen;"></i>
                             Reports
                         </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a class="nav-link d-flex justify-content-between align-items-center"
-                           data-toggle="collapse"
-                           href="#printingSubMenuMaint"
-                           role="button"
-                           aria-expanded="false"
-                           aria-controls="printingSubMenuMaint">
-                            <span>
-                                <i class="fas fa-print" style="color: yellowgreen;"></i>
-                                &nbsp; Printing
-                            </span>
-                            <i class="fas fa-chevron-down twistee-caret"></i>
-                        </a>
-
-                        <div class="collapse" id="printingSubMenuMaint">
-                            <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a href="@Url.Action("PrintMMultiBills", "MaintenanceNew")">
-                                        <i class="fas fa-print" style="color: yellowgreen;"></i>
-                                        Print Bills
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="@Url.Action("PrintMBillsAMI", "MaintenanceNew")">
-                                        <i class="fas fa-print" style="color: yellowgreen;"></i>
-                                        Print Bills AMI
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                    </li>
-
-                </ul>
-
-                <h4>Modules</h4>
-
-                <ul class="nav flex-column">
-                    <!-- Twistee with collapsible internal links (Maintenance) -->
-                    <li class="nav-item">
-                        <a class="nav-link d-flex justify-content-between align-items-center"
-                           data-toggle="collapse"
-                           href="#twisteeSubMenuMaintenance"
-                           role="button"
-                           aria-expanded="false"
-                           aria-controls="twisteeSubMenuMaintenance">
-                            <span>
-                                <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
-                                &nbsp; Other Links
-                            </span>
-                            <i class="fas fa-chevron-down twistee-caret"></i>
-                        </a>
-
-                        <div class="collapse" id="twisteeSubMenuMaintenance">
-                            <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a asp-controller="AdditionalCharges" asp-action="Index">
-                                        <i class='fas fa-plus-circle' style="color: yellowgreen; font-size: 14px;"></i>
-                                        Additional Charges
-                                    </a>
-                                </li>
-
-                                <li>
-                                    <a asp-controller="MaintenanceNew" asp-action="MaintenanceReports">
-                                        <i class="fas fa-search" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Project Report
-                                    </a>
-                                </li>
-                            </ul>
-
-                        </div>
-                    </li>
-
-                    <!-- Settings (same links as former Home sidebar) -->
-                    <li class="nav-item">
-                        <a class="nav-link d-flex justify-content-between align-items-center"
-                           data-toggle="collapse"
-                           href="#twisteeSubMenuSettingsMaint"
-                           role="button"
-                           aria-expanded="false"
-                           aria-controls="twisteeSubMenuSettingsMaint">
-                            <span>
-                                <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
-                                &nbsp; Settings
-                            </span>
-                            <i class="fas fa-chevron-down twistee-caret"></i>
-                        </a>
-
-                        <div class="collapse" id="twisteeSubMenuSettingsMaint">
-                            <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a asp-controller="OperatorSetup" asp-action="Index">
-                                        <i class="fas fa-id-badge" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Operator Setup
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="MaintenanceBill" asp-action="MaintTariff">
-                                        <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Tariff Rates
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
                     </li>
 
                 </ul>

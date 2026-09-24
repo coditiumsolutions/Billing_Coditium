@@ -13,6 +13,15 @@
     <style>
         .sidebar {
             position: absolute; /* Allow normal scrolling behavior */
+            min-height: 100vh;
+            height: auto !important;
+            background-color: #00203FFF;
+        }
+
+        .sidebar .collapse,
+        .sidebar .collapse ul,
+        .sidebar .collapse li {
+            background-color: #00203FFF;
         }
 
         .sidebar-home-logo {
@@ -22,10 +31,12 @@
             height: auto;
             margin: 0 auto 12px auto;
         }
-a {
+
+        a {
             text-decoration: none !important;
         }
-.sidebar-nav-spacer {
+
+        .sidebar-nav-spacer {
             height: 1.25rem;
             list-style: none;
             margin: 0;
@@ -38,6 +49,35 @@ a {
 
         .sidebar ul li a.sidebar-exit-link {
             border-bottom: none;
+        }
+
+        .sidebar .nav-link {
+            background-color: transparent;
+        }
+
+        .sidebar .nav-link:hover {
+            background-color: #3B559E;
+        }
+
+        /* Slightly reduce sidebar font size */
+        .sidebar ul li a,
+        .sidebar .nav-link {
+            font-size: 14px !important;
+            padding: 11px 10px;
+        }
+
+        .sidebar ul li a i,
+        .sidebar .nav-link i {
+            font-size: 13px !important;
+        }
+
+        .sidebar .collapse ul li a {
+            font-size: 13.5px !important;
+            padding: 8px 10px;
+        }
+
+        .sidebar ul.nav > li {
+            margin-bottom: 2px;
         }
     </style>
 
@@ -55,39 +95,121 @@ a {
 
                 <ul class="nav flex-column">
 
+                    <!-- Home -->
                     <li>
-                        <a asp-controller="SSQCustomers" asp-action="Index">
-                            <i class="fas fa-users" style="color: yellowgreen; font-size: 14px;"></i>
-                            Customers
+                        <a asp-controller="Home" asp-action="Index">
+                            <i class="fas fa-home" style="color: yellowgreen;"></i>
+                            Home
                         </a>
                     </li>
 
-                    <li>
-                        <a asp-controller="EBillU" asp-action="Index">
-                            <i class='fas fa-bolt' style="color: yellowgreen; font-size: 14px;"></i>
-                            Electricity
+                    <!-- All Customers -->
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#allCustomersSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="allCustomersSubMenu">
+                            <span>
+                                <i class="fas fa-users" style="color: yellowgreen;"></i>
+                                &nbsp; All Customers
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
+                        <div class="collapse" id="allCustomersSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="ECustomers">
+                                        <i class="fas fa-bolt" style="color: yellowgreen;"></i>
+                                        E-Customers
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="MCustomers">
+                                        <i class="fas fa-cogs" style="color: yellowgreen;"></i>
+                                        M-Customers
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
-                    <li>
-                        <a asp-controller="MaintenanceNew" asp-action="Index">
-                            <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
-                            Maintenance
+                    <!-- Billings -->
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#billingsSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="billingsSubMenu">
+                            <span>
+                                <i class="fas fa-list-alt" style="color: yellowgreen;"></i>
+                                &nbsp; Billings
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
+                        <div class="collapse" id="billingsSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="EBillU" asp-action="Index">
+                                        <i class="fas fa-bolt" style="color: yellowgreen;"></i>
+                                        E-Billing
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="MaintenanceNew" asp-action="Index">
+                                        <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
+                                        M-Billing
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
-                    <li>
-                        <a asp-controller="AllModules" asp-action="Index">
-                            <i class="fas fa-th" style="color: yellowgreen; font-size: 14px;"></i>
-                            All Modules
+                    <!-- All Modules -->
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#allModulesSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="allModulesSubMenu">
+                            <span>
+                                <i class="fas fa-th" style="color: yellowgreen;"></i>
+                                &nbsp; All Modules
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
+                        <div class="collapse" id="allModulesSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="Fine" asp-action="Index">
+                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        Fine
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="Configs" asp-action="AllConfigs">
+                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        Configs
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="Audit" asp-action="AuditLogs">
+                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        Audit Logs
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
                     <li>
                         <a asp-controller="Login" asp-action="Logout"
                            class="sidebar-exit-link"
                            onclick="return confirm('Are you sure you want to log out?');">
-                            <i class="fas fa-sign-out-alt" style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class="fas fa-sign-out-alt" style="color: yellowgreen; font-size: 12px;"></i>
                             Exit
                         </a>
                     </li>
@@ -103,21 +225,74 @@ a {
         </div>
     </div>
 
-  </body>
+    <!-- jQuery (required for Bootstrap 4 JS) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- Bootstrap 4 JS (requires Popper which you already include) -->
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+
+    <!-- Persist open main links until manually collapsed -->
+    <script>
+        (function () {
+            var storageKey = 'homeSidebarOpenMenus';
+
+            function loadOpenMenus() {
+                try {
+                    var raw = localStorage.getItem(storageKey);
+                    return raw ? JSON.parse(raw) : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function saveOpenMenus(ids) {
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify(ids));
+                } catch (e) { }
+            }
+
+            function toggleLinkFor(id) {
+                return $('.sidebar a[href="#' + id + '"]');
+            }
+
+            function setCaret(id, isOpen) {
+                var $link = toggleLinkFor(id);
+                var $caret = $link.find('.twistee-caret');
+                if (isOpen) {
+                    $caret.removeClass('fa-chevron-down').addClass('fa-chevron-up');
+                    $link.attr('aria-expanded', 'true');
+                } else {
+                    $caret.removeClass('fa-chevron-up').addClass('fa-chevron-down');
+                    $link.attr('aria-expanded', 'false');
+                }
+            }
+
+            var openMenus = loadOpenMenus();
+            openMenus.forEach(function (id) {
+                var $el = $('#' + id);
+                if ($el.length) {
+                    $el.addClass('show');
+                    setCaret(id, true);
+                }
+            });
+
+            $(document).on('show.bs.collapse', '.sidebar .collapse', function () {
+                var id = this.id;
+                setCaret(id, true);
+                var menus = loadOpenMenus();
+                if (menus.indexOf(id) === -1) {
+                    menus.push(id);
+                    saveOpenMenus(menus);
+                }
+            });
+
+            $(document).on('hide.bs.collapse', '.sidebar .collapse', function () {
+                var id = this.id;
+                setCaret(id, false);
+                var menus = loadOpenMenus().filter(function (x) { return x !== id; });
+                saveOpenMenus(menus);
+            });
+        })();
+    </script>
+</body>
 </html>
-<!-- jQuery (required for Bootstrap 4 JS) -->
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
-<!-- Bootstrap 4 JS (requires Popper which you already include) -->
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
-
-<!-- caret toggle for Twistee submenu -->
-<script>
-    $(document).on('show.bs.collapse', '.collapse', function () {
-      $(this).prev().find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-    });
-
-    $(document).on('hide.bs.collapse', '.collapse', function () {
-      $(this).prev().find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-    });
-</script>

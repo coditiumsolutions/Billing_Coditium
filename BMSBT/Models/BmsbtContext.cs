@@ -426,9 +426,12 @@ public partial class BmsbtContext : DbContext
         });
 
         // MaintenanceBills: DB uses decimal for MaintCharges and Arrears; model uses int? for bill math UX.
+        // PaymentAmount property maps to PaidAmount (column renamed; PaymentAmount removed).
         modelBuilder.Entity<MaintenanceBill>(entity =>
         {
             entity.ToTable("MaintenanceBills");
+
+            entity.Property(e => e.PaymentAmount).HasColumnName("PaidAmount");
 
             entity.Property(e => e.MaintCharges)
                 .HasColumnType("decimal(18,0)")

@@ -180,19 +180,42 @@
 
 .sidebar ul li a {
     text-align: left;
-    color: rgba(255, 255, 255, 0.8);
-    color: white;
-    border-bottom: 2px solid #999;
-    border-bottom: 4px solid groove;
+    color: #b8df10;
+    border-bottom: 1px solid #D4AF37;
     text-decoration: none;
     display: block;
     padding: 10px;
 }
 
-    .sidebar ul li a:hover {
-        color: white;
-        background: #3B559E;
-    }
+.sidebar ul li a:hover {
+    color: #fff;
+    background: #3B559E;
+}
+
+/* Main sidebar links — accent color, keep divider */
+.sidebar > ul > li > a,
+.sidebar > ul > li > .nav-link {
+    color: #b8df10 !important;
+    font-weight: 600;
+}
+
+.sidebar > ul > li > a:hover,
+.sidebar > ul > li > .nav-link:hover {
+    color: #fff !important;
+}
+
+/* Sublinks (collapsed menus or nested lists) — softer color, no golden lines */
+.sidebar .collapse ul li a,
+.sidebar ul ul li a {
+    color: rgba(255, 255, 255, 0.85) !important;
+    font-weight: 400;
+    border-bottom: none !important;
+}
+
+.sidebar .collapse ul li a:hover,
+.sidebar ul ul li a:hover {
+    color: #fff !important;
+}
 
 .sidebar.active {
     min-width: 80px;
@@ -208,15 +231,6 @@
     .sidebar.active .sidebar-header strong {
         display: block;
     }
-
-.sidebar ul li a {
-    text-align: left;
-    color: rgba(255, 255, 255, 0.8);
-    color: #b8df10;
-    color: white;
-    border-bottom: 2px solid #999;
-    border-bottom: 1px solid #D4AF37;
-}
 
 .sub-menu {
     margin-left: 20px;
