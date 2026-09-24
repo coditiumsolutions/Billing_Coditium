@@ -400,11 +400,38 @@ namespace BMSBT.Controllers
             return View(fine);
         }
 
+        // GET: Fine/Delete/5
+        public async Task<IActionResult> Delete(int? id)
+        {
+            if (id == null)
+            {
+                return NotFound();
+            }
 
+            var fine = await _dbContext.Fine.FirstOrDefaultAsync(f => f.FineID == id);
+            if (fine == null)
+            {
+                return NotFound();
+            }
 
+            return View(fine);
+        }
 
+        // POST: Fine/Delete/5
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int FineID)
+        {
+            var fine = await _dbContext.Fine.FindAsync(FineID);
+            if (fine == null)
+            {
+                return NotFound();
+            }
 
+            _dbContext.Fine.Remove(fine);
+            await _dbContext.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Fine record deleted successfully.";
+            return RedirectToAction(nameof(Index));
+        }
     }
-
-
 }

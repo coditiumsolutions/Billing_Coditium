@@ -272,6 +272,48 @@ namespace BMSBT.BillServices
             return 0m;
         }
 
+        /// <summary>
+        /// Sums FineToCharge from Fine for Maintenance bills matching BTNo + billing month/year.
+        /// Uses the same BT / month / year variants as duplicate and arrears checks.
+        /// </summary>
+        private decimal GetMaintenanceFineTotal(CustomersMaintenance customer, string billingMonth, string billingYear)
+        {
+            var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer).ToList();
+            var monthVariants = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth).ToList();
+            var yearInts = MaintenanceBillDuplicateChecker.YearVariants(billingYear)
+                .Select(y => int.TryParse(y, out var yi) ? (int?)yi : null)
+                .Where(y => y.HasValue)
+                .Select(y => y!.Value)
+                .Distinct()
+                .ToList();
+
+            if (btKeys.Count == 0 || monthVariants.Count == 0 || yearInts.Count == 0)
+            {
+                return 0m;
+            }
+
+            var btKeyArray = btKeys.ToArray();
+            var monthSet = monthVariants.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            // BTNo + year + FineService in SQL; month matched in memory for March/3/03 variants.
+            var candidates = _dbContext.Fine
+                .AsNoTracking()
+                .Where(f =>
+                    f.BTNo != null
+                    && btKeyArray.Contains(f.BTNo)
+                    && yearInts.Contains(f.FineYear)
+                    && f.FineService != null
+                    && f.FineService.ToLower() == "maintenance")
+                .Select(f => new { f.FineMonth, f.FineToCharge })
+                .ToList();
+
+            return candidates
+                .Where(f =>
+                    !string.IsNullOrWhiteSpace(f.FineMonth)
+                    && monthSet.Contains(f.FineMonth.Trim()))
+                .Sum(f => (decimal)f.FineToCharge);
+        }
+
 
 
 
@@ -293,19 +335,8 @@ namespace BMSBT.BillServices
             decimal taxDec = tax;
             decimal actualArrearDec = ArrearAmount ?? 0m;
 
-            // Look up Maintenance fines for this BTNo/FineMonth/FineYear
-            int parsedYear;
-            int.TryParse(year, out parsedYear);
-
-            // Sum FineToCharge from Fine table (this is "Fine" for the bill)
-            var fineTotalDec = _dbContext.Fine
-                .Where(f =>
-                    f.BTNo == customer.BTNo &&
-                    f.FineMonth == month &&
-                    f.FineYear == parsedYear &&
-                    f.FineService == "Maintenance")
-                .Select(f => (decimal?)f.FineToCharge)
-                .Sum() ?? 0m;
+            // Sum FineToCharge from Fine table for this BTNo + BillingMonth + BillingYear (Maintenance)
+            decimal fineTotalDec = GetMaintenanceFineTotal(customer, month, year);
 
             // --- New: Fetch Additional Charges (Water & Other) from AdditionalCharges table ---
             decimal waterCharges = _dbContext.AdditionalCharges

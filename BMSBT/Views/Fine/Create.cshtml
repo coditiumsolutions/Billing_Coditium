@@ -12,95 +12,111 @@
         --cm-border: #e2e8f0;
         --cm-label: #000000;
         --cm-field: #1d4ed8;
-        font-size: 0.875rem;
-        line-height: 1.35;
+        font-size: 0.8rem;
+        line-height: 1.25;
         color: #334155;
-        padding-top: 0.25rem;
-        padding-bottom: 0.75rem;
+        padding-top: 0.15rem;
+        padding-bottom: 0.5rem;
     }
 
     .cm-detail-card {
         background: var(--cm-surface);
         border: 1px solid var(--cm-border);
-        border-radius: 8px;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+        border-radius: 6px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         overflow: hidden;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.35rem;
     }
 
     .cm-detail-card .card-header {
         background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
         border-bottom: 1px solid var(--cm-border);
-        padding: 0.4rem 0.75rem;
+        padding: 0.25rem 0.55rem;
     }
 
     .cm-detail-card .card-header .cm-header-name {
-        font-size: 0.95rem;
+        font-size: 0.82rem;
         font-weight: 600;
         color: var(--cm-heading);
         margin: 0;
     }
 
-    .cm-badge-soft {
-        display: inline-block;
-        padding: 0.1rem 0.4rem;
-        border-radius: 4px;
-        font-size: 0.68rem;
-        font-weight: 600;
-        background: #e8f1ff;
-        color: #1e40af;
-        vertical-align: middle;
-    }
-
     .cm-form-body {
-        padding: 0.65rem 0.85rem;
+        padding: 0.4rem 0.55rem;
     }
 
-    /* Labels / titles — black */
     .cm-detail-page label,
     .cm-detail-page .cm-field-label {
         color: var(--cm-label) !important;
         font-weight: 600;
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         margin-bottom: 0;
-        line-height: 1.9;
+        line-height: 1.7rem;
+        white-space: nowrap;
     }
 
-    /* Fields — blue text, uniform width */
     .cm-detail-page input.form-control,
     .cm-detail-page select.form-control,
     .cm-detail-page textarea.form-control {
-        border-radius: 5px;
-        font-size: 0.85rem;
+        border-radius: 4px;
+        font-size: 0.78rem;
         color: var(--cm-field) !important;
-        padding: 0.3rem 0.5rem;
-        height: calc(1.6em + 0.6rem + 2px);
+        padding: 0.15rem 0.4rem;
+        height: 1.7rem;
         max-width: 100%;
         width: 100%;
+        line-height: 1.2;
     }
 
     .cm-detail-page textarea.form-control {
         height: auto;
-        min-height: 2.4rem;
-    }
-
-    .cm-detail-page .cm-field-wrap {
-        max-width: 16rem;
-    }
-
-    .cm-detail-page .cm-field-wrap-wide {
-        max-width: none;
-        width: 100%;
+        min-height: 1.7rem;
+        padding-top: 0.25rem;
     }
 
     .cm-detail-page .form-row {
-        margin-bottom: 0.4rem !important;
+        margin-left: -0.35rem;
+        margin-right: -0.35rem;
+        margin-bottom: 0.35rem !important;
         align-items: center;
+    }
+
+    .cm-detail-page .form-row:last-child {
+        margin-bottom: 0 !important;
+    }
+
+    .cm-detail-page .form-row > [class*="col-"] {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+    }
+
+    .cm-detail-page .cm-col-title {
+        flex: 0 0 16.666667%;
+        max-width: 16.666667%;
+    }
+
+    .cm-detail-page .cm-col-field {
+        flex: 0 0 33.333333%;
+        max-width: 33.333333%;
+    }
+
+    .cm-detail-page .cm-col-field-wide {
+        flex: 0 0 83.333333%;
+        max-width: 83.333333%;
     }
 
     .cm-detail-page .text-muted,
     .cm-detail-page small.text-muted {
+        font-size: 0.65rem;
+        line-height: 1.2;
+        display: block;
+        margin-top: 0.1rem;
+    }
+
+    .cm-detail-page .btn-sm {
         font-size: 0.75rem;
+        padding: 0.15rem 0.45rem;
+        line-height: 1.3;
     }
 
     input[type="number"]::-webkit-inner-spin-button,
@@ -120,7 +136,7 @@
     .cm-card-footer-actions {
         background: #f8fafc;
         border-top: 1px solid var(--cm-border);
-        padding: 0.5rem 0.75rem;
+        padding: 0.35rem 0.55rem;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -128,14 +144,30 @@
     }
 
     .cm-card-footer-actions .btn-group-actions .btn {
-        border-radius: 6px;
+        border-radius: 5px;
         font-weight: 500;
-        font-size: 0.85rem;
-        padding: 0.35rem 0.65rem;
+        font-size: 0.78rem;
+        padding: 0.25rem 0.5rem;
         display: inline-flex;
         align-items: center;
-        margin-left: 0.25rem;
-        margin-bottom: 0.2rem;
+        margin-left: 0.2rem;
+        margin-bottom: 0.15rem;
+    }
+
+    @@media (max-width: 767.98px) {
+        .cm-detail-page .cm-col-title,
+        .cm-detail-page .cm-col-field,
+        .cm-detail-page .cm-col-field-wide {
+            flex: 0 0 100%;
+            max-width: 100%;
+        }
+
+        .cm-detail-page label,
+        .cm-detail-page .cm-field-label {
+            line-height: 1.2;
+            margin-bottom: 0.15rem;
+            margin-top: 0.25rem;
+        }
     }
 </style>
 
@@ -177,39 +209,28 @@
 
     <form asp-action="Create" method="post" id="fineForm">
         <div class="card cm-detail-card shadow-sm border-0">
-            <div class="card-header d-flex flex-wrap align-items-center justify-content-between">
-                <p class="cm-header-name mb-0">
-                    <i class="fas fa-plus-circle mr-1 text-muted" aria-hidden="true"></i> Create fine
-                    <span class="cm-badge-soft ml-2">New record</span>
-                </p>
-            </div>
-
-            <div class="card-body cm-form-body border-top-0">
+            <div class="card-body cm-form-body">
                 <div class="card cm-detail-card border-0 mb-2">
                     <div class="card-header">
                         <p class="cm-header-name mb-0">Search Customer</p>
                     </div>
                     <div class="card-body cm-form-body">
                         <div class="form-row">
-                            <div class="col-md-2"><label class="cm-field-label">Enter BT No</label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input type="text" id="btnoInput" class="form-control" placeholder="Search BT No" />
-                                </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">Enter BT No</label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input type="text" id="btnoInput" class="form-control" placeholder="Search BT No" />
                             </div>
-                            <div class="col-md-2"><label class="cm-field-label">Fine Service</label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <select id="projectSelect" asp-for="FineService" class="form-control">
-                                        <option value="">-- Fine Service --</option>
-                                        <option value="Electricity">Electricity</option>
-                                        <option value="Maintenance">Maintenance</option>
-                                    </select>
-                                </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">Fine Service</label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <select id="projectSelect" asp-for="FineService" class="form-control">
+                                    <option value="">-- Fine Service --</option>
+                                    <option value="Electricity">Electricity</option>
+                                    <option value="Maintenance">Maintenance</option>
+                                </select>
                                 <span asp-validation-for="FineService" class="text-danger"></span>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-outline-primary btn-sm mt-1" onclick="fetchCustomer()">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="fetchCustomer()">
                             <i class="fas fa-search mr-1" aria-hidden="true"></i> Search
                         </button>
                     </div>
@@ -217,130 +238,38 @@
 
                 <div class="card cm-detail-card border-0 mb-2">
                     <div class="card-header">
-                        <p class="cm-header-name mb-0">Fine Information</p>
+                        <p class="cm-header-name mb-0">Customer Detail</p>
                     </div>
                     <div class="card-body cm-form-body">
                         <div class="form-row">
-                            <div class="col-md-2"><label asp-for="FineMonth" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <select asp-for="FineMonth" class="form-control">
-                                        <option value="">-- Select Month --</option>
-                                        <option>January</option><option>February</option><option>March</option><option>April</option>
-                                        <option>May</option><option>June</option><option>July</option><option>August</option>
-                                        <option>September</option><option>October</option><option>November</option><option>December</option>
-                                    </select>
-                                </div>
-                                <span asp-validation-for="FineMonth" class="text-danger"></span>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="BTNo" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="BTNo" id="BTNo" class="form-control" readonly />
+                                <span asp-validation-for="BTNo" class="text-danger"></span>
                             </div>
-
-                            <div class="col-md-2"><label asp-for="FineYear" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <select asp-for="FineYear" class="form-control">
-                                        <option value="">-- Select Year --</option>
-                                        @{
-                                            int startYear = 2020;
-                                            int currentYear = DateTime.Now.Year;
-                                            for (int i = startYear; i <= currentYear + 2; i++)
-                                            {
-                                                <option value="@i" selected="@(i == currentYear ? "selected" : null)">@i</option>
-                                            }
-                                        }
-                                    </select>
-                                </div>
-                                <span asp-validation-for="FineYear" class="text-danger"></span>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="ProjectName" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="ProjectName" id="ProjectName" class="form-control" readonly />
                             </div>
                         </div>
-
                         <div class="form-row">
-                            <div class="col-md-2"><label asp-for="Department" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <select asp-for="Department" class="form-control">
-                                        <option value="">-- Select Department --</option>
-                                        <option>Accounts</option><option>Operations</option><option>Security</option>
-                                        <option>Maintenance</option><option>Electricity</option><option>Others</option>
-                                    </select>
-                                </div>
-                                <span asp-validation-for="Department" class="text-danger"></span>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="CustomerName" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="CustomerName" id="CustomerName" class="form-control" readonly />
                             </div>
-
-                            <div class="col-md-2"><label asp-for="FineType" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <select asp-for="FineType" class="form-control">
-                                        <option value="">-- Select Fine Type --</option>
-                                        <option>Late Payment</option><option>Violation</option><option>Illegal Construction</option>
-                                        <option>Non-Payment</option><option>Overuse</option><option>Other</option>
-                                    </select>
-                                </div>
-                                <span asp-validation-for="FineType" class="text-danger"></span>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="Block" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="Block" id="Block" class="form-control" readonly />
                             </div>
                         </div>
-
                         <div class="form-row">
-                            <div class="col-md-2"><label asp-for="FineAmount" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="FineAmount" id="FineAmount" type="number" step="1" class="form-control" />
-                                </div>
-                                <span asp-validation-for="FineAmount" class="text-danger"></span>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="Sector" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="Sector" id="Sector" class="form-control" readonly />
                             </div>
-
-                            <div class="col-md-2"><label asp-for="WaivedAmount" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="WaivedAmount" id="WaivedAmount" type="number" step="1" class="form-control" />
-                                </div>
-                                <span asp-validation-for="WaivedAmount" class="text-danger"></span>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="col-md-2"><label asp-for="AdjustmentAmount" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="AdjustmentAmount" id="AdjustmentAmount" type="number" step="1" class="form-control" />
-                                </div>
-                                <span asp-validation-for="AdjustmentAmount" class="text-danger"></span>
-                            </div>
-
-                            <div class="col-md-2"><label asp-for="FineToCharge" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="FineToCharge" id="FineToCharge" type="number" step="1" class="form-control" value="0" readonly />
-                                </div>
-                                <span asp-validation-for="FineToCharge" class="text-danger"></span>
-                                <small class="text-muted">Auto: Fine − Waived + Adjustment</small>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="col-md-2"><label asp-for="DateFine" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="DateFine" type="date" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
-                                </div>
-                                <span asp-validation-for="DateFine" class="text-danger"></span>
-                            </div>
-
-                            <div class="col-md-2"><label asp-for="FineEnterDate" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="FineEnterDate" type="date" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
-                                </div>
-                                <span asp-validation-for="FineEnterDate" class="text-danger"></span>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="col-md-2"><label asp-for="Comments" class="cm-field-label"></label></div>
-                            <div class="col-md-10">
-                                <div class="cm-field-wrap-wide">
-                                    <textarea asp-for="Comments" class="form-control" rows="2"></textarea>
-                                </div>
-                                <span asp-validation-for="Comments" class="text-danger"></span>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineEnteredBy" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="FineEnteredBy" class="form-control" readonly />
                             </div>
                         </div>
                     </div>
@@ -348,64 +277,103 @@
 
                 <div class="card cm-detail-card border-0 mb-0">
                     <div class="card-header">
-                        <p class="cm-header-name mb-0">Customer Detail</p>
+                        <p class="cm-header-name mb-0">Fine Information</p>
                     </div>
                     <div class="card-body cm-form-body">
                         <div class="form-row">
-                            <div class="col-md-2"><label asp-for="BTNo" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="BTNo" id="BTNo" class="form-control" readonly />
-                                </div>
-                                <span asp-validation-for="BTNo" class="text-danger"></span>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineMonth" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <select asp-for="FineMonth" class="form-control">
+                                    <option value="">-- Month --</option>
+                                    <option>January</option><option>February</option><option>March</option><option>April</option>
+                                    <option>May</option><option>June</option><option>July</option><option>August</option>
+                                    <option>September</option><option>October</option><option>November</option><option>December</option>
+                                </select>
+                                <span asp-validation-for="FineMonth" class="text-danger"></span>
                             </div>
-
-                            <div class="col-md-2"><label asp-for="ProjectName" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="ProjectName" id="ProjectName" class="form-control" readonly />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="col-md-2"><label asp-for="CustomerName" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="CustomerName" id="CustomerName" class="form-control" readonly />
-                                </div>
-                            </div>
-
-                            <div class="col-md-2"><label asp-for="Block" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="Block" id="Block" class="form-control" readonly />
-                                </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineYear" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <select asp-for="FineYear" class="form-control">
+                                    <option value="">-- Year --</option>
+                                    @{
+                                        int startYear = 2020;
+                                        int currentYear = DateTime.Now.Year;
+                                        for (int i = startYear; i <= currentYear + 2; i++)
+                                        {
+                                            <option value="@i" selected="@(i == currentYear ? "selected" : null)">@i</option>
+                                        }
+                                    }
+                                </select>
+                                <span asp-validation-for="FineYear" class="text-danger"></span>
                             </div>
                         </div>
 
                         <div class="form-row">
-                            <div class="col-md-2"><label asp-for="Sector" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="Sector" id="Sector" class="form-control" readonly />
-                                </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="Department" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <select asp-for="Department" class="form-control">
+                                    <option value="">-- Department --</option>
+                                    <option>Accounts</option><option>Operations</option><option>Security</option>
+                                    <option>Maintenance</option><option>Electricity</option><option>Others</option>
+                                </select>
+                                <span asp-validation-for="Department" class="text-danger"></span>
                             </div>
-
-                            <div class="col-md-2"><label asp-for="FineEnteredBy" class="cm-field-label"></label></div>
-                            <div class="col-md-4">
-                                <div class="cm-field-wrap">
-                                    <input asp-for="FineEnteredBy" class="form-control" readonly />
-                                </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineType" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <select asp-for="FineType" class="form-control">
+                                    <option value="">-- Fine Type --</option>
+                                    <option>Late Payment</option><option>Violation</option><option>Illegal Construction</option>
+                                    <option>Non-Payment</option><option>Overuse</option><option>Other</option>
+                                </select>
+                                <span asp-validation-for="FineType" class="text-danger"></span>
                             </div>
                         </div>
 
-                        <div class="form-row mb-0">
-                            <div class="col-md-2"><label asp-for="History" class="cm-field-label"></label></div>
-                            <div class="col-md-10">
-                                <div class="cm-field-wrap-wide">
-                                    <textarea asp-for="History" class="form-control" rows="2" readonly></textarea>
-                                </div>
+                        <div class="form-row">
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineAmount" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="FineAmount" id="FineAmount" type="number" step="1" class="form-control" />
+                                <span asp-validation-for="FineAmount" class="text-danger"></span>
+                            </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="WaivedAmount" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="WaivedAmount" id="WaivedAmount" type="number" step="1" class="form-control" />
+                                <span asp-validation-for="WaivedAmount" class="text-danger"></span>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="AdjustmentAmount" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="AdjustmentAmount" id="AdjustmentAmount" type="number" step="1" class="form-control" />
+                                <span asp-validation-for="AdjustmentAmount" class="text-danger"></span>
+                            </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineToCharge" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="FineToCharge" id="FineToCharge" type="number" step="1" class="form-control" value="0" readonly />
+                                <span asp-validation-for="FineToCharge" class="text-danger"></span>
+                                <small class="text-muted">Auto: Fine − Waived + Adj</small>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="DateFine" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="DateFine" type="date" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                                <span asp-validation-for="DateFine" class="text-danger"></span>
+                            </div>
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineEnterDate" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-4 cm-col-field">
+                                <input asp-for="FineEnterDate" type="date" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                                <span asp-validation-for="FineEnterDate" class="text-danger"></span>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="Comments" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-10 cm-col-field-wide">
+                                <textarea asp-for="Comments" class="form-control" rows="1"></textarea>
+                                <span asp-validation-for="Comments" class="text-danger"></span>
                             </div>
                         </div>
                     </div>
