@@ -5,6 +5,9 @@
     Layout = "~/Views/Shared/_LayoutSetup.cshtml";
     var rows = (Model?.Configurations ?? Enumerable.Empty<Configuration>()).ToList();
     var total = Model != null ? Model.TotalRecords : rows.Count;
+    var detailsUrl = Url.Action("Details", "Configs");
+    var editUrl = Url.Action("Edit", "Configs");
+    var deleteUrl = Url.Action("Delete", "Configs");
 }
 
 <style>
@@ -15,6 +18,7 @@
         --cm-row-odd: #fafbfc;
         --cm-row-even: #ffffff;
         --cm-row-hover: #eef6ff;
+        --cm-row-selected: #dbeafe;
         font-size: 0.9375rem;
         line-height: 1.45;
         color: #334155;
@@ -94,6 +98,32 @@
 
     .cm-config-grid tbody tr:hover {
         background: var(--cm-row-hover) !important;
+        cursor: pointer;
+    }
+
+    .cm-config-grid tbody tr.cm-row-selected,
+    .cm-config-grid tbody tr.cm-row-selected:hover {
+        background: var(--cm-row-selected) !important;
+    }
+
+    .cm-config-grid .cm-select-col {
+        width: 2.5rem;
+        text-align: center;
+    }
+
+    .cm-header-actions .btn {
+        border-radius: 6px;
+        font-weight: 500;
+        font-size: 0.875rem;
+        padding: 0.35rem 0.7rem;
+        display: inline-flex;
+        align-items: center;
+        margin-left: 0.35rem;
+        margin-top: 0.25rem;
+    }
+
+    .cm-header-actions .btn i {
+        font-size: 0.85rem;
     }
 
     .cm-config-dt-wrap .dataTables_filter label,
@@ -158,9 +188,20 @@
                 <i class="fas fa-sliders-h mr-1 text-muted" aria-hidden="true"></i> Configuration values
                 <span class="cm-badge-soft ml-2">@total.ToString("N0") row(s)</span>
             </p>
-            <a asp-action="Create" class="btn btn-primary btn-sm mt-2 mt-md-0">
-                <i class="fas fa-plus mr-1" aria-hidden="true"></i> Create new
-            </a>
+            <div class="cm-header-actions d-flex flex-wrap align-items-center justify-content-end">
+                <button type="button" id="btnViewConfig" class="btn btn-outline-secondary btn-sm" title="View selected">
+                    <i class="fas fa-eye mr-1" aria-hidden="true"></i> View
+                </button>
+                <button type="button" id="btnEditConfig" class="btn btn-outline-primary btn-sm" title="Edit selected">
+                    <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
+                </button>
+                <button type="button" id="btnDeleteConfig" class="btn btn-outline-danger btn-sm" title="Delete selected">
+                    <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> Delete
+                </button>
+                <a asp-action="Create" class="btn btn-primary btn-sm" title="Create new">
+                    <i class="fas fa-plus mr-1" aria-hidden="true"></i> Create new
+                </a>
+            </div>
         </div>
 
         <div class="card-body p-0 border-top">
@@ -169,32 +210,28 @@
                     <table id="configurationsGrid" class="table table-sm table-bordered mb-0 cm-config-grid" style="width:100%">
                         <thead>
                             <tr>
+                                <th class="cm-select-col"></th>
                                 <th>UID</th>
                                 <th>Config ID</th>
                                 <th>Config key</th>
                                 <th>Config value</th>
-                                <th style="min-width: 12rem;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var item in rows)
                             {
-                                <tr>
+                                <tr data-uid="@item.Uid">
+                                    <td class="cm-select-col">
+                                        <input type="radio"
+                                               name="selectedConfig"
+                                               class="config-row-select"
+                                               value="@item.Uid"
+                                               aria-label="Select config @item.Uid" />
+                                    </td>
                                     <td>@item.Uid</td>
                                     <td>@Html.DisplayFor(modelItem => item.ConfigId)</td>
                                     <td>@Html.DisplayFor(modelItem => item.ConfigKey)</td>
                                     <td>@Html.DisplayFor(modelItem => item.ConfigValue)</td>
-                                    <td>
-                                        <a asp-action="Edit" asp-route-id="@item.Uid" class="btn btn-sm btn-outline-primary" title="Edit">
-                                            <i class="fas fa-edit" aria-hidden="true"></i><span class="d-none d-lg-inline"> Edit</span>
-                                        </a>
-                                        <a asp-action="Details" asp-route-id="@item.Uid" class="btn btn-sm btn-outline-secondary" title="Details">
-                                            <i class="fas fa-info-circle" aria-hidden="true"></i><span class="d-none d-lg-inline"> Details</span>
-                                        </a>
-                                        <a asp-action="Delete" asp-route-id="@item.Uid" class="btn btn-sm btn-outline-danger" title="Delete">
-                                            <i class="fas fa-trash-alt" aria-hidden="true"></i><span class="d-none d-lg-inline"> Delete</span>
-                                        </a>
-                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -205,7 +242,7 @@
 
         <div class="cm-card-footer-actions">
             <small class="text-muted mb-0 d-none d-sm-block pr-2">
-                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Use the grid search and paging to find keys such as Project, Bank, or Sector.
+                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Select one row, then use View, Edit, or Delete.
             </small>
             <div class="btn-group-actions btn-group flex-wrap justify-content-end" role="group" aria-label="Related">
                 <a class="btn btn-outline-dark" asp-controller="OperatorSetup" asp-action="Index" title="Operator setup">
@@ -222,8 +259,13 @@
 @section Scripts {
     <script>
         $(document).ready(function () {
-            $('#configurationsGrid').DataTable({
-                order: [[0, 'desc']],
+            var detailsUrl = '@detailsUrl';
+            var editUrl = '@editUrl';
+            var deleteUrl = '@deleteUrl';
+            var selectedUid = null;
+
+            var table = $('#configurationsGrid').DataTable({
+                order: [[1, 'desc']],
                 pageLength: 10,
                 lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
                 responsive: true,
@@ -245,8 +287,78 @@
                     }
                 },
                 columnDefs: [
-                    { targets: [4], orderable: false, searchable: false }
+                    { targets: [0], orderable: false, searchable: false }
                 ]
+            });
+
+            function clearSelection() {
+                selectedUid = null;
+                $('#configurationsGrid tbody tr').removeClass('cm-row-selected');
+                $('#configurationsGrid input.config-row-select').prop('checked', false);
+            }
+
+            function selectRow($row) {
+                var uid = $row.data('uid');
+                if (uid === undefined || uid === null || uid === '') {
+                    return;
+                }
+                selectedUid = String(uid);
+                $('#configurationsGrid tbody tr').removeClass('cm-row-selected');
+                $row.addClass('cm-row-selected');
+                $row.find('input.config-row-select').prop('checked', true);
+            }
+
+            function getSelectedUid() {
+                var checked = $('#configurationsGrid input.config-row-select:checked').val();
+                if (checked) {
+                    selectedUid = String(checked);
+                }
+                return selectedUid;
+            }
+
+            function openSelected(baseUrl, actionName) {
+                var uid = getSelectedUid();
+                if (!uid) {
+                    alert('Please select a record first.');
+                    return;
+                }
+                window.location.href = baseUrl + '/' + encodeURIComponent(uid);
+            }
+
+            $('#configurationsGrid tbody').on('click', 'tr', function (e) {
+                if ($(e.target).is('input.config-row-select')) {
+                    return;
+                }
+                selectRow($(this));
+            });
+
+            $('#configurationsGrid tbody').on('change', 'input.config-row-select', function () {
+                selectRow($(this).closest('tr'));
+            });
+
+            table.on('draw', function () {
+                if (!selectedUid) {
+                    return;
+                }
+                var $match = $('#configurationsGrid tbody tr').filter(function () {
+                    return String($(this).data('uid')) === String(selectedUid);
+                });
+                if ($match.length) {
+                    $match.addClass('cm-row-selected');
+                    $match.find('input.config-row-select').prop('checked', true);
+                }
+            });
+
+            $('#btnViewConfig').on('click', function () {
+                openSelected(detailsUrl, 'View');
+            });
+
+            $('#btnEditConfig').on('click', function () {
+                openSelected(editUrl, 'Edit');
+            });
+
+            $('#btnDeleteConfig').on('click', function () {
+                openSelected(deleteUrl, 'Delete');
             });
         });
     </script>
