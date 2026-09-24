@@ -136,7 +136,7 @@ public class MaintenanceBillingReportsController : Controller
         var totalBilled = billsScoped.Sum(b => (double)(b.BillAmountInDueDate ?? 0));
         var totalCollected = billsScoped
             .Where(HasCollectedPayment)
-            .Sum(b => (double)(b.PaymentAmount ?? b.BillAmountInDueDate ?? 0));
+            .Sum(b => (double)(b.PaidAmount ?? b.BillAmountInDueDate ?? 0));
         var totalOutstanding = billsScoped
             .Where(b => IsUnpaidStatus(b.PaymentStatus))
             .Sum(b => (double)(b.BillAmountInDueDate ?? 0));
@@ -176,7 +176,7 @@ public class MaintenanceBillingReportsController : Controller
         ViewBag.Chart1Labels = MonthNames.ToList();
         ViewBag.Chart1Values = MonthNames.Select(m =>
             billsYear.Where(b => b.BillingMonth == m && HasCollectedPayment(b))
-                .Sum(b => (double)(b.PaymentAmount ?? b.BillAmountInDueDate ?? 0))).ToList();
+                .Sum(b => (double)(b.PaidAmount ?? b.BillAmountInDueDate ?? 0))).ToList();
         ViewBag.Chart1DatasetLabel = "Amount (PKR)";
 
         ViewBag.Chart2Labels = new List<string> { "Collected", "Outstanding" };
@@ -196,7 +196,7 @@ public class MaintenanceBillingReportsController : Controller
             var inMonth = billsYear.Where(b => b.BillingMonth == m).ToList();
             var billed = inMonth.Sum(b => (double)(b.BillAmountInDueDate ?? 0));
             var collected = inMonth.Where(HasCollectedPayment)
-                .Sum(b => (double)(b.PaymentAmount ?? b.BillAmountInDueDate ?? 0));
+                .Sum(b => (double)(b.PaidAmount ?? b.BillAmountInDueDate ?? 0));
             return billed > 0 ? Math.Round(collected / billed * 100, 1) : 0;
         }).ToList();
         ViewBag.Chart1DatasetLabel = "Recovery %";

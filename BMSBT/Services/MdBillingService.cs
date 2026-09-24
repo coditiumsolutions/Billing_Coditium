@@ -294,14 +294,16 @@ public class MdBillingService : IMdBillingService
         }
 
         if (status.Equals("partially paid", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("paritally paid", StringComparison.OrdinalIgnoreCase))
+            || status.Equals("paritally paid", StringComparison.OrdinalIgnoreCase)
+            || status.Replace(" ", "", StringComparison.OrdinalIgnoreCase)
+                .Contains("partial", StringComparison.OrdinalIgnoreCase))
         {
             var billed    = previousBill.BillAmountInDueDate ?? 0;
-            var paid      = previousBill.PaymentAmount       ?? 0;
+            var paid      = previousBill.PaidAmount       ?? 0;
             var remaining = billed - paid;
             var arrears   = remaining < 0 ? 0m : (decimal)remaining;
             return (arrears,
-                $"PrevBill status='{status}' | BillAmountInDueDate={billed} | PaymentAmount={paid} | Remaining={remaining} → Arrears={arrears}");
+                $"PrevBill status='{status}' | BillAmountInDueDate={billed} | PaidAmount={paid} | Remaining={remaining} → Arrears={arrears}");
         }
 
         return (0m, $"PrevBill status='{status}' (unrecognised) → Arrears=0");

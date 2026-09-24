@@ -15,7 +15,7 @@ public class MaintenanceBillListDto
     public decimal? BillAmountInDueDate { get; set; }
     public decimal? BillAmountAfterDueDate { get; set; }
     public decimal? Arrears { get; set; }
-    public decimal? PaymentAmount { get; set; }
+    public decimal? PaidAmount { get; set; }
     public decimal? MaintCharges { get; set; }
     public string? PaymentStatus { get; set; }
 }

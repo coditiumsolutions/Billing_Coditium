@@ -138,7 +138,7 @@ namespace BMSBT.Controllers
                 var inMonth = billsYear.Where(b => b.BillingMonth == m && HasCollectedPayment(b)).ToList();
                 var sum = inMonth.Sum(b =>
                 {
-                    var amt = b.PaymentAmount ?? b.BillAmountInDueDate ?? 0;
+                    var amt = b.PaidAmount ?? b.BillAmountInDueDate ?? 0;
                     return (double)amt;
                 });
                 return sum;
@@ -157,7 +157,7 @@ namespace BMSBT.Controllers
 
             var totalCollected = billsForTotals
                 .Where(b => HasCollectedPayment(b))
-                .Sum(b => (double)(b.PaymentAmount ?? b.BillAmountInDueDate ?? 0));
+                .Sum(b => (double)(b.PaidAmount ?? b.BillAmountInDueDate ?? 0));
 
             ViewBag.Chart2Labels = new List<string> { "Collected (paid)", "Outstanding (unpaid)" };
             ViewBag.Chart2Values = new List<double> { totalCollected, totalOutstanding };

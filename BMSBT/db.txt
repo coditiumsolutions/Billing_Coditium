@@ -1,4 +1,4 @@
-# Version: 2.0 | UpdatedAt: 22/09/2026
+# Version: 2.1 | UpdatedAt: 24/09/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -110,7 +110,6 @@ dbo.CustomersDetail
 - Project: varchar(100) NULL
 - SubProject: varchar(100) NULL
 - TariffName: varchar(100) NULL
-- TariffType: varchar(100) NULL
 - BankNo: varchar(50) NULL
 - BTNoMaintenance: varchar(30) NULL
 - Category: varchar(150) NULL
@@ -124,11 +123,12 @@ dbo.CustomersDetail
 - History: varchar(-1) NULL
 - MeterNo: varchar(150) NULL
 - BillGenerationStatus: varchar(500) NULL
+- TariffType: varchar(100) NULL
+- AMIMeter: varchar(50) NULL
 - FurtherTax: varchar(10) NULL
 - SalesTax: varchar(10) NULL
 - ExtraTax: varchar(10) NULL
 - IncomeTax: varchar(10) NULL
-- AMIMeter: varchar(50) NULL
 
 dbo.CustomersMaintenance
 - uid: int(10) NOT NULL
@@ -161,6 +161,7 @@ dbo.CustomersMaintenance
 - History: varchar(-1) NULL
 - BillGenerationStatus: varchar(50) NULL
 - MeterNo: varchar(50) NULL
+- AMI: varchar(50) NULL
 
 dbo.EBill_Comparison
 - uid: int(10) NOT NULL
@@ -182,8 +183,8 @@ dbo.EBill_Comparison
 - PaymentMethod: varchar(50) NULL
 - BankDetail: varchar(50) NULL
 - EnergyCoast: int(10) NULL
-- CurrentBill: decimal(18) NULL
-- BillAmount: decimal(18) NULL
+- CurrentBill: decimal(18,0) NULL
+- BillAmount: decimal(18,0) NULL
 - LastUpdated: varchar(100) NULL
 - BillAmountInDueDate: int(10) NULL
 - BillSurcharge: int(10) NULL
@@ -197,11 +198,11 @@ dbo.EBill_Comparison
 - PreviousSolarReading: int(10) NULL
 - CurrentSolarReading: int(10) NULL
 - DifferenceSolar: int(10) NULL
-- TotalUnit: decimal(18) NULL
-- OPC: decimal(18) NULL
-- GST: decimal(18) NULL
-- PTVFEE: decimal(18) NULL
-- FURTHERTAX: decimal(18) NULL
+- TotalUnit: decimal(18,0) NULL
+- OPC: decimal(18,0) NULL
+- GST: decimal(18,0) NULL
+- PTVFEE: decimal(18,0) NULL
+- FURTHERTAX: decimal(18,0) NULL
 - FPACHARGES: decimal(18,2) NULL
 - CreatedBy: varchar(50) NULL
 - CreateOn: varchar(50) NULL
@@ -229,11 +230,11 @@ dbo.EBill_Comparison
 - MF@: int(10) NULL
 - UnitRate: decimal(18,2) NULL
 - MDIReading: decimal(18,2) NULL
-- MDIAmount: decimal(18,2) NULL
 - DeferredAmount: int(10) NULL
 - FaultyMeter: varchar(50) NULL
 - AMIMeter: varchar(100) NULL
 - TariffType: varchar(100) NULL
+- MDIAmount: decimal(18,2) NULL
 
 dbo.ElectricityBills
 - uid: int(10) NOT NULL
@@ -255,8 +256,8 @@ dbo.ElectricityBills
 - PaymentMethod: varchar(50) NULL
 - BankDetail: varchar(50) NULL
 - EnergyCoast: int(10) NULL
-- CurrentBill: decimal(18) NULL
-- BillAmount: decimal(18) NULL
+- CurrentBill: decimal(18,0) NULL
+- BillAmount: decimal(18,0) NULL
 - LastUpdated: varchar(100) NULL
 - BillAmountInDueDate: int(10) NULL
 - BillSurcharge: int(10) NULL
@@ -270,11 +271,11 @@ dbo.ElectricityBills
 - PreviousSolarReading: int(10) NULL
 - CurrentSolarReading: int(10) NULL
 - DifferenceSolar: int(10) NULL
-- TotalUnit: decimal(18) NULL
-- OPC: decimal(18) NULL
-- GST: decimal(18) NULL
-- PTVFEE: decimal(18) NULL
-- FURTHERTAX: decimal(18) NULL
+- TotalUnit: decimal(18,0) NULL
+- OPC: decimal(18,0) NULL
+- GST: decimal(18,0) NULL
+- PTVFEE: decimal(18,0) NULL
+- FURTHERTAX: decimal(18,0) NULL
 - FPACHARGES: decimal(18,2) NULL
 - CreatedBy: varchar(50) NULL
 - CreateOn: varchar(50) NULL
@@ -302,11 +303,11 @@ dbo.ElectricityBills
 - MF@: int(10) NULL
 - UnitRate: decimal(18,2) NULL
 - MDIReading: decimal(18,2) NULL
-- MDIAmount: decimal(18,2) NULL
 - DeferredAmount: int(10) NULL
 - FaultyMeter: varchar(50) NULL
 - AMIMeter: varchar(100) NULL
 - TariffType: varchar(100) NULL
+- MDIAmount: decimal(18,2) NULL
 
 dbo.ElectricityBills_Copy
 - uid: int(10) NOT NULL
@@ -328,8 +329,8 @@ dbo.ElectricityBills_Copy
 - PaymentMethod: varchar(50) NULL
 - BankDetail: varchar(50) NULL
 - EnergyCoast: int(10) NULL
-- CurrentBill: decimal(18) NULL
-- BillAmount: decimal(18) NULL
+- CurrentBill: decimal(18,0) NULL
+- BillAmount: decimal(18,0) NULL
 - LastUpdated: datetime NULL
 - BillAmountInDueDate: int(10) NULL
 - BillSurcharge: int(10) NULL
@@ -343,11 +344,11 @@ dbo.ElectricityBills_Copy
 - PreviousSolarReading: int(10) NULL
 - CurrentSolarReading: int(10) NULL
 - DifferenceSolar: int(10) NULL
-- TotalUnit: decimal(18) NULL
-- OPC: decimal(18) NULL
-- GST: decimal(18) NULL
-- PTVFEE: decimal(18) NULL
-- FURTHERTAX: decimal(18) NULL
+- TotalUnit: decimal(18,0) NULL
+- OPC: decimal(18,0) NULL
+- GST: decimal(18,0) NULL
+- PTVFEE: decimal(18,0) NULL
+- FURTHERTAX: decimal(18,0) NULL
 - FPACHARGES: decimal(18,2) NULL
 - CreatedBy: varchar(50) NULL
 - CreateOn: varchar(50) NULL
@@ -379,8 +380,8 @@ dbo.ElectricityBillsNetMeter
 - PaymentMethod: varchar(50) NULL
 - BankDetail: varchar(50) NULL
 - EnergyCoast: int(10) NULL
-- CurrentBill: decimal(18) NULL
-- BillAmount: decimal(18) NULL
+- CurrentBill: decimal(18,0) NULL
+- BillAmount: decimal(18,0) NULL
 - LastUpdated: varchar(100) NULL
 - BillAmountInDueDate: int(10) NULL
 - BillSurcharge: int(10) NULL
@@ -394,11 +395,11 @@ dbo.ElectricityBillsNetMeter
 - PreviousSolarReading: int(10) NULL
 - CurrentSolarReading: int(10) NULL
 - DifferenceSolar: int(10) NULL
-- TotalUnit: decimal(18) NULL
+- TotalUnit: decimal(18,0) NULL
 - OPC: decimal(18,1) NULL
-- GST: decimal(18) NULL
-- PTVFEE: decimal(18) NULL
-- FURTHERTAX: decimal(18) NULL
+- GST: decimal(18,0) NULL
+- PTVFEE: decimal(18,0) NULL
+- FURTHERTAX: decimal(18,0) NULL
 - FPACHARGES: decimal(18,2) NULL
 - CreatedBy: varchar(50) NULL
 - CreateOn: varchar(50) NULL
@@ -500,7 +501,7 @@ dbo.MaintenanceBills
 - PaymentMethod: varchar(50) NULL
 - BankDetail: varchar(50) NULL
 - LastUpdated: datetime NULL
-- MaintCharges: decimal(18) NULL
+- MaintCharges: decimal(18,0) NULL
 - BillAmountInDueDate: int(10) NULL
 - BillSurcharge: int(10) NULL
 - BillAmountAfterDueDate: int(10) NULL
@@ -511,9 +512,9 @@ dbo.MaintenanceBills
 - OtherCharges: int(10) NULL
 - WaterCharges: int(10) NULL
 - FineDept: varchar(100) NULL
-- PaymentAmount: int(10) NULL [REMOVED]
-- Tag: varchar(100) NULL
 - PaidAmount: int(10) NULL
+- PaymentAmount: int(10) NULL [REMOVED — renamed to PaidAmount]
+- Tag: varchar(100) NULL
 - AMI: varchar(50) NULL
 
 dbo.MaintenanceTarrif
@@ -544,7 +545,7 @@ dbo.MBill_Comparison
 - PaymentMethod: varchar(50) NULL
 - BankDetail: varchar(50) NULL
 - LastUpdated: datetime NULL
-- MaintCharges: decimal(18) NULL
+- MaintCharges: decimal(18,0) NULL
 - BillAmountInDueDate: int(10) NULL
 - BillSurcharge: int(10) NULL
 - BillAmountAfterDueDate: int(10) NULL
@@ -555,7 +556,10 @@ dbo.MBill_Comparison
 - OtherCharges: int(10) NULL
 - WaterCharges: int(10) NULL
 - FineDept: varchar(100) NULL
-- PaymentAmount: int(10) NULL
+- PaidAmount: int(10) NULL
+- PaymentAmount: int(10) NULL [REMOVED — renamed to PaidAmount]
+- Tag: varchar(100) NULL
+- AMI: varchar(50) NULL
 
 dbo.MeterType
 - uid: int(10) NOT NULL
@@ -563,7 +567,7 @@ dbo.MeterType
 - MeterType: varchar(50) NOT NULL
 - MeterNo: varchar(50) NOT NULL
 - BTNo: varchar(20) NOT NULL
-- MultiplyFactor: decimal(18) NULL
+- MultiplyFactor: decimal(18,0) NULL
 - History: varchar(-1) NULL
 
 dbo.OperatorsSetup
@@ -628,10 +632,10 @@ dbo.ReadingSheet
 - Previous3: int(10) NULL
 - Present3: int(10) NULL
 - Difference3: int(10) NULL
-- MDIReading: decimal(18,2) NULL
 - CreatedBy: varchar(50) NULL
 - CreatedOn: datetime NULL
 - History: varchar(-1) NULL
+- MDIReading: decimal(18,2) NULL
 
 dbo.SessionCache
 - Id: nvarchar(449) NOT NULL
@@ -696,109 +700,3 @@ dbo.Users
 - CreatedBy: varchar(-1) NULL
 - CreatedOn: varchar(-1) NULL
 - History: varchar(-1) NULL
-
-dbo.vw_EBillCount
-- uid: int(10) NOT NULL
-- InvoiceNo: varchar(-1) NULL
-- CustomerNo: varchar(50) NULL
-- CustomerName: varchar(100) NULL
-- BTNo: varchar(50) NULL
-- BillingMonth: varchar(50) NULL
-- BillingYear: varchar(50) NULL
-- BillingDate: date NULL
-- DueDate: date NULL
-- ReadingDate: date NULL
-- IssueDate: date NULL
-- ValidDate: date NULL
-- MeterType: varchar(50) NULL
-- MeterNo: varchar(50) NULL
-- PaymentStatus: varchar(20) NULL
-- PaymentDate: date NULL
-- PaymentMethod: varchar(50) NULL
-- BankDetail: varchar(50) NULL
-- EnergyCoast: int(10) NULL
-- CurrentBill: decimal(18) NULL
-- BillAmount: decimal(18) NULL
-- LastUpdated: varchar(100) NULL
-- BillAmountInDueDate: int(10) NULL
-- BillSurcharge: int(10) NULL
-- BillAmountAfterDueDate: int(10) NULL
-- PreviousReading1: int(10) NULL
-- CurrentReading1: int(10) NULL
-- Difference1: int(10) NULL
-- PreviousReading2: int(10) NULL
-- CurrentReading2: int(10) NULL
-- Difference2: int(10) NULL
-- PreviousSolarReading: int(10) NULL
-- CurrentSolarReading: int(10) NULL
-- DifferenceSolar: int(10) NULL
-- TotalUnit: decimal(18) NULL
-- OPC: decimal(18) NULL
-- GST: decimal(18) NULL
-- PTVFEE: decimal(18) NULL
-- FURTHERTAX: decimal(18) NULL
-- FPACHARGES: decimal(18,2) NULL
-- CreatedBy: varchar(50) NULL
-- CreateOn: varchar(50) NULL
-- UpdateBy: varchar(50) NULL
-- UpdateOn: varchar(50) NULL
-- Arrears: decimal(18,1) NULL
-- History: varchar(-1) NULL
-- AmountPaid: int(10) NULL
-- Sector: varchar(-1) NULL
-- Block: varchar(-1) NULL
-- PushDate: date NULL
-- PushedBy: varchar(-1) NULL
-- InstalledOn: varchar(50) NULL
-- OPCRate: decimal(18,1) NULL
-- UnitsAmount: int(10) NULL
-- fpa1: decimal(18,1) NULL
-- fpa2: decimal(18,1) NULL
-- fpa3: decimal(18,1) NULL
-- FPARate: varchar(100) NULL
-- MeterStatus: varchar(50) NULL
-- Fine: int(10) NULL
-- SalesTax: int(10) NULL
-- IncomeTax: int(10) NULL
-- ExtraTax: int(10) NULL
-- Customer_Uid: int(10) NOT NULL
-- Customer_CustomerNo: varchar(20) NOT NULL
-- Customer_BTNo: varchar(20) NULL
-- Customer_Name: varchar(70) NULL
-- GeneratedMonthYear: varchar(50) NULL
-- LocationSeqNo: varchar(50) NULL
-- CNICNo: varchar(50) NULL
-- FatherName: varchar(70) NULL
-- Customer_InstalledOn: varchar(20) NULL
-- MobileNo: varchar(50) NULL
-- TelephoneNo: varchar(50) NULL
-- Customer_MeterType: varchar(50) NULL
-- NTNNumber: varchar(50) NULL
-- City: varchar(50) NULL
-- Customer_Project: varchar(50) NOT NULL
-- SubProject: varchar(50) NOT NULL
-- TariffName: varchar(50) NOT NULL
-- BankNo: varchar(50) NULL
-- BTNoMaintenance: varchar(30) NULL
-- Customer_Category: varchar(100) NOT NULL
-- Customer_Block: varchar(100) NOT NULL
-- PlotType: nvarchar(50) NULL
-- Size: nvarchar(50) NULL
-- Customer_Sector: varchar(100) NOT NULL
-- PloNo: varchar(100) NOT NULL
-- BillStatusMaint: varchar(-1) NULL
-- Customer_BillStatus: varchar(-1) NULL
-- Customer_History: varchar(-1) NULL
-
-dbo.vw_MBill_Comparison
-- uid: int(10) NOT NULL
-- BTNo: varchar(50) NULL
-- InvoiceNo: varchar(50) NULL
-- CustomerNo: varchar(50) NULL
-- CustomerName: varchar(100) NULL
-- BillingMonth: varchar(50) NULL
-- BillingYear: varchar(50) NULL
-- MaintenanceBills_Amount: int(10) NULL
-- MBill_Comparison_Amount: int(10) NULL
-- DifferenceAmount: int(10) NULL
-- ComparisonStatus: varchar(11) NOT NULL

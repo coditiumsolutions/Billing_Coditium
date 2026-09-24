@@ -71,5 +71,6 @@ public partial class MBillComparison
 
     public string? FineDept { get; set; }
 
-    public int? PaymentAmount { get; set; }
+    /// <summary>Amount actually paid (DB column: PaidAmount).</summary>
+    public int? PaidAmount { get; set; }
 }

@@ -1678,7 +1678,7 @@ namespace BMSBT.Controllers
                             BillAmountInDueDate = b.BillAmountInDueDate,
                             BillAmountAfterDueDate = b.BillAmountAfterDueDate,
                             Arrears = b.Arrears,
-                            PaymentAmount = b.PaymentAmount,
+                            PaidAmount = b.PaidAmount,
                             MaintCharges = b.MaintCharges,
                             PaymentStatus = b.PaymentStatus
                         };
@@ -1700,7 +1700,7 @@ namespace BMSBT.Controllers
                             BillAmountInDueDate = b.BillAmountInDueDate,
                             BillAmountAfterDueDate = b.BillAmountAfterDueDate,
                             Arrears = b.Arrears,
-                            PaymentAmount = b.PaymentAmount,
+                            PaidAmount = b.PaidAmount,
                             MaintCharges = b.MaintCharges,
                             PaymentStatus = b.PaymentStatus
                         };
@@ -1743,7 +1743,7 @@ namespace BMSBT.Controllers
                             BillAmountInDueDate = b.BillAmountInDueDate,
                             BillAmountAfterDueDate = b.BillAmountAfterDueDate,
                             Arrears = b.Arrears,
-                            PaymentAmount = b.PaymentAmount,
+                            PaidAmount = b.PaidAmount,
                             MaintCharges = b.MaintCharges,
                             PaymentStatus = b.PaymentStatus
                         };
@@ -1765,7 +1765,7 @@ namespace BMSBT.Controllers
                             BillAmountInDueDate = b.BillAmountInDueDate,
                             BillAmountAfterDueDate = b.BillAmountAfterDueDate,
                             Arrears = b.Arrears,
-                            PaymentAmount = b.PaymentAmount,
+                            PaidAmount = b.PaidAmount,
                             MaintCharges = b.MaintCharges,
                             PaymentStatus = b.PaymentStatus
                         };

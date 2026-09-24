@@ -49,9 +49,9 @@ namespace BMSBT.BillServices
                 return $"Tariff not found for customer {customer.CustomerName}.";
             }
 
-            // Check previous bill and determine arrears
+            // Check previous bill and determine arrears for the new bill
             decimal? arrearsAmount = 0;
-            
+
             var previousBill = GetPreviousBill(customer, previousMonth, previousYear);
 
             if (previousBill == null)
@@ -64,11 +64,8 @@ namespace BMSBT.BillServices
             }
             else
             {
-                // If bill exists, carry arrears for any non-paid status
-                if (!IsPaidStatus(previousBill.PaymentStatus))
-                {
-                    arrearsAmount = previousBill.BillAmountAfterDueDate;
-                }
+                // Paid → 0; Unpaid → after-due amount; Partially Paid → BillAmountInDueDate - PaidAmount
+                arrearsAmount = GetArrearsFromPreviousBill(previousBill);
             }
 
 
@@ -176,11 +173,19 @@ namespace BMSBT.BillServices
 
         private MaintenanceBill? GetPreviousBill(CustomersMaintenance customer, string month, string year)
         {
+            var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer).ToList();
+            var monthVariants = MaintenanceBillDuplicateChecker.MonthVariants(month).ToList();
+            var yearVariants = MaintenanceBillDuplicateChecker.YearVariants(year).ToList();
+
+            if (btKeys.Count == 0 || monthVariants.Count == 0 || yearVariants.Count == 0)
+                return null;
+
             return _dbContext.MaintenanceBills
-                .FirstOrDefault(b =>
-                    b.Btno == customer.BTNo &&
-                    b.BillingMonth == month &&
-                    b.BillingYear == year);
+                .Where(b => b.Btno != null && btKeys.Contains(b.Btno))
+                .Where(b => b.BillingMonth != null && monthVariants.Contains(b.BillingMonth))
+                .Where(b => b.BillingYear != null && yearVariants.Contains(b.BillingYear))
+                .OrderByDescending(b => b.Uid)
+                .FirstOrDefault();
         }
 
 
@@ -215,6 +220,56 @@ namespace BMSBT.BillServices
             return status.Equals("paid", StringComparison.OrdinalIgnoreCase)
                 || status.Equals("paid with surcharge", StringComparison.OrdinalIgnoreCase)
                 || status.Equals("paidwithsurcharge", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsPartiallyPaidStatus(string? paymentStatus)
+        {
+            if (string.IsNullOrWhiteSpace(paymentStatus))
+            {
+                return false;
+            }
+
+            // Normalize: collapse spaces / hyphens so "Partially Paid", "partially-paid", "paritally paid" all match
+            var status = new string(paymentStatus
+                .Trim()
+                .ToLowerInvariant()
+                .Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_')
+                .ToArray());
+
+            return status.Contains("partial", StringComparison.Ordinal)
+                || status.Contains("parital", StringComparison.Ordinal); // legacy typo "paritally"
+        }
+
+        /// <summary>
+        /// Arrears carried into the next bill from the previous month's payment status:
+        /// Paid / Paid with Surcharge → 0;
+        /// Unpaid / empty → BillAmountAfterDueDate;
+        /// Partially Paid → max(BillAmountInDueDate - PaidAmount, 0).
+        /// </summary>
+        private static decimal GetArrearsFromPreviousBill(MaintenanceBill previousBill)
+        {
+            var status = (previousBill.PaymentStatus ?? string.Empty).Trim();
+
+            if (IsPaidStatus(status))
+            {
+                return 0m;
+            }
+
+            if (IsPartiallyPaidStatus(status))
+            {
+                var billed = previousBill.BillAmountInDueDate ?? 0;
+                var paid = previousBill.PaidAmount ?? 0;
+                var remaining = billed - paid;
+                return remaining < 0 ? 0m : remaining;
+            }
+
+            if (string.IsNullOrWhiteSpace(status)
+                || status.Equals("unpaid", StringComparison.OrdinalIgnoreCase))
+            {
+                return previousBill.BillAmountAfterDueDate ?? 0;
+            }
+
+            return 0m;
         }
 
 
@@ -314,6 +369,10 @@ namespace BMSBT.BillServices
             };
 
             _dbContext.MaintenanceBills.Add(newBill);
+            _dbContext.SaveChanges();
+
+            // Keep MBill_Comparison in sync (used for Generated / Not Generated checks)
+            _dbContext.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(newBill));
             _dbContext.SaveChanges();
 
             return newBill;
