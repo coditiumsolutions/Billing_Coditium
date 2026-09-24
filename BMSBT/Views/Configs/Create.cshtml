@@ -28,7 +28,9 @@
                 
                 <div class="form-group">
                     <label asp-for="ConfigValue" class="control-label"></label>
-                    <input asp-for="ConfigValue" class="form-control" maxlength="100" />
+                    <textarea asp-for="ConfigValue" class="form-control" rows="5"
+                              placeholder="Enter value(s). For multiple values, separate with commas. e.g. Value1, Value2, Value3"></textarea>
+                    <small class="form-text text-muted">Supports long text. Use commas to store multiple values.</small>
                     <span asp-validation-for="ConfigValue" class="text-danger"></span>
                 </div>
                 

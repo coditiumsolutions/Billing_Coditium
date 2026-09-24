@@ -103,8 +103,9 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.ConfigKey)
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            // DB column is varchar(max) — allow long comma-separated multi-values
             entity.Property(e => e.ConfigValue)
-                .HasMaxLength(100)
+                .HasColumnType("varchar(max)")
                 .IsUnicode(false);
         });
 

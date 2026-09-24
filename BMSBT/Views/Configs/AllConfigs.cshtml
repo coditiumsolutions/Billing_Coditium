@@ -111,25 +111,63 @@
         text-align: center;
     }
 
-    .cm-header-actions .btn {
-        border-radius: 6px;
-        font-weight: 500;
-        font-size: 0.875rem;
-        padding: 0.35rem 0.7rem;
-        display: inline-flex;
-        align-items: center;
-        margin-left: 0.35rem;
-        margin-top: 0.25rem;
+    .cm-header-actions {
+        gap: 0.35rem;
     }
 
-    .cm-header-actions .btn i {
+    .cm-header-actions .cm-action-btn {
+        --cm-btn-dark: #6398A9;
+        --cm-btn-light: #96C7B3;
+        min-width: 7.5rem;
+        height: 2.25rem;
+        padding: 0 0.85rem;
+        border-radius: 6px;
+        border: none;
+        font-weight: 600;
+        font-size: 0.875rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff !important;
+        text-decoration: none !important;
+        box-sizing: border-box;
+        margin: 0.15rem 0 0.15rem 0.15rem;
+        white-space: nowrap;
+    }
+
+    .cm-header-actions .cm-action-btn i {
         font-size: 0.85rem;
+        margin-right: 0.35rem;
+    }
+
+    .cm-header-actions .cm-action-btn.cm-btn-a {
+        background-color: var(--cm-btn-dark);
+    }
+
+    .cm-header-actions .cm-action-btn.cm-btn-b {
+        background-color: var(--cm-btn-light);
+        color: #1f2a26 !important;
+    }
+
+    .cm-header-actions .cm-action-btn.cm-btn-a:hover {
+        background-color: #528697;
+        color: #fff !important;
+    }
+
+    .cm-header-actions .cm-action-btn.cm-btn-b:hover {
+        background-color: #7fb59f;
+        color: #1f2a26 !important;
     }
 
     .cm-config-dt-wrap .dataTables_filter label,
     .cm-config-dt-wrap .dataTables_length label {
         font-size: 0.875rem;
         color: #475569;
+    }
+
+    .cm-config-dt-wrap .dataTables_wrapper .dataTables_length {
+        padding-top: 0.5rem;
     }
 
     .cm-config-dt-wrap .dataTables_wrapper .dataTables_paginate .paginate_button {
@@ -189,17 +227,17 @@
                 <span class="cm-badge-soft ml-2">@total.ToString("N0") row(s)</span>
             </p>
             <div class="cm-header-actions d-flex flex-wrap align-items-center justify-content-end">
-                <button type="button" id="btnViewConfig" class="btn btn-outline-secondary btn-sm" title="View selected">
-                    <i class="fas fa-eye mr-1" aria-hidden="true"></i> View
+                <button type="button" id="btnViewConfig" class="cm-action-btn cm-btn-a" title="View selected">
+                    <i class="fas fa-eye" aria-hidden="true"></i> View
                 </button>
-                <button type="button" id="btnEditConfig" class="btn btn-outline-primary btn-sm" title="Edit selected">
-                    <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
+                <button type="button" id="btnEditConfig" class="cm-action-btn cm-btn-b" title="Edit selected">
+                    <i class="fas fa-edit" aria-hidden="true"></i> Edit
                 </button>
-                <button type="button" id="btnDeleteConfig" class="btn btn-outline-danger btn-sm" title="Delete selected">
-                    <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i> Delete
+                <button type="button" id="btnDeleteConfig" class="cm-action-btn cm-btn-a" title="Delete selected">
+                    <i class="fas fa-trash-alt" aria-hidden="true"></i> Delete
                 </button>
-                <a asp-action="Create" class="btn btn-primary btn-sm" title="Create new">
-                    <i class="fas fa-plus mr-1" aria-hidden="true"></i> Create new
+                <a asp-action="Create" class="cm-action-btn cm-btn-b" title="Create new">
+                    <i class="fas fa-plus" aria-hidden="true"></i> Create new
                 </a>
             </div>
         </div>
@@ -273,6 +311,9 @@
                 ordering: true,
                 info: true,
                 paging: true,
+                dom: "<'row'<'col-sm-12'f>>" +
+                     "<'row'<'col-sm-12'tr>>" +
+                     "<'row align-items-center'<'col-sm-12 col-md-4'l><'col-sm-12 col-md-4'i><'col-sm-12 col-md-4'p>>",
                 language: {
                     search: 'Search:',
                     lengthMenu: 'Show _MENU_ entries',
