@@ -483,7 +483,7 @@ namespace BMSBT.Controllers
                            .Select(c => c.ConfigValue)
                            .ToList();
 
-            ViewBag.Projects = projects;
+            ViewBag.Projects = SplitCommaValues(projects);
             // Return an empty view (or you could pass an empty IPagedList<BillDTO> if needed)
             return View();
         }
@@ -574,12 +574,21 @@ namespace BMSBT.Controllers
         [HttpGet]
         public IActionResult EBillAMI()
         {
-            var projects = _dbContext.Configurations
-                           .Where(c => c.ConfigKey == "Project")
-                           .Select(c => c.ConfigValue)
-                           .ToList();
+            ViewBag.Projects = SplitCommaValues(
+                _dbContext.Configurations
+                    .Where(c => c.ConfigKey == "Project")
+                    .Select(c => c.ConfigValue)
+                    .ToList());
 
-            ViewBag.Projects = projects;
+            var categories = SplitCommaValues(
+                _dbContext.Configurations
+                    .Where(c => c.ConfigKey == "Category" || c.ConfigKey == "Categories" || c.ConfigKey == "PlotType")
+                    .Select(c => c.ConfigValue)
+                    .ToList());
+            ViewBag.Categories = categories.Count > 0
+                ? categories
+                : new List<string> { "Residential", "Commercial", "Bahria Self Consumption" };
+
             return View();
         }
 
@@ -587,13 +596,21 @@ namespace BMSBT.Controllers
         [HttpGet]
         public IActionResult EBillNetMeter()
         {
-            var projects = _dbContext.Configurations
-                           .Where(c => c.ConfigKey == "Project")
-                           .Select(c => c.ConfigValue)
-                           .ToList();
+            ViewBag.Projects = SplitCommaValues(
+                _dbContext.Configurations
+                    .Where(c => c.ConfigKey == "Project")
+                    .Select(c => c.ConfigValue)
+                    .ToList());
 
-            ViewBag.Projects = projects;
-            // Return an empty view (or you could pass an empty IPagedList<BillDTO> if needed)
+            var categories = SplitCommaValues(
+                _dbContext.Configurations
+                    .Where(c => c.ConfigKey == "Category" || c.ConfigKey == "Categories" || c.ConfigKey == "PlotType")
+                    .Select(c => c.ConfigValue)
+                    .ToList());
+            ViewBag.Categories = categories.Count > 0
+                ? categories
+                : new List<string> { "Residential", "Commercial", "Bahria Self Consumption" };
+
             return View();
         }
 
@@ -1603,7 +1620,8 @@ WHERE b.uid = @id";
                     string.IsNullOrEmpty(request.category) ||
                     string.IsNullOrEmpty(request.block) ||
                     string.IsNullOrEmpty(request.month) ||
-                    string.IsNullOrEmpty(request.year))
+                    string.IsNullOrEmpty(request.year) ||
+                    string.IsNullOrEmpty(request.project))
                 {
                     return BadRequest("All fields must be provided.");
                 }
@@ -1614,8 +1632,8 @@ WHERE b.uid = @id";
                 var client = _httpClientFactory.CreateClient();
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
 
-                // Working URLs
-                var url = $"http://172.20.228.2:81/api/ElectricityBill/GetEBill?category={request.category}&block={request.block}&month={request.month}&year={request.year}&project={request.project}";
+                // Project, block, and category accept several values separated by commas.
+                var url = $"http://172.20.228.2:81/api/ElectricityBill/GetEBill?category={JoinCommaQuery(request.category)}&block={JoinCommaQuery(request.block)}&month={Uri.EscapeDataString(request.month)}&year={Uri.EscapeDataString(request.year)}&project={JoinCommaQuery(request.project)}";
 
 
                 // RDLC URLs
@@ -1660,6 +1678,24 @@ WHERE b.uid = @id";
 
 
 
+        private static List<string> SplitCommaValues(IEnumerable<string?> values)
+        {
+            return values
+                .SelectMany(value => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Where(value => value.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static string JoinCommaQuery(string? value)
+        {
+            return string.Join(",",
+                (value ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(Uri.EscapeDataString));
+        }
+
         [Route("PrintEMultiBillsAMI")]
         [HttpPost]
         public async Task<IActionResult> PrintEMultiBillsAMI([FromBody] PrintBillRequest request)
@@ -1671,6 +1707,7 @@ WHERE b.uid = @id";
                     string.IsNullOrEmpty(request.block) ||
                     string.IsNullOrEmpty(request.month) ||
                     string.IsNullOrEmpty(request.year) ||
+                    string.IsNullOrEmpty(request.project) ||
                     string.IsNullOrEmpty(request.tariffType))
                 {
                     return BadRequest("All fields must be provided.");
@@ -1683,11 +1720,11 @@ WHERE b.uid = @id";
 
                 // AMI bill API — parameters dynamically built from dropdown selections
                 var url = $"http://172.20.228.2:81/api/ElectricityBillsAMI/GetAMIBill" +
-                          $"?block={Uri.EscapeDataString(request.block)}" +
-                          $"&Category={Uri.EscapeDataString(request.category)}" +
+                          $"?block={JoinCommaQuery(request.block)}" +
+                          $"&Category={JoinCommaQuery(request.category)}" +
                           $"&month={Uri.EscapeDataString(request.month)}" +
                           $"&year={Uri.EscapeDataString(request.year)}" +
-                          $"&Project={Uri.EscapeDataString(request.project ?? "")}" +
+                          $"&Project={JoinCommaQuery(request.project)}" +
                           $"&TariffType={Uri.EscapeDataString(request.tariffType)}";
 
                 var response = await client.GetAsync(url);
@@ -1729,7 +1766,8 @@ WHERE b.uid = @id";
                     string.IsNullOrEmpty(request.category) ||
                     string.IsNullOrEmpty(request.block) ||
                     string.IsNullOrEmpty(request.month) ||
-                    string.IsNullOrEmpty(request.year))
+                    string.IsNullOrEmpty(request.year) ||
+                    string.IsNullOrEmpty(request.project))
                 {
                     return BadRequest("All fields must be provided.");
                 }
@@ -1740,8 +1778,8 @@ WHERE b.uid = @id";
                 var client = _httpClientFactory.CreateClient();
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
 
-                // Working URLs
-                var url = $"http://172.20.228.2:81/api/ElectricityBillsNetMeter/GetNetMeterBill?category={request.category}&block={request.block}&month={request.month}&year={request.year}&project={request.project}";
+                // Project, block, and category accept several values separated by commas.
+                var url = $"http://172.20.228.2:81/api/ElectricityBillsNetMeter/GetNetMeterBill?category={JoinCommaQuery(request.category)}&block={JoinCommaQuery(request.block)}&month={Uri.EscapeDataString(request.month)}&year={Uri.EscapeDataString(request.year)}&project={JoinCommaQuery(request.project)}";
 
                 // RDLC URLs
                 //var url = $"http://172.20.228.2:88/api/NetMeterBill/GetNMBill?category={request.category}&block={request.block}&month={request.month}&year={request.year}&project={request.project}";

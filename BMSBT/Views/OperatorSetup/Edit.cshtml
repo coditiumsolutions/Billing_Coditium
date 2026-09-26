@@ -1,4 +1,5 @@
 @model BMSBT.Models.OperatorsSetup
+@using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
     ViewData["Title"] = "Operator Detail";
@@ -27,6 +28,35 @@
     }
     .operator-setup-panel--ebilling {
         background-color: #f5f0e8;
+    }
+    .cm-picked {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        margin-top: 0.35rem;
+    }
+    .cm-picked:empty {
+        display: none;
+    }
+    .cm-chip {
+        display: inline-flex;
+        align-items: center;
+        background: #e8f1ff;
+        color: #1e40af;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.12rem 0.35rem;
+    }
+    .cm-chip button {
+        border: 0;
+        background: transparent;
+        color: #1e40af;
+        margin-left: 0.3rem;
+        padding: 0;
+        line-height: 1;
+        cursor: pointer;
+        font-size: 0.9rem;
     }
 </style>
 
@@ -83,9 +113,15 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label asp-for="BankName" class="form-label"></label>
-                            <select asp-for="BankName" class="form-control" asp-items="ViewBag.BankList">
+                            <select id="BankNameSelect" class="form-control">
                                 <option value="">-- Select Bank --</option>
+                                @foreach (var bank in (List<SelectListItem>)ViewBag.BankList)
+                                {
+                                    <option value="@bank.Value">@bank.Text</option>
+                                }
                             </select>
+                            <div id="BankSelected" class="cm-picked"></div>
+                            <input type="hidden" asp-for="BankName" id="BankName" />
                             <span asp-validation-for="BankName" class="text-danger"></span>
                         </div>
                     </div>
@@ -223,4 +259,62 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+    <script>
+        $(function () {
+            var picked = [];
+            var select = document.getElementById('BankNameSelect');
+            var hidden = document.getElementById('BankName');
+            var box = document.getElementById('BankSelected');
+
+            function same(a, b) {
+                return a.trim().toLowerCase() === b.trim().toLowerCase();
+            }
+
+            function sync() {
+                hidden.value = picked.join(', ');
+            }
+
+            function render() {
+                box.innerHTML = '';
+                picked.forEach(function (value) {
+                    var chip = document.createElement('span');
+                    chip.className = 'cm-chip';
+                    chip.appendChild(document.createTextNode(value));
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = '×';
+                    btn.addEventListener('click', function () {
+                        picked = picked.filter(function (item) { return !same(item, value); });
+                        var opt = document.createElement('option');
+                        opt.value = value;
+                        opt.textContent = value;
+                        select.appendChild(opt);
+                        render();
+                        sync();
+                    });
+                    chip.appendChild(btn);
+                    box.appendChild(chip);
+                });
+            }
+
+            function add(value) {
+                if (!value || picked.some(function (item) { return same(item, value); })) return;
+                picked.push(value);
+                Array.from(select.options).forEach(function (opt) {
+                    if (same(opt.value, value)) opt.remove();
+                });
+                select.value = '';
+                render();
+                sync();
+            }
+
+            (hidden.value || '').split(',').forEach(function (part) {
+                add(part.trim());
+            });
+
+            select.addEventListener('change', function () {
+                add(select.value);
+            });
+        });
+    </script>
 }

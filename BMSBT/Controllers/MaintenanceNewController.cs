@@ -1087,7 +1087,7 @@ namespace BMSBT.Controllers
                          .Select(c => c.ConfigValue)
                          .ToList();
 
-            ViewBag.Projects = projects;
+            ViewBag.Projects = SplitCommaValues(projects);
             
             return View();
         }
@@ -1107,7 +1107,8 @@ namespace BMSBT.Controllers
                      string.IsNullOrEmpty(request.category) ||
                      string.IsNullOrEmpty(request.block) ||
                      string.IsNullOrEmpty(request.month) ||
-                     string.IsNullOrEmpty(request.year))
+                     string.IsNullOrEmpty(request.year) ||
+                     string.IsNullOrEmpty(request.project))
                 {
                     return BadRequest("All fields must be provided.");
                 }
@@ -1119,8 +1120,8 @@ namespace BMSBT.Controllers
                 var client = _httpClientFactory.CreateClient();
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
 
-                // Working API
-                var url = $"http://172.20.228.2:81/api/MaintenanceBill/GetMBill?category={request.category}&block={request.block}&month={request.month}&year={request.year}&project={request.project}";
+                // Project, block, and category accept several values separated by commas.
+                var url = $"http://172.20.228.2:81/api/MaintenanceBill/GetMBill?category={JoinCommaQuery(request.category)}&block={JoinCommaQuery(request.block)}&month={Uri.EscapeDataString(request.month)}&year={Uri.EscapeDataString(request.year)}&project={JoinCommaQuery(request.project)}";
 
                 // RDLC API
                 //var url = $"http://172.20.228.2:88/api/MaintenanceBill/GetMBill?category={request.category}&block={request.block}&month={request.month}&year={request.year}&project={request.project}";
@@ -1156,6 +1157,24 @@ namespace BMSBT.Controllers
             }
         }
 
+        private static List<string> SplitCommaValues(IEnumerable<string?> values)
+        {
+            return values
+                .SelectMany(value => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Where(value => value.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static string JoinCommaQuery(string? value)
+        {
+            return string.Join(",",
+                (value ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(Uri.EscapeDataString));
+        }
+
 
 
 
@@ -1165,10 +1184,20 @@ namespace BMSBT.Controllers
         [HttpGet]
         public IActionResult PrintMBillsAMI()
         {
-            ViewBag.Projects = _dbContext.Configurations
-                .Where(c => c.ConfigKey == "Project")
-                .Select(c => c.ConfigValue)
-                .ToList();
+            ViewBag.Projects = SplitCommaValues(
+                _dbContext.Configurations
+                    .Where(c => c.ConfigKey == "Project")
+                    .Select(c => c.ConfigValue)
+                    .ToList());
+
+            var categories = SplitCommaValues(
+                _dbContext.Configurations
+                    .Where(c => c.ConfigKey == "Category" || c.ConfigKey == "Categories" || c.ConfigKey == "PlotType")
+                    .Select(c => c.ConfigValue)
+                    .ToList());
+            ViewBag.Categories = categories.Count > 0
+                ? categories
+                : new List<string> { "Residential", "Commercial" };
 
             return View();
         }
@@ -1193,11 +1222,11 @@ namespace BMSBT.Controllers
 
                 var url =
                     $"http://172.20.228.2:81/api/MaintenanceBillsAMI/GetAMIBill" +
-                    $"?block={Uri.EscapeDataString(request.block)}" +
-                    $"&Category={Uri.EscapeDataString(request.category)}" +
+                    $"?block={JoinCommaQuery(request.block)}" +
+                    $"&Category={JoinCommaQuery(request.category)}" +
                     $"&month={Uri.EscapeDataString(request.month)}" +
                     $"&year={Uri.EscapeDataString(request.year)}" +
-                    $"&Project={Uri.EscapeDataString(request.project)}";
+                    $"&Project={JoinCommaQuery(request.project)}";
 
                 var response = await client.GetAsync(url);
 

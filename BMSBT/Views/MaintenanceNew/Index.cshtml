@@ -44,24 +44,16 @@
         padding: 1rem 1.25rem 1.5rem;
         color: var(--eb-text);
         min-height: calc(100vh - 200px);
-        background-color: #f7f9fc;
-        background-image:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(247, 249, 252, 0.9) 100%),
-            url('@Url.Content("~/images/buildings.png")');
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-        background-attachment: local;
+        background: none;
         border-radius: 8px;
     }
 
     .eb-filters {
-        background: #fff;
-        border: 1px solid var(--eb-border);
-        border-radius: 10px;
-        padding: 1.15rem 1.25rem;
+        background: transparent;
+        border: none;
+        padding: 0 0 1.15rem;
         margin-bottom: 1.15rem;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+        box-shadow: none;
     }
 
     .eb-filter-row {
@@ -92,7 +84,7 @@
         border: 1px solid var(--eb-border);
         border-radius: 6px;
         font-size: 0.85rem;
-        background: #fafcfd;
+        background: transparent;
         padding: 0.25rem 0.5rem;
         color: #000;
     }

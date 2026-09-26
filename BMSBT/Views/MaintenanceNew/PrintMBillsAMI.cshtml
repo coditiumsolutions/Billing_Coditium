@@ -118,6 +118,46 @@
         margin-left: 0.25rem;
         margin-bottom: 0.25rem;
     }
+
+    .cm-multi-hint {
+        display: block;
+        margin-top: 0.2rem;
+        font-size: 0.75rem;
+        color: #64748b;
+    }
+
+    .cm-picked {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        margin-top: 0.35rem;
+    }
+
+    .cm-picked:empty {
+        display: none;
+    }
+
+    .cm-chip {
+        display: inline-flex;
+        align-items: center;
+        background: #e8f1ff;
+        color: #1e40af;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.12rem 0.35rem;
+    }
+
+    .cm-chip button {
+        border: 0;
+        background: transparent;
+        color: #1e40af;
+        margin-left: 0.3rem;
+        padding: 0;
+        line-height: 1;
+        cursor: pointer;
+        font-size: 0.9rem;
+    }
 </style>
 
 <div id="loadingOverlay">
@@ -138,7 +178,7 @@
                 <div class="form-row">
                     <div class="form-group col-md-3 mb-2 mb-md-0">
                         <label class="font-weight-bold small text-muted mb-1" for="Project">Project</label>
-                        <select id="Project" name="Project" class="form-control" onchange="loadSectorsAndBlocks()">
+                        <select id="Project" name="Project" class="form-control">
                             <option value="">Select project</option>
                             @if (ViewBag.Projects is List<string> projectList)
                             {
@@ -148,6 +188,8 @@
                                 }
                             }
                         </select>
+                        <div id="ProjectSelected" class="cm-picked"></div>
+                        <small class="cm-multi-hint">Pick one at a time. Sent comma-separated.</small>
                     </div>
                     <div class="form-group col-md-3 mb-2 mb-md-0">
                         <label class="font-weight-bold small text-muted mb-1" for="month">Billing month</label>
@@ -176,14 +218,23 @@
                         <select id="BlockDropdown" name="Block" class="form-control">
                             <option value="">Select block</option>
                         </select>
+                        <div id="BlockSelected" class="cm-picked"></div>
+                        <small class="cm-multi-hint">Pick one at a time. Sent comma-separated.</small>
                     </div>
                     <div class="form-group col-md-3 mb-2 mb-md-0">
                         <label class="font-weight-bold small text-muted mb-1" for="Category">Category</label>
                         <select id="Category" name="Category" class="form-control">
                             <option value="">Select category</option>
-                            <option value="Residential">Residential</option>
-                            <option value="Commercial">Commercial</option>
+                            @if (ViewBag.Categories is List<string> categoryList)
+                            {
+                                @foreach (var category in categoryList)
+                                {
+                                    <option value="@category">@category</option>
+                                }
+                            }
                         </select>
+                        <div id="CategorySelected" class="cm-picked"></div>
+                        <small class="cm-multi-hint">Pick one at a time. Sent comma-separated.</small>
                     </div>
                     <div class="form-group col-md-3 d-flex align-items-end mb-0">
                         <button id="PrintButton" type="button" class="btn btn-primary btn-block">
@@ -216,20 +267,152 @@
 
 @section Scripts {
     <script>
-        $(function () {
-            $('#PrintButton').click(function () {
-                var data = {
-                    category: $('#Category').val(),
-                    block: $('#BlockDropdown').val(),
-                    month: $('#month').val(),
-                    year: $('#year').val(),
-                    project: $('#Project').val()
-                };
+        function splitCsv(value) {
+            return String(value || '')
+                .split(',')
+                .map(function (part) { return part.trim(); })
+                .filter(Boolean);
+        }
 
-                if (!data.project || !data.month || !data.year || !data.block || !data.category) {
-                    alert('Please select project, month, year, block and category.');
+        var picked = { project: [], block: [], category: [] };
+        var blockLoadToken = 0;
+
+        function sameValue(left, right) {
+            return String(left).toLowerCase() === String(right).toLowerCase();
+        }
+
+        function restoreOption(selector, value) {
+            var select = $(selector);
+            var exists = select.find('option').filter(function () { return sameValue(this.value, value); }).length;
+            if (!exists) {
+                select.append($('<option></option>').val(value).text(value));
+            }
+        }
+
+        function renderPicked(key, containerId) {
+            var box = $(containerId).empty();
+            picked[key].forEach(function (value) {
+                var chip = $('<span class="cm-chip"></span>').text(value);
+                var remove = $('<button type="button" aria-label="Remove">&times;</button>');
+                remove.on('click', function () {
+                    picked[key] = picked[key].filter(function (item) { return !sameValue(item, value); });
+                    renderPicked(key, containerId);
+                    if (key === 'project') {
+                        restoreOption('#Project', value);
+                        loadSectorsAndBlocks();
+                    } else if (key === 'block') {
+                        restoreOption('#BlockDropdown', value);
+                    } else if (key === 'category') {
+                        restoreOption('#Category', value);
+                    }
+                });
+                chip.append(remove);
+                box.append(chip);
+            });
+        }
+
+        function addPicked(key, value, containerId) {
+            if (!value) return;
+            if (!picked[key].some(function (item) { return sameValue(item, value); })) {
+                picked[key].push(value);
+            }
+            renderPicked(key, containerId);
+        }
+
+        function loadSectorsAndBlocks() {
+            var token = ++blockLoadToken;
+            var projects = picked.project.slice();
+            var blk = $('#BlockDropdown');
+
+            if (!projects.length) {
+                picked.block = [];
+                renderPicked('block', '#BlockSelected');
+                blk.empty().append('<option value="">Select block</option>');
+                return;
+            }
+
+            var seen = {};
+            var blocks = [];
+            var remaining = projects.length;
+
+            projects.forEach(function (project) {
+                $.getJSON('/GetSectorsAndBlocks', { project: project })
+                    .done(function (data) {
+                        if (token !== blockLoadToken) return;
+                        (data.blocks || []).forEach(function (raw) {
+                            splitCsv(raw).forEach(function (block) {
+                                var key = block.toLowerCase();
+                                if (!seen[key]) {
+                                    seen[key] = true;
+                                    blocks.push(block);
+                                }
+                            });
+                        });
+                    })
+                    .always(function () {
+                        if (token !== blockLoadToken) return;
+                        remaining--;
+                        if (remaining > 0) return;
+
+                        blocks.sort(function (a, b) { return a.localeCompare(b); });
+                        picked.block = picked.block.filter(function (selected) {
+                            return blocks.some(function (block) { return sameValue(block, selected); });
+                        });
+                        renderPicked('block', '#BlockSelected');
+                        blk.empty().append('<option value="">Select block</option>');
+                        blocks.forEach(function (block) {
+                            if (picked.block.some(function (selected) { return sameValue(selected, block); })) return;
+                            blk.append($('<option></option>').val(block).text(block));
+                        });
+                    });
+            });
+        }
+
+        $(function () {
+            $('#Project').on('change', function () {
+                var value = $(this).val();
+                if (!value) return;
+                $(this).val('');
+                addPicked('project', value, '#ProjectSelected');
+                $(this).find('option').filter(function () { return sameValue(this.value, value); }).remove();
+                loadSectorsAndBlocks();
+            });
+
+            $('#BlockDropdown').on('change', function () {
+                var value = $(this).val();
+                if (!value) return;
+                $(this).val('');
+                addPicked('block', value, '#BlockSelected');
+                $(this).find('option').filter(function () { return sameValue(this.value, value); }).remove();
+            });
+
+            $('#Category').on('change', function () {
+                var value = $(this).val();
+                if (!value) return;
+                $(this).val('');
+                addPicked('category', value, '#CategorySelected');
+                $(this).find('option').filter(function () { return sameValue(this.value, value); }).remove();
+            });
+
+            $('#PrintButton').click(function () {
+                var project = picked.project.join(',');
+                var block = picked.block.join(',');
+                var category = picked.category.join(',');
+                var month = $('#month').val();
+                var year = $('#year').val();
+
+                if (!project || !month || !year || !block || !category) {
+                    alert('Pick a project, block, and category, plus billing month and year.');
                     return;
                 }
+
+                var data = {
+                    category: category,
+                    block: block,
+                    month: month,
+                    year: year,
+                    project: project
+                };
 
                 $('#loadingOverlay').css('display', 'flex');
 
@@ -249,21 +432,5 @@
                 });
             });
         });
-
-        function loadSectorsAndBlocks() {
-            var project = $('#Project').val();
-            if (!project) {
-                $('#BlockDropdown').empty().append('<option value=\"\">Select block</option>');
-                return;
-            }
-            $.getJSON('/GetSectorsAndBlocks', { project: project }, function (data) {
-                var blk = $('#BlockDropdown').empty().append('<option value=\"\">Select block</option>');
-                if (data.blocks) {
-                    data.blocks.forEach(function (b) {
-                        blk.append($('<option></option>').text(b).val(b));
-                    });
-                }
-            });
-        }
     </script>
 }

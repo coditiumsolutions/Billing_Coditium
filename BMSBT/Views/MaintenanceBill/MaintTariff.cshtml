@@ -4,7 +4,7 @@
 
 @{
     ViewData["Title"] = "Maintenance tariffs";
-    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+    Layout = "~/Views/Shared/_LayoutSetup.cshtml";
     var selectedProject = ViewBag.SelectedProject as string;
     var selectedCategory = ViewBag.SelectedCategory as string;
     var projects = ViewBag.Projects as IEnumerable<string> ?? Enumerable.Empty<string>();

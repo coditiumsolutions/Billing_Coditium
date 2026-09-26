@@ -46,16 +46,16 @@ namespace BMSBT.Controllers
                 new("2026", "2026")
             };
 
-            // Get banks from Configuration table where ConfigKey = "Bank"
-            var banks = _context.Configurations
-                .Where(c => c.ConfigKey == "Bank")
-                .Select(c => new SelectListItem
+            var banks = SplitCommaValues(
+                    _context.Configurations
+                        .Where(c => c.ConfigKey == "Banks" || c.ConfigKey == "Bank")
+                        .Select(c => c.ConfigValue)
+                        .ToList())
+                .Select(bank => new SelectListItem
                 {
-                    Text = c.ConfigValue ?? "",
-                    Value = c.ConfigValue ?? ""
+                    Text = bank,
+                    Value = bank
                 })
-                .Distinct()
-                .OrderBy(b => b.Text)
                 .ToList();
 
             ViewBag.MonthList = months;
@@ -68,6 +68,22 @@ namespace BMSBT.Controllers
         }
 
 
+
+        private static List<string> SplitCommaValues(IEnumerable<string?> values)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = new List<string>();
+            foreach (var raw in values)
+            {
+                foreach (var part in (raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (part.Length == 0 || !seen.Add(part))
+                        continue;
+                    result.Add(part);
+                }
+            }
+            return result;
+        }
 
         public IActionResult Create()
         {

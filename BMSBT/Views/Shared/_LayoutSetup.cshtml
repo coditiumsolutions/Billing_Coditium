@@ -35,6 +35,56 @@ a {
             margin-top: 1.5rem;
             list-style: none;
         }
+
+        .sidebar ul li a {
+            font-weight: 400 !important;
+        }
+
+        .nav-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .sidebar-home-logo {
+            display: block;
+            max-width: 100%;
+            width: 100%;
+            height: auto;
+            margin: 0 auto 12px auto;
+        }
+
+        .sidebar .nav-link {
+            background-color: transparent;
+        }
+
+        .sidebar .collapse,
+        .sidebar .collapse ul,
+        .sidebar .collapse li {
+            background-color: transparent;
+        }
+
+        .sidebar .setups-caret {
+            font-size: 11px;
+        }
+
+        .sidebar h4 {
+            color: #ffd700 !important;
+        }
+
+        #setupsSubMenu .nav,
+        #setupsSubMenu li {
+            margin: 0;
+            padding: 0;
+        }
+
+        #setupsSubMenu li a {
+            padding: 1px 8px !important;
+            line-height: 1.35;
+        }
     </style>
 
 </head>
@@ -47,64 +97,90 @@ a {
 
             <!-- Left Sidebar -->
             <div class="col-md-3 col-lg-2 p-3 sidebar">
+                <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
                 <h4>Setup</h4>
 
                 <ul class="nav flex-column">
 
                     <li>
-                        <a asp-controller="Setup" asp-action="Index">
-                            <i class='fas fa-home' style="color: yellowgreen; font-size: 14px;"></i>
-                            Home
-                        </a>
-                    </li>
-
-                    <li>
-                        <a asp-controller="Adjustments" asp-action="Index">
-                            <i class="fas fa-angle-right" style="color: yellowgreen; font-size: 14px;"></i>
-                            Adjustments
-                        </a>
-                    </li>
-
-                    <li>
                         <a asp-controller="Activities" asp-action="Index">
-                            <i class="fas fa-angle-right" style="color: yellowgreen; font-size: 14px;"></i>
+                            <span class="nav-dot" style="background:#f59e0b;"></span>
                             Activities
                         </a>
                     </li>
 
                     <li>
-                        <a asp-controller="UsersManagement" asp-action="Index">
-                            <i class="fas fa-angle-right" style="color: yellowgreen; font-size: 14px;"></i>
-                            All Users
-                        </a>
-                    </li>
-
-                    <li>
-                        <a asp-controller="AdditionalCharges" asp-action="Index">
-                            <i class="fas fa-angle-right" style="color: yellowgreen; font-size: 14px;"></i>
-                            Additional Charges
-                        </a>
-                    </li>
-
-                    <li>
                         <a asp-controller="MaintenanceNew" asp-action="MaintenanceReports">
-                            <i class="fas fa-angle-right" style="color: yellowgreen; font-size: 14px;"></i>
+                            <span class="nav-dot" style="background:#fb7185;"></span>
                             Project Report
                         </a>
                     </li>
 
-                    <li>
-                        <a asp-controller="OperatorSetup" asp-action="Index">
-                            <i class="fas fa-angle-right" style="color: yellowgreen; font-size: 14px;"></i>
-                            Operator Setup
+                    @{
+                        var setupsController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+                        var setupsAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+                        var setupsOpen = setupsController.Equals("OperatorSetup", StringComparison.OrdinalIgnoreCase)
+                            || setupsController.Equals("Configs", StringComparison.OrdinalIgnoreCase)
+                            || setupsController.Equals("Adjustments", StringComparison.OrdinalIgnoreCase)
+                            || setupsController.Equals("AdditionalCharges", StringComparison.OrdinalIgnoreCase)
+                            || setupsController.Equals("UsersManagement", StringComparison.OrdinalIgnoreCase)
+                            || setupsController.Equals("Users", StringComparison.OrdinalIgnoreCase)
+                            || (setupsController.Equals("MaintenanceBill", StringComparison.OrdinalIgnoreCase)
+                                && setupsAction.Contains("Tariff", StringComparison.OrdinalIgnoreCase));
+                    }
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#setupsSubMenu"
+                           role="button"
+                           aria-expanded="@(setupsOpen ? "true" : "false")"
+                           aria-controls="setupsSubMenu">
+                            <span>
+                                <span class="nav-dot" style="background:#fb923c;"></span>
+                                Setups
+                            </span>
+                            <i class="fas fa-chevron-@(setupsOpen ? "up" : "down") setups-caret"></i>
                         </a>
-                    </li>
-
-                    <li>
-                        <a asp-controller="MaintenanceBill" asp-action="MaintTariff">
-                            <i class="fas fa-angle-right" style="color: yellowgreen; font-size: 14px;"></i>
-                            Tariff Rates
-                        </a>
+                        <div class="collapse @(setupsOpen ? "show" : "")" id="setupsSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="MaintenanceBill" asp-action="MaintTariff">
+                                        <span class="nav-dot" style="background:#fbbf24;"></span>
+                                        Tariff Rates
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="Configs" asp-action="AllConfigs">
+                                        <span class="nav-dot" style="background:#e879f9;"></span>
+                                        Configs
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="OperatorSetup" asp-action="Index">
+                                        <span class="nav-dot" style="background:#60a5fa;"></span>
+                                        Operator Setup
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="AdditionalCharges" asp-action="Index">
+                                        <span class="nav-dot" style="background:#34d399;"></span>
+                                        Additional Charges
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="UsersManagement" asp-action="Index">
+                                        <span class="nav-dot" style="background:#a78bfa;"></span>
+                                        All Users
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="Adjustments" asp-action="Index">
+                                        <span class="nav-dot" style="background:#38bdf8;"></span>
+                                        Adjustments
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
                     <li class="setup-quick-links-heading">
@@ -112,7 +188,7 @@ a {
                     </li>
                     <li>
                         <a asp-controller="MaintenanceNew" asp-action="Index">
-                            <i class="fas fa-chart-line" style="color: yellowgreen; font-size: 14px;"></i>
+                            <span class="nav-dot" style="background:#22d3ee;"></span>
                             Maintenance
                         </a>
                     </li>
@@ -137,6 +213,17 @@ a {
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+    <script>
+        $(function () {
+            $('#setupsSubMenu')
+                .on('show.bs.collapse', function () {
+                    $(this).prev('a').find('.setups-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
+                })
+                .on('hide.bs.collapse', function () {
+                    $(this).prev('a').find('.setups-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
+                });
+        });
+    </script>
     @RenderSection("Scripts", required: false)
 </body>
 </html>
