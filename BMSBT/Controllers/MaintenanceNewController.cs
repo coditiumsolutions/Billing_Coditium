@@ -1520,6 +1520,7 @@ namespace BMSBT.Controllers
 
         private const int AllMBillsPageSize = 50;
 
+        /// <summary>All bills grid — data from dbo.MaintenanceBills only.</summary>
         [HttpGet]
         public IActionResult MBills(
             string? selectedProject,
@@ -1529,8 +1530,9 @@ namespace BMSBT.Controllers
             string? btNoSearch,
             int? page)
         {
-            return AllMaintenanceBillsPage(
-                fromComparison: false,
+            return BuildAllBillsPage(
+                useComparisonTable: false,
+                viewName: "MBills",
                 selectedProject,
                 selectedBlock,
                 selectedMonth,
@@ -1539,6 +1541,7 @@ namespace BMSBT.Controllers
                 page);
         }
 
+        /// <summary>Comparison bills grid — data from dbo.MBill_Comparison only.</summary>
         [HttpGet]
         public IActionResult MBillsComparison(
             string? selectedProject,
@@ -1548,8 +1551,9 @@ namespace BMSBT.Controllers
             string? btNoSearch,
             int? page)
         {
-            return AllMaintenanceBillsPage(
-                fromComparison: true,
+            return BuildAllBillsPage(
+                useComparisonTable: true,
+                viewName: "MBillsComparison",
                 selectedProject,
                 selectedBlock,
                 selectedMonth,
@@ -1576,8 +1580,9 @@ namespace BMSBT.Controllers
             return View(bill);
         }
 
-        private IActionResult AllMaintenanceBillsPage(
-            bool fromComparison,
+        private IActionResult BuildAllBillsPage(
+            bool useComparisonTable,
+            string viewName,
             string? selectedProject,
             string? selectedBlock,
             string? selectedMonth,
@@ -1610,27 +1615,20 @@ namespace BMSBT.Controllers
                 "July", "August", "September", "October", "November", "December"
             };
 
-            List<string> years;
-            if (fromComparison)
-            {
-                years = _dbContext.MBillComparisons
-                    .AsNoTracking()
+            // Year list must come from the same source table as the grid rows.
+            List<string> years = useComparisonTable
+                ? _dbContext.MBillComparisons.AsNoTracking()
+                    .Where(b => b.BillingYear != null && b.BillingYear != "")
+                    .Select(b => b.BillingYear!)
+                    .Distinct()
+                    .OrderByDescending(y => y)
+                    .ToList()
+                : _dbContext.MaintenanceBills.AsNoTracking()
                     .Where(b => b.BillingYear != null && b.BillingYear != "")
                     .Select(b => b.BillingYear!)
                     .Distinct()
                     .OrderByDescending(y => y)
                     .ToList();
-            }
-            else
-            {
-                years = _dbContext.MaintenanceBills
-                    .AsNoTracking()
-                    .Where(b => b.BillingYear != null && b.BillingYear != "")
-                    .Select(b => b.BillingYear!)
-                    .Distinct()
-                    .OrderByDescending(y => y)
-                    .ToList();
-            }
 
             if (!years.Any())
             {
@@ -1661,15 +1659,14 @@ namespace BMSBT.Controllers
             ViewBag.SelectedMonth = selectedMonth;
             ViewBag.SelectedYear = selectedYear;
             ViewBag.BTNoSearch = btNoSearch;
-            ViewBag.FromComparison = fromComparison;
+            ViewBag.FromComparison = useComparisonTable;
+            ViewBag.SourceTable = useComparisonTable ? "MBill_Comparison" : "MaintenanceBills";
 
             var hasBtNo = !string.IsNullOrEmpty(btNoSearch);
             var hasProject = !string.IsNullOrEmpty(selectedProject);
             var hasMonth = !string.IsNullOrEmpty(selectedMonth);
             var hasYear = !string.IsNullOrEmpty(selectedYear);
             var hasBlock = !string.IsNullOrEmpty(selectedBlock);
-
-            string viewName = fromComparison ? "MBillsComparison" : "MBills";
 
             // Empty first load
             if (!hasProject && !hasMonth && !hasYear && !hasBlock && !hasBtNo)
@@ -1687,120 +1684,13 @@ namespace BMSBT.Controllers
                     Array.Empty<MaintenanceBillListDto>(), 1, AllMBillsPageSize, 0));
             }
 
-            IQueryable<MaintenanceBillListDto> query;
-            if (hasBtNo)
+            IQueryable<MaintenanceBillListDto> query = useComparisonTable
+                ? QueryMBillComparisonRows(btNoSearch, selectedProject, selectedBlock, hasBtNo, hasBlock)
+                : QueryMaintenanceBillsRows(btNoSearch, selectedProject, selectedBlock, hasBtNo, hasBlock);
+
+            // Month / Year from dropdowns (project search path only — not BTNo-only search)
+            if (!hasBtNo)
             {
-                if (fromComparison)
-                {
-                    query =
-                        from b in _dbContext.MBillComparisons.AsNoTracking()
-                        where b.Btno != null && b.Btno.Contains(btNoSearch!)
-                        select new MaintenanceBillListDto
-                        {
-                            Uid = b.Uid,
-                            Btno = b.Btno,
-                            CustomerName = b.CustomerName,
-                            Project = selectedProject,
-                            Block = selectedBlock,
-                            BillingMonth = b.BillingMonth,
-                            BillingYear = b.BillingYear,
-                            BillAmountInDueDate = b.BillAmountInDueDate,
-                            BillAmountAfterDueDate = b.BillAmountAfterDueDate,
-                            Arrears = b.Arrears,
-                            PaidAmount = b.PaidAmount,
-                            MaintCharges = b.MaintCharges,
-                            PaymentStatus = b.PaymentStatus
-                        };
-                }
-                else
-                {
-                    query =
-                        from b in _dbContext.MaintenanceBills.AsNoTracking()
-                        where b.Btno != null && b.Btno.Contains(btNoSearch!)
-                        select new MaintenanceBillListDto
-                        {
-                            Uid = b.Uid,
-                            Btno = b.Btno,
-                            CustomerName = b.CustomerName,
-                            Project = selectedProject,
-                            Block = selectedBlock,
-                            BillingMonth = b.BillingMonth,
-                            BillingYear = b.BillingYear,
-                            BillAmountInDueDate = b.BillAmountInDueDate,
-                            BillAmountAfterDueDate = b.BillAmountAfterDueDate,
-                            Arrears = b.Arrears,
-                            PaidAmount = b.PaidAmount,
-                            MaintCharges = b.MaintCharges,
-                            PaymentStatus = b.PaymentStatus
-                        };
-                }
-            }
-            else
-            {
-                // Resolve BTNos for Project / Block from CustomersMaintenance (supports BTNo + BTNoMaintenance)
-                var customerQuery = _dbContext.CustomersMaintenance.AsNoTracking()
-                    .Where(c => c.Project == selectedProject);
-
-                if (hasBlock)
-                {
-                    customerQuery = customerQuery.Where(c => c.Block == selectedBlock);
-                }
-
-                var projectBtNos = customerQuery
-                    .Select(c => c.BTNo)
-                    .Where(b => b != null && b != "")
-                    .Concat(
-                        customerQuery
-                            .Select(c => c.BTNoMaintenance)
-                            .Where(b => b != null && b != ""))
-                    .Distinct();
-
-                if (fromComparison)
-                {
-                    query =
-                        from b in _dbContext.MBillComparisons.AsNoTracking()
-                        where b.Btno != null && projectBtNos.Contains(b.Btno)
-                        select new MaintenanceBillListDto
-                        {
-                            Uid = b.Uid,
-                            Btno = b.Btno,
-                            CustomerName = b.CustomerName,
-                            Project = selectedProject,
-                            Block = selectedBlock,
-                            BillingMonth = b.BillingMonth,
-                            BillingYear = b.BillingYear,
-                            BillAmountInDueDate = b.BillAmountInDueDate,
-                            BillAmountAfterDueDate = b.BillAmountAfterDueDate,
-                            Arrears = b.Arrears,
-                            PaidAmount = b.PaidAmount,
-                            MaintCharges = b.MaintCharges,
-                            PaymentStatus = b.PaymentStatus
-                        };
-                }
-                else
-                {
-                    query =
-                        from b in _dbContext.MaintenanceBills.AsNoTracking()
-                        where b.Btno != null && projectBtNos.Contains(b.Btno)
-                        select new MaintenanceBillListDto
-                        {
-                            Uid = b.Uid,
-                            Btno = b.Btno,
-                            CustomerName = b.CustomerName,
-                            Project = selectedProject,
-                            Block = selectedBlock,
-                            BillingMonth = b.BillingMonth,
-                            BillingYear = b.BillingYear,
-                            BillAmountInDueDate = b.BillAmountInDueDate,
-                            BillAmountAfterDueDate = b.BillAmountAfterDueDate,
-                            Arrears = b.Arrears,
-                            PaidAmount = b.PaidAmount,
-                            MaintCharges = b.MaintCharges,
-                            PaymentStatus = b.PaymentStatus
-                        };
-                }
-
-                // Month / Year from dropdowns (project search path only)
                 var monthVariants = MaintenanceBillDuplicateChecker.MonthVariants(selectedMonth).ToList();
                 var yearVariants = MaintenanceBillDuplicateChecker.YearVariants(selectedYear).ToList();
                 query = query.Where(r =>
@@ -1818,6 +1708,135 @@ namespace BMSBT.Controllers
                 .ToPagedList(pageNumber, AllMBillsPageSize);
 
             return View(viewName, paged);
+        }
+
+        /// <summary>Grid rows from dbo.MaintenanceBills only.</summary>
+        private IQueryable<MaintenanceBillListDto> QueryMaintenanceBillsRows(
+            string? btNoSearch,
+            string? selectedProject,
+            string? selectedBlock,
+            bool hasBtNo,
+            bool hasBlock)
+        {
+            if (hasBtNo)
+            {
+                return
+                    from b in _dbContext.MaintenanceBills.AsNoTracking()
+                    where b.Btno != null && b.Btno.Contains(btNoSearch!)
+                    select new MaintenanceBillListDto
+                    {
+                        Uid = b.Uid,
+                        Btno = b.Btno,
+                        CustomerName = b.CustomerName,
+                        Project = selectedProject,
+                        Block = selectedBlock,
+                        BillingMonth = b.BillingMonth,
+                        BillingYear = b.BillingYear,
+                        BillAmountInDueDate = b.BillAmountInDueDate,
+                        BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                        Arrears = b.Arrears,
+                        PaidAmount = b.PaidAmount,
+                        MaintCharges = b.MaintCharges,
+                        PaymentStatus = b.PaymentStatus
+                    };
+            }
+
+            var projectBtNos = ResolveProjectBtNos(selectedProject!, selectedBlock, hasBlock);
+
+            return
+                from b in _dbContext.MaintenanceBills.AsNoTracking()
+                where b.Btno != null && projectBtNos.Contains(b.Btno)
+                select new MaintenanceBillListDto
+                {
+                    Uid = b.Uid,
+                    Btno = b.Btno,
+                    CustomerName = b.CustomerName,
+                    Project = selectedProject,
+                    Block = selectedBlock,
+                    BillingMonth = b.BillingMonth,
+                    BillingYear = b.BillingYear,
+                    BillAmountInDueDate = b.BillAmountInDueDate,
+                    BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                    Arrears = b.Arrears,
+                    PaidAmount = b.PaidAmount,
+                    MaintCharges = b.MaintCharges,
+                    PaymentStatus = b.PaymentStatus
+                };
+        }
+
+        /// <summary>Grid rows from dbo.MBill_Comparison only.</summary>
+        private IQueryable<MaintenanceBillListDto> QueryMBillComparisonRows(
+            string? btNoSearch,
+            string? selectedProject,
+            string? selectedBlock,
+            bool hasBtNo,
+            bool hasBlock)
+        {
+            if (hasBtNo)
+            {
+                return
+                    from b in _dbContext.MBillComparisons.AsNoTracking()
+                    where b.Btno != null && b.Btno.Contains(btNoSearch!)
+                    select new MaintenanceBillListDto
+                    {
+                        Uid = b.Uid,
+                        Btno = b.Btno,
+                        CustomerName = b.CustomerName,
+                        Project = selectedProject,
+                        Block = selectedBlock,
+                        BillingMonth = b.BillingMonth,
+                        BillingYear = b.BillingYear,
+                        BillAmountInDueDate = b.BillAmountInDueDate,
+                        BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                        Arrears = b.Arrears,
+                        PaidAmount = b.PaidAmount,
+                        MaintCharges = b.MaintCharges,
+                        PaymentStatus = b.PaymentStatus
+                    };
+            }
+
+            var projectBtNos = ResolveProjectBtNos(selectedProject!, selectedBlock, hasBlock);
+
+            return
+                from b in _dbContext.MBillComparisons.AsNoTracking()
+                where b.Btno != null && projectBtNos.Contains(b.Btno)
+                select new MaintenanceBillListDto
+                {
+                    Uid = b.Uid,
+                    Btno = b.Btno,
+                    CustomerName = b.CustomerName,
+                    Project = selectedProject,
+                    Block = selectedBlock,
+                    BillingMonth = b.BillingMonth,
+                    BillingYear = b.BillingYear,
+                    BillAmountInDueDate = b.BillAmountInDueDate,
+                    BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                    Arrears = b.Arrears,
+                    PaidAmount = b.PaidAmount,
+                    MaintCharges = b.MaintCharges,
+                    PaymentStatus = b.PaymentStatus
+                };
+        }
+
+        private IQueryable<string> ResolveProjectBtNos(string selectedProject, string? selectedBlock, bool hasBlock)
+        {
+            var customerQuery = _dbContext.CustomersMaintenance.AsNoTracking()
+                .Where(c => c.Project == selectedProject);
+
+            if (hasBlock)
+            {
+                customerQuery = customerQuery.Where(c => c.Block == selectedBlock);
+            }
+
+            return customerQuery
+                .Select(c => c.BTNo)
+                .Where(b => b != null && b != "")
+                .Concat(
+                    customerQuery
+                        .Select(c => c.BTNoMaintenance)
+                        .Where(b => b != null && b != ""))
+                .Select(b => b!)
+                .Distinct();
         }
     }
 }

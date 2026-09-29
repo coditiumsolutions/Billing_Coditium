@@ -1,142 +1,173 @@
 ﻿@model BMSBT.DTO.BillViewModel
+@using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
     ViewData["Title"] = "Open Bill By Reference Number";
     Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+    var paymentTypeList = ViewBag.PaymentTypeList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+    var bankBranchList = ViewBag.BankBranchList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
 }
+
+<style>
+    .pay-section {
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        padding: 0.65rem 0.75rem 0.5rem;
+        margin-bottom: 0.75rem;
+        background: #fafbfd;
+    }
+    .pay-section-title {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #101f63;
+        margin: 0 0 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .pay-section .form-group {
+        margin-bottom: 0.4rem;
+    }
+    .pay-section label {
+        font-size: 0.72rem;
+        margin-bottom: 0.15rem;
+        color: #495057;
+    }
+    .pay-section .form-control-sm,
+    .pay-section .btn-sm {
+        height: calc(1.5em + 0.4rem + 2px);
+        padding: 0.2rem 0.45rem;
+        font-size: 0.8125rem;
+    }
+</style>
 
 <div class="card shadow-lg">
     <div style="background-color:#101f63; color:white; height:45px;">
         <h3 class="mb-0" style="margin-left:15px; margin-top:5px;">Pay Bill</h3>
     </div>
-    <div class="card-body">
-        <form asp-action="OpenBill" asp-controller="MaintenanceBill" method="post">
-            <div class="form-row align-items-end">
-                <div class="form-group col-6 col-sm-4 col-md-2 col-lg-2 mb-2 mb-lg-0">
-                    <label asp-for="BillingMonth" class="small mb-1 d-block">Billing Month</label>
-                    <select asp-for="BillingMonth" class="form-control form-control-sm">
-                        <option value="">— Month —</option>
-                        <option value="January">January</option>
-                        <option value="February">February</option>
-                        <option value="March">March</option>
-                        <option value="April">April</option>
-                        <option value="May">May</option>
-                        <option value="June">June</option>
-                        <option value="July">July</option>
-                        <option value="August">August</option>
-                        <option value="September">September</option>
-                        <option value="October">October</option>
-                        <option value="November">November</option>
-                        <option value="December">December</option>
-                    </select>
-                </div>
-                <div class="form-group col-6 col-sm-4 col-md-2 col-lg-2 mb-2 mb-lg-0">
-                    <label asp-for="BillingYear" class="small mb-1 d-block">Billing Year</label>
-                    <select asp-for="BillingYear" class="form-control form-control-sm">
-                        <option value="">— Year —</option>
-                        <option value="2025">2025</option>
-                        <option value="2026">2026</option>
-                        <option value="2027">2027</option>
-                    </select>
-                </div>
-                <div class="form-group col-6 col-sm-4 col-md-3 col-lg-2 mb-2 mb-lg-0">
-                    <label asp-for="PaidOn" class="small mb-1 d-block">Paid On</label>
-                    <input asp-for="PaidOn" type="date" class="form-control form-control-sm" />
-                </div>
-                <div class="form-group col-6 col-sm-4 col-md-2 col-lg-2 mb-2 mb-lg-0">
-                    <label asp-for="PaymentType" class="small mb-1 d-block">Payment Type</label>
-                    <select asp-for="PaymentType" class="form-control form-control-sm">
-                        <option value="Paid">Paid</option>
-                        <option value="Unpaid">Unpaid</option>
-                    </select>
-                </div>
-                <div class="form-group col-12 col-sm-12 col-md-3 col-lg-4 mb-2 mb-lg-0">
-                    <label asp-for="BankBranch" class="small mb-1 d-block">Bank Branch</label>
-                    <select asp-for="BankBranch" class="form-control form-control-sm">
-                        <option value="Allied Bank">Allied Bank</option>
-                        <option value="XYZ Bank">XYZ Bank</option>
-                    </select>
-                </div>
-            </div>
+    <div class="card-body py-3">
+        <form asp-action="OpenBill" asp-controller="MaintenanceBill" method="post" id="paymentForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="BillUid" id="BillUid" />
 
-            <div class="row mt-3 align-items-end">
-                <div class="col-md-4">
-                    <label asp-for="Btno">Enter Tracking No.</label>
-                    <div class="input-group">
-                        <input asp-for="Btno" class="form-control" placeholder="BTO-10790" autocomplete="off" />
-                        <div class="input-group-append">
-                            <button type="button" class="btn btn-outline-primary" id="btnLookupBill" title="Look up bill for selected month and year">
-                                <span class="lookup-btn-label">Find bill</span>
-                                <span class="spinner-border spinner-border-sm d-none ml-1" id="lookupSpinner" role="status" aria-hidden="true"></span>
-                            </button>
-                        </div>
+            <!-- Section 1: Find Bill -->
+            <div class="pay-section">
+                <div class="pay-section-title">Find Bill</div>
+                <div class="form-row align-items-end">
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="BillingMonth">Billing Month</label>
+                        <select asp-for="BillingMonth" class="form-control form-control-sm">
+                            <option value="">— Month —</option>
+                            <option value="January">January</option>
+                            <option value="February">February</option>
+                            <option value="March">March</option>
+                            <option value="April">April</option>
+                            <option value="May">May</option>
+                            <option value="June">June</option>
+                            <option value="July">July</option>
+                            <option value="August">August</option>
+                            <option value="September">September</option>
+                            <option value="October">October</option>
+                            <option value="November">November</option>
+                            <option value="December">December</option>
+                        </select>
                     </div>
-                    <small class="text-danger d-none" id="lookupClientError"></small>
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="ReferenceNumber">Reference Number</label>
-                    <input asp-for="ReferenceNumber" class="form-control" readonly />
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="CustomerName">Customer Name</label>
-                    <input asp-for="CustomerName" class="form-control" readonly />
-                </div>
-            </div>
-
-            
-
-            <div class="mt-4">
-                <button type="submit" name="submitAction" value="SearchBill" class="btn btn-success">Search Bill</button>
-                <button type="submit" name="submitAction" value="MarkPaid" class="btn btn-primary">Mark Paid</button>
-                <button type="submit" name="submitAction" value="MarkPaidWithSurcharge" class="btn btn-info">Mark Paid With Surcharge</button>
-            </div>
-        </form>
-
-        <!-- Bill preview / status (AJAX, does not replace form submit flow) -->
-        <div class="modal fade" id="billLookupModal" tabindex="-1" role="dialog" aria-labelledby="billLookupModalTitle" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <div class="modal-header py-2">
-                        <h5 class="modal-title" id="billLookupModalTitle">Bill details</h5>
-                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="BillingYear">Billing Year</label>
+                        <select asp-for="BillingYear" class="form-control form-control-sm">
+                            <option value="">— Year —</option>
+                            <option value="2025">2025</option>
+                            <option value="2026">2026</option>
+                            <option value="2027">2027</option>
+                        </select>
                     </div>
-                    <div class="modal-body">
-                        <div id="billLookupModalLoading" class="text-center py-4 d-none">
-                            <div class="spinner-border text-primary" role="status"><span class="sr-only">Loading…</span></div>
-                            <div class="mt-2 small text-muted">Searching…</div>
-                        </div>
-                        <div id="billLookupModalError" class="alert alert-warning d-none mb-0" role="alert"></div>
-                        <div id="billLookupModalBody" class="d-none">
-                            <input type="hidden" id="modalBillUid" value="" />
-                            <dl class="row small mb-2">
-                                <dt class="col-sm-4">BT No</dt>
-                                <dd class="col-sm-8" id="modalBtno"></dd>
-                                <dt class="col-sm-4">Owner</dt>
-                                <dd class="col-sm-8" id="modalOwner"></dd>
-                                <dt class="col-sm-4">Period</dt>
-                                <dd class="col-sm-8" id="modalPeriod"></dd>
-                                <dt class="col-sm-4">Amount</dt>
-                                <dd class="col-sm-8" id="modalAmount"></dd>
-                                <dt class="col-sm-4">Bill status</dt>
-                                <dd class="col-sm-8"><span class="badge badge-secondary" id="modalDbStatus"></span></dd>
-                            </dl>
-                            <p class="small text-muted mb-2">
-                                New status (from form): <strong id="modalFormStatusLabel"></strong>
-                            </p>
-                            <div class="d-flex flex-wrap justify-content-between align-items-center">
-                                <button type="button" class="btn btn-primary btn-sm" id="btnModalUpdateStatus">
-                                    <span class="update-label">Update status</span>
-                                    <span class="spinner-border spinner-border-sm d-none ml-1" id="updateSpinner" role="status" aria-hidden="true"></span>
+                    <div class="form-group col-12 col-md-5 mb-2 mb-md-0">
+                        <label asp-for="Btno">Enter Tracking No.</label>
+                        <div class="input-group input-group-sm">
+                            <input asp-for="Btno" class="form-control form-control-sm" placeholder="BTO-10790" autocomplete="off" />
+                            <div class="input-group-append">
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="btnLookupBill" title="Look up the bill for the selected tracking number, month, and year">
+                                    <span class="lookup-btn-label">Find Bill</span>
+                                    <span class="spinner-border spinner-border-sm d-none ml-1" id="lookupSpinner" role="status" aria-hidden="true"></span>
                                 </button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Close</button>
                             </div>
                         </div>
+                        <small class="text-danger d-none" id="lookupClientError"></small>
                     </div>
                 </div>
             </div>
-        </div>
+
+            <!-- Section 2: Bill from MBill_Comparison -->
+            <div class="pay-section">
+                <div class="pay-section-title">Bill Details</div>
+                <div class="form-row">
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="ReferenceNumber">Reference Number</label>
+                        <input asp-for="ReferenceNumber" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="CustomerName">Customer Name</label>
+                        <input asp-for="CustomerName" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-4 col-md-1">
+                        <label asp-for="BillBillingMonth">Billing Month</label>
+                        <input asp-for="BillBillingMonth" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-4 col-md-1">
+                        <label asp-for="BillBillingYear">Billing Year</label>
+                        <input asp-for="BillBillingYear" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-4 col-md-2">
+                        <label asp-for="BillPaymentStatus">Payment Status</label>
+                        <input asp-for="BillPaymentStatus" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="BillAmountInDueDate">Bill Amount In Due Date</label>
+                        <input asp-for="BillAmountInDueDate" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="BillAmountAfterDueDate">Bill Amount After Due Date</label>
+                        <input asp-for="BillAmountAfterDueDate" class="form-control form-control-sm" readonly />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: Payment entry -->
+            <div class="pay-section">
+                <div class="pay-section-title">Payment</div>
+                <div class="form-row align-items-end">
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="PaidOn">Paid On</label>
+                        <input asp-for="PaidOn" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="PaymentType">Payment Type</label>
+                        <select asp-for="PaymentType" id="PaymentType" class="form-control form-control-sm" asp-items="paymentTypeList">
+                        </select>
+                    </div>
+                    <div class="form-group col-6 col-md-3 mb-2 mb-md-0">
+                        <label asp-for="BankBranch">Bank Branch</label>
+                        <select asp-for="BankBranch" class="form-control form-control-sm" asp-items="bankBranchList">
+                            <option value="">— Bank —</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="PaidAmount">Paid Amount</label>
+                        <input asp-for="PaidAmount" id="PaidAmount" type="number" class="form-control form-control-sm" min="0" step="1" />
+                        <small class="text-danger d-none" id="paidAmountError">Paid Amount is required.</small>
+                    </div>
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label class="d-block">&nbsp;</label>
+                        <button type="submit" name="submitAction" value="PayNow" class="btn btn-primary btn-sm btn-block" id="btnPayNow">Pay Now</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-2">
+                <button type="submit" name="submitAction" value="SearchBill" class="btn btn-success btn-sm">Search Bill</button>
+                <button type="submit" name="submitAction" value="MarkPaid" class="btn btn-outline-primary btn-sm">Mark Paid</button>
+                <button type="submit" name="submitAction" value="MarkPaidWithSurcharge" class="btn btn-outline-info btn-sm">Mark Paid With Surcharge</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -153,10 +184,16 @@
     });
 
     document.querySelectorAll("button[name='submitAction']").forEach(button => {
-        button.addEventListener("click", function () {
-            var form = document.querySelector("form");
+        button.addEventListener("click", function (e) {
+            var form = document.getElementById("paymentForm");
             var v = this.value;
-            if (v === "MarkPaid" || v === "MarkPaidWithSurcharge") {
+            if (v === "PayNow") {
+                if (!validatePayNow()) {
+                    e.preventDefault();
+                    return;
+                }
+                form.action = "/MaintenanceBill/PayNow";
+            } else if (v === "MarkPaid" || v === "MarkPaidWithSurcharge") {
                 form.action = "/MaintenanceBill/MarkPaid";
             } else {
                 form.action = "/MaintenanceBill/OpenBill";
@@ -164,28 +201,103 @@
         });
     });
 
-    (function billLookupModal() {
+    function eqIgnoreCase(a, b) {
+        return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+    }
+
+    function getVal(name) {
+        var form = document.getElementById("paymentForm");
+        var el = form && form.querySelector("[name=\"" + name + "\"]");
+        return el ? (el.value || "").trim() : "";
+    }
+
+    function setVal(name, value) {
+        var form = document.getElementById("paymentForm");
+        var el = form && form.querySelector("[name=\"" + name + "\"]");
+        if (el) el.value = value != null ? String(value) : "";
+    }
+
+    function syncPaidAmountFromPaymentType() {
+        var paymentType = getVal("PaymentType");
+        var paidAmountEl = document.getElementById("PaidAmount");
+        var paidAmountError = document.getElementById("paidAmountError");
+        if (paidAmountError) paidAmountError.classList.add("d-none");
+
+        if (eqIgnoreCase(paymentType, "Paid")) {
+            setVal("PaidAmount", getVal("BillAmountInDueDate"));
+            if (paidAmountEl) paidAmountEl.readOnly = true;
+            return;
+        }
+
+        if (eqIgnoreCase(paymentType, "Paid with Surcharge")) {
+            setVal("PaidAmount", getVal("BillAmountAfterDueDate"));
+            if (paidAmountEl) paidAmountEl.readOnly = true;
+            return;
+        }
+
+        if (eqIgnoreCase(paymentType, "Other Amount") || eqIgnoreCase(paymentType, "Advance Paid")) {
+            setVal("PaidAmount", "");
+            if (paidAmountEl) {
+                paidAmountEl.readOnly = false;
+                paidAmountEl.focus();
+            }
+            return;
+        }
+
+        if (paidAmountEl) paidAmountEl.readOnly = false;
+    }
+
+    function validatePayNow() {
+        var paidAmountError = document.getElementById("paidAmountError");
+        if (paidAmountError) paidAmountError.classList.add("d-none");
+
+        if (!getVal("BillUid")) {
+            Swal.fire({ icon: "warning", title: "Please find a bill first.", showConfirmButton: true, timer: 3000 });
+            return false;
+        }
+
+        var paymentType = getVal("PaymentType");
+        var amt = getVal("PaidAmount");
+
+        if (eqIgnoreCase(paymentType, "Other Amount")) {
+            if (!amt || Number(amt) <= 0) {
+                if (paidAmountError) paidAmountError.classList.remove("d-none");
+                Swal.fire({ icon: "warning", title: "Enter Paid Amount before saving Other Amount.", showConfirmButton: true });
+                return false;
+            }
+        }
+
+        if (eqIgnoreCase(paymentType, "Advance Paid")) {
+            if (!amt || Number(amt) <= 0) {
+                if (paidAmountError) paidAmountError.classList.remove("d-none");
+                Swal.fire({ icon: "warning", title: "Enter Paid Amount for Advance Paid.", showConfirmButton: true });
+                return false;
+            }
+            var inDue = Number(getVal("BillAmountInDueDate") || 0);
+            var afterDue = Number(getVal("BillAmountAfterDueDate") || 0);
+            if (Number(amt) <= inDue || Number(amt) <= afterDue) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Paid Amount must be greater than Amount In Due Date and Amount After Due Date.",
+                    showConfirmButton: true
+                });
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    (function billLookup() {
         var lookupUrl = '@Url.Action("LookupBill", "MaintenanceBill")';
-        var updateUrl = '@Url.Action("UpdateBillPaymentStatus", "MaintenanceBill")';
-        var form = document.querySelector("form");
+        var form = document.getElementById("paymentForm");
         var btnLookup = document.getElementById("btnLookupBill");
         var lookupSpinner = document.getElementById("lookupSpinner");
         var lookupClientError = document.getElementById("lookupClientError");
-        var $modal = window.jQuery && window.jQuery("#billLookupModal");
-        var modalLoading = document.getElementById("billLookupModalLoading");
-        var modalError = document.getElementById("billLookupModalError");
-        var modalBody = document.getElementById("billLookupModalBody");
-        var btnUpdate = document.getElementById("btnModalUpdateStatus");
-        var updateSpinner = document.getElementById("updateSpinner");
 
         function getToken() {
             var t = form && form.querySelector('input[name="__RequestVerificationToken"]');
             return t ? t.value : "";
-        }
-
-        function getVal(name) {
-            var el = form && form.querySelector("[name=\"" + name + "\"]");
-            return el ? (el.value || "").trim() : "";
         }
 
         function setLookupLoading(on) {
@@ -194,62 +306,29 @@
             if (lookupSpinner) lookupSpinner.classList.toggle("d-none", !on);
         }
 
-        function setUpdateLoading(on) {
-            if (!btnUpdate) return;
-            btnUpdate.disabled = on;
-            if (updateSpinner) updateSpinner.classList.toggle("d-none", !on);
+        function clearBillDetails() {
+            setVal("BillUid", "");
+            setVal("ReferenceNumber", "");
+            setVal("CustomerName", "");
+            setVal("BillBillingMonth", "");
+            setVal("BillBillingYear", "");
+            setVal("BillPaymentStatus", "");
+            setVal("BillAmountInDueDate", "");
+            setVal("BillAmountAfterDueDate", "");
+            setVal("PaidAmount", "");
         }
 
-        function resetModalPanels() {
-            if (modalLoading) modalLoading.classList.add("d-none");
-            if (modalError) { modalError.classList.add("d-none"); modalError.textContent = ""; }
-            if (modalBody) modalBody.classList.add("d-none");
-        }
-
-        function showModalLoading() {
-            resetModalPanels();
-            if (modalLoading) modalLoading.classList.remove("d-none");
-            if ($modal && $modal.modal) $modal.modal("show");
-        }
-
-        function showModalError(msg) {
-            resetModalPanels();
-            if (modalError) {
-                modalError.textContent = msg || "Something went wrong.";
-                modalError.classList.remove("d-none");
-            }
-            if ($modal && $modal.modal) $modal.modal("show");
-        }
-
-        function refreshFormStatusLabel() {
-            var sel = form && form.querySelector('select[name="PaymentType"]');
-            var lab = document.getElementById("modalFormStatusLabel");
-            if (!lab || !sel) return;
-            var opt = sel.options[sel.selectedIndex];
-            lab.textContent = opt ? opt.text : "";
-        }
-
-        function fillModalSuccess(data) {
-            resetModalPanels();
-            if (modalBody) modalBody.classList.remove("d-none");
-            document.getElementById("modalBillUid").value = data.uid != null ? String(data.uid) : "";
-            document.getElementById("modalBtno").textContent = data.btno || "—";
-            document.getElementById("modalOwner").textContent = data.customerName || "—";
-            document.getElementById("modalPeriod").textContent =
-                (data.billingMonth || "—") + " " + (data.billingYear || "");
-            var amt = data.amount != null ? Number(data.amount) : 0;
-            document.getElementById("modalAmount").textContent = amt.toLocaleString(undefined, { maximumFractionDigits: 0 });
-            document.getElementById("modalDbStatus").textContent = data.paymentStatus || "—";
-            refreshFormStatusLabel();
-
-            if (form) {
-                var refEl = form.querySelector('input[name="ReferenceNumber"]');
-                var nameEl = form.querySelector('input[name="CustomerName"]');
-                if (refEl && data.referenceNumber != null && data.referenceNumber !== "") refEl.value = data.referenceNumber;
-                if (nameEl && data.customerName != null && data.customerName !== "") nameEl.value = data.customerName;
-            }
-
-            if ($modal && $modal.modal) $modal.modal("show");
+        function fillBillDetails(data) {
+            setVal("BillUid", data.uid);
+            setVal("ReferenceNumber", data.referenceNumber || "");
+            setVal("CustomerName", data.customerName || "");
+            setVal("BillBillingMonth", data.billingMonth || "");
+            setVal("BillBillingYear", data.billingYear || "");
+            setVal("BillPaymentStatus", data.paymentStatus || "");
+            var amtIn = data.billAmountInDueDate != null ? data.billAmountInDueDate : data.amount;
+            setVal("BillAmountInDueDate", amtIn != null ? amtIn : "");
+            setVal("BillAmountAfterDueDate", data.billAmountAfterDueDate != null ? data.billAmountAfterDueDate : "");
+            syncPaidAmountFromPaymentType();
         }
 
         function runLookup() {
@@ -288,7 +367,6 @@
                 return;
             }
 
-            showModalLoading();
             setLookupLoading(true);
 
             var body = new URLSearchParams();
@@ -309,85 +387,29 @@
                 .then(function (data) {
                     var found = data.found === true || data.Found === true;
                     if (!found) {
+                        clearBillDetails();
                         var msg = data.message || data.Message || "No bill found for this Tracking No and Month";
-                        showModalError(msg);
+                        Swal.fire({ icon: "warning", title: msg, showConfirmButton: true, timer: 3500 });
                         return;
                     }
-                    fillModalSuccess({
+                    fillBillDetails({
                         uid: data.uid != null ? data.uid : data.Uid,
-                        btno: data.btno != null ? data.btno : data.Btno,
                         customerName: data.customerName != null ? data.customerName : data.CustomerName,
                         billingMonth: data.billingMonth != null ? data.billingMonth : data.BillingMonth,
                         billingYear: data.billingYear != null ? data.billingYear : data.BillingYear,
                         amount: data.amount != null ? data.amount : data.Amount,
+                        billAmountInDueDate: data.billAmountInDueDate != null ? data.billAmountInDueDate : data.BillAmountInDueDate,
+                        billAmountAfterDueDate: data.billAmountAfterDueDate != null ? data.billAmountAfterDueDate : data.BillAmountAfterDueDate,
                         paymentStatus: data.paymentStatus != null ? data.paymentStatus : data.PaymentStatus,
                         referenceNumber: data.referenceNumber != null ? data.referenceNumber : data.ReferenceNumber
                     });
                 })
                 .catch(function () {
-                    showModalError("Unable to look up the bill. Please try again.");
+                    clearBillDetails();
+                    Swal.fire({ icon: "error", title: "Unable to look up the bill. Please try again.", showConfirmButton: true });
                 })
                 .finally(function () {
                     setLookupLoading(false);
-                });
-        }
-
-        function runUpdateStatus() {
-            var uidStr = document.getElementById("modalBillUid").value;
-            var uid = parseInt(uidStr, 10);
-            if (!uid) {
-                Swal.fire({ icon: "error", title: "No bill loaded.", timer: 2500, showConfirmButton: false });
-                return;
-            }
-
-            var paymentStatus = getVal("PaymentType");
-            var bankBranch = getVal("BankBranch");
-            var token = getToken();
-            if (!token) {
-                Swal.fire({ icon: "error", title: "Security token missing. Refresh the page.", timer: 3000, showConfirmButton: false });
-                return;
-            }
-
-            setUpdateLoading(true);
-            var body = new URLSearchParams();
-            body.append("__RequestVerificationToken", token);
-            body.append("uid", String(uid));
-            body.append("paymentStatus", paymentStatus);
-            body.append("bankBranch", bankBranch);
-
-            fetch(updateUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-                body: body.toString()
-            })
-                .then(function (r) {
-                    if (!r.ok) throw new Error("Network error");
-                    return r.json();
-                })
-                .then(function (data) {
-                    var ok = data.success === true || data.Success === true;
-                    if (!ok) {
-                        Swal.fire({ icon: "error", title: data.message || data.Message || "Update failed.", showConfirmButton: true });
-                        return;
-                    }
-                    var status = data.paymentStatus != null ? data.paymentStatus : (data.PaymentStatus || "");
-                    var successMsg = data.message != null ? data.message : (data.Message || "Bill status updated successfully");
-                    var sel = form.querySelector('select[name="PaymentType"]');
-                    if (sel) {
-                        var match = Array.prototype.slice.call(sel.options).some(function (o) {
-                            return o.value === status;
-                        });
-                        if (match) sel.value = status;
-                    }
-                    document.getElementById("modalDbStatus").textContent = status || "—";
-                    refreshFormStatusLabel();
-                    Swal.fire({ icon: "success", title: successMsg, showConfirmButton: true, timer: 3500 });
-                })
-                .catch(function () {
-                    Swal.fire({ icon: "error", title: "Unable to update status. Please try again.", showConfirmButton: true });
-                })
-                .finally(function () {
-                    setUpdateLoading(false);
                 });
         }
 
@@ -403,15 +425,10 @@
             });
         }
 
-        var payType = form && form.querySelector('select[name="PaymentType"]');
-        if (payType) payType.addEventListener("change", refreshFormStatusLabel);
-
-        if (btnUpdate) btnUpdate.addEventListener("click", runUpdateStatus);
-
-        if ($modal && $modal.on) {
-            $modal.on("hidden.bs.modal", function () {
-                resetModalPanels();
-            });
+        var paymentTypeEl = document.getElementById("PaymentType");
+        if (paymentTypeEl) {
+            paymentTypeEl.addEventListener("change", syncPaidAmountFromPaymentType);
+            syncPaidAmountFromPaymentType();
         }
     })();
 </script>

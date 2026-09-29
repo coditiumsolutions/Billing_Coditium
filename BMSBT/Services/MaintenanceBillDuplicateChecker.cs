@@ -252,7 +252,8 @@ public static class MaintenanceBillDuplicateChecker
             Fine = bill.Fine,
             OtherCharges = bill.OtherCharges,
             WaterCharges = bill.WaterCharges,
-            PaidAmount = bill.PaidAmount
+            PaidAmount = bill.PaidAmount,
+            AdvanceAmount = bill.AdvanceAmount
         };
     }
 }

@@ -10,6 +10,8 @@ public class BillLookupResponse
     public string? BillingMonth { get; set; }
     public string? BillingYear { get; set; }
     public int? Amount { get; set; }
+    public int? BillAmountInDueDate { get; set; }
+    public int? BillAmountAfterDueDate { get; set; }
     public string? PaymentStatus { get; set; }
     public string? ReferenceNumber { get; set; }
 }

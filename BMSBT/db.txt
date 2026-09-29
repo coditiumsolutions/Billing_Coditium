@@ -1,4 +1,4 @@
-# Version: 2.1 | UpdatedAt: 24/09/2026
+# Version: 2.2 | UpdatedAt: 29/09/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -513,6 +513,7 @@ dbo.MaintenanceBills
 - WaterCharges: int(10) NULL
 - FineDept: varchar(100) NULL
 - PaidAmount: int(10) NULL
+- AdvanceAmount: int(10) NULL
 - PaymentAmount: int(10) NULL [REMOVED — renamed to PaidAmount]
 - Tag: varchar(100) NULL
 - AMI: varchar(50) NULL
@@ -557,6 +558,7 @@ dbo.MBill_Comparison
 - WaterCharges: int(10) NULL
 - FineDept: varchar(100) NULL
 - PaidAmount: int(10) NULL
+- AdvanceAmount: int(10) NULL
 - PaymentAmount: int(10) NULL [REMOVED — renamed to PaidAmount]
 - Tag: varchar(100) NULL
 - AMI: varchar(50) NULL

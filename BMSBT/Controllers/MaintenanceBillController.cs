@@ -6,6 +6,7 @@ using BMSBT.Roles;
 using BMSBT.Services;
 using DevExpress.XtraRichEdit.Import.Html;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.Web.CodeGenerators.Mvc.Templates.BlazorIdentity.Pages;
 using System.Net.Http.Headers;
@@ -779,7 +780,7 @@ namespace BMSBT.Controllers
             if (string.IsNullOrWhiteSpace(operatorId))
             {
                 TempData["ErrorMessage"] = "Operator ID not found. Add your user to Operator Setup or set Employee ID on the user profile, then log in again.";
-                return View(new BillViewModel());
+                return PaymentFormView(new BillViewModel());
             }
 
             try
@@ -790,15 +791,16 @@ namespace BMSBT.Controllers
                 var model = new BillViewModel
                 {
                     BillingMonth = currentOperator.BillingMonth,
-                    BillingYear = currentOperator.BillingYear
+                    BillingYear = currentOperator.BillingYear,
+                    PaymentType = "Paid"
                 };
 
-                return View("PaymentForm", model);
+                return PaymentFormView(model);
             }
             catch (KeyNotFoundException)
             {
                 TempData["ErrorMessage"] = "No operator setup row matches your Operator ID. Please update Operator Setup.";
-                return View("PaymentForm", new BillViewModel());
+                return PaymentFormView(new BillViewModel { PaymentType = "Paid" });
             }
         }
 
@@ -806,7 +808,57 @@ namespace BMSBT.Controllers
         [HttpGet]
         public Task<IActionResult> OpenBill() => PaymentForm();
 
-        /// <summary>AJAX: find a maintenance bill by tracking number, month, and year (any payment status).</summary>
+        private IActionResult PaymentFormView(BillViewModel model)
+        {
+            PopulatePaymentFormDropdowns();
+            if (string.IsNullOrWhiteSpace(model.PaymentType))
+                model.PaymentType = "Paid";
+            return View("PaymentForm", model);
+        }
+
+        private void PopulatePaymentFormDropdowns()
+        {
+            var paymentTypes = SplitConfigValues("PaymentType", "PaymentTypes");
+            if (!paymentTypes.Any(v => string.Equals(v, "Other Amount", StringComparison.OrdinalIgnoreCase)))
+                paymentTypes.Add("Other Amount");
+            if (!paymentTypes.Any(v => string.Equals(v, "Advance Paid", StringComparison.OrdinalIgnoreCase)))
+                paymentTypes.Add("Advance Paid");
+
+            ViewBag.PaymentTypeList = paymentTypes
+                .Select(v => new SelectListItem { Text = v, Value = v })
+                .ToList();
+
+            ViewBag.BankBranchList = SplitConfigValues("Banks")
+                .Select(v => new SelectListItem { Text = v, Value = v })
+                .ToList();
+        }
+
+        private List<string> SplitConfigValues(params string[] configKeys)
+        {
+            var rawValues = _dbContext.Configurations
+                .AsNoTracking()
+                .Where(c => c.ConfigKey != null && configKeys.Contains(c.ConfigKey))
+                .Select(c => c.ConfigValue)
+                .ToList();
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = new List<string>();
+            foreach (var raw in rawValues)
+            {
+                foreach (var part in (raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (part.Length == 0 || !seen.Add(part))
+                        continue;
+                    result.Add(part);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// AJAX: find a bill in MBill_Comparison by the selected tracking number, billing month, and billing year.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult LookupBill(string btno, string billingMonth, string billingYear)
@@ -840,13 +892,7 @@ namespace BMSBT.Controllers
 
             try
             {
-                var trimmedBt = btno.Trim();
-                var bill = _dbContext.MaintenanceBills
-                    .AsNoTracking()
-                    .FirstOrDefault(e =>
-                        e.Btno == trimmedBt &&
-                        e.BillingMonth == billingMonth &&
-                        e.BillingYear == billingYear);
+                var bill = FindComparisonBill(btno, billingMonth, billingYear, asNoTracking: true);
 
                 if (bill == null)
                 {
@@ -858,7 +904,7 @@ namespace BMSBT.Controllers
                 }
 
                 var amount = bill.BillAmountInDueDate
-                    ?? bill.MaintCharges
+                    ?? (bill.MaintCharges.HasValue ? (int)Math.Round(bill.MaintCharges.Value, MidpointRounding.AwayFromZero) : (int?)null)
                     ?? bill.BillAmountAfterDueDate
                     ?? 0;
 
@@ -871,6 +917,8 @@ namespace BMSBT.Controllers
                     BillingMonth = bill.BillingMonth,
                     BillingYear = bill.BillingYear,
                     Amount = amount,
+                    BillAmountInDueDate = bill.BillAmountInDueDate ?? amount,
+                    BillAmountAfterDueDate = bill.BillAmountAfterDueDate,
                     PaymentStatus = bill.PaymentStatus,
                     ReferenceNumber = bill.CustomerNo
                 });
@@ -885,14 +933,52 @@ namespace BMSBT.Controllers
             }
         }
 
-        /// <summary>AJAX: update bill payment status using the status selected on the form (and optional bank when paid).</summary>
+        /// <summary>
+        /// Latest MBill_Comparison row for the selected BT number, billing month, and billing year.
+        /// Month and year accept the usual format variants (September / 09 / 9).
+        /// </summary>
+        private MBillComparison? FindComparisonBill(string? btno, string? billingMonth, string? billingYear, string? paymentStatus = null, bool asNoTracking = false)
+        {
+            if (string.IsNullOrWhiteSpace(btno) || string.IsNullOrWhiteSpace(billingMonth) || string.IsNullOrWhiteSpace(billingYear))
+                return null;
+
+            var trimmedBt = btno.Trim();
+            var months = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth);
+            var years = MaintenanceBillDuplicateChecker.YearVariants(billingYear);
+            if (months.Count == 0 || years.Count == 0)
+                return null;
+
+            var query = asNoTracking
+                ? _dbContext.MBillComparisons.AsNoTracking()
+                : _dbContext.MBillComparisons.AsQueryable();
+
+            query = query.Where(e =>
+                e.Btno != null &&
+                e.BillingMonth != null &&
+                e.BillingYear != null &&
+                e.Btno.Trim() == trimmedBt &&
+                months.Contains(e.BillingMonth) &&
+                years.Contains(e.BillingYear));
+
+            if (!string.IsNullOrWhiteSpace(paymentStatus))
+            {
+                var status = paymentStatus.Trim();
+                query = query.Where(e => e.PaymentStatus == status);
+            }
+
+            return query
+                .OrderByDescending(e => e.Uid)
+                .FirstOrDefault();
+        }
+
+        /// <summary>AJAX: update payment status on the MBill_Comparison row found by Find Bill, and the matching MaintenanceBills row.</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult UpdateBillPaymentStatus(int uid, string paymentStatus, string? bankBranch)
         {
             try
             {
-                var bill = _dbContext.MaintenanceBills.FirstOrDefault(b => b.Uid == uid);
+                var bill = _dbContext.MBillComparisons.FirstOrDefault(b => b.Uid == uid);
                 if (bill == null)
                 {
                     return Json(new BillStatusUpdateResponse
@@ -905,19 +991,27 @@ namespace BMSBT.Controllers
                 if (string.IsNullOrWhiteSpace(paymentStatus))
                     paymentStatus = "Paid";
 
-                bill.PaymentStatus = paymentStatus.Trim();
-                if (bill.PaymentStatus.Equals("Paid", StringComparison.OrdinalIgnoreCase))
+                var status = paymentStatus.Trim();
+                var paidOn = DateOnly.FromDateTime(DateTime.Now);
+                var bank = string.IsNullOrWhiteSpace(bankBranch) ? null : bankBranch.Trim();
+                var isPaid = status.Equals("Paid", StringComparison.OrdinalIgnoreCase);
+
+                bill.PaymentStatus = status;
+                bill.PaymentDate = isPaid ? paidOn : null;
+                if (isPaid && bank != null)
+                    bill.BankDetail = bank;
+                bill.LastUpdated = DateTime.UtcNow;
+
+                var liveBill = FindMaintenanceBill(bill.Btno, bill.BillingMonth, bill.BillingYear);
+                if (liveBill != null)
                 {
-                    bill.PaymentDate = DateOnly.FromDateTime(DateTime.Now);
-                    if (!string.IsNullOrWhiteSpace(bankBranch))
-                        bill.BankDetail = bankBranch.Trim();
-                }
-                else
-                {
-                    bill.PaymentDate = null;
+                    liveBill.PaymentStatus = status;
+                    liveBill.PaymentDate = isPaid ? paidOn : null;
+                    if (isPaid && bank != null)
+                        liveBill.BankDetail = bank;
+                    liveBill.LastUpdated = DateTime.UtcNow;
                 }
 
-                bill.LastUpdated = DateTime.UtcNow;
                 _dbContext.SaveChanges();
 
                 return Json(new BillStatusUpdateResponse
@@ -937,6 +1031,27 @@ namespace BMSBT.Controllers
             }
         }
 
+        private MaintenanceBill? FindMaintenanceBill(string? btno, string? billingMonth, string? billingYear)
+        {
+            if (string.IsNullOrWhiteSpace(btno) || string.IsNullOrWhiteSpace(billingMonth) || string.IsNullOrWhiteSpace(billingYear))
+                return null;
+
+            var trimmedBt = btno.Trim();
+            var months = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth);
+            var years = MaintenanceBillDuplicateChecker.YearVariants(billingYear);
+
+            return _dbContext.MaintenanceBills
+                .Where(e =>
+                    e.Btno != null &&
+                    e.BillingMonth != null &&
+                    e.BillingYear != null &&
+                    e.Btno.Trim() == trimmedBt &&
+                    months.Contains(e.BillingMonth) &&
+                    years.Contains(e.BillingYear))
+                .OrderByDescending(e => e.Uid)
+                .FirstOrDefault();
+        }
+
 
 
 
@@ -949,28 +1064,27 @@ namespace BMSBT.Controllers
                 string.IsNullOrEmpty(model.Btno))
             {
                 ModelState.AddModelError("", "Please provide Billing Month, Billing Year, and Btno.");
-                return View("PaymentForm", model);
+                return PaymentFormView(model);
             }
 
-            // Query the database for a matching bill
             var bill = _dbContext.MaintenanceBills
                 .FirstOrDefault(e =>
                     e.BillingMonth == model.BillingMonth &&
                     e.BillingYear == model.BillingYear &&
-                     e.PaymentStatus == "Unpaid" &&
+                    e.PaymentStatus == "Unpaid" &&
                     e.Btno == model.Btno);
 
             if (bill == null)
             {
                 TempData["ErrorMessage"] = "No unpaid bill found for selected month.";
-                return View("PaymentForm", model);
+                return PaymentFormView(model);
             }
             // Update the model with values from the database
             model.ReferenceNumber = bill.CustomerNo;
             model.CustomerName = bill.CustomerName;
 
             ModelState.Clear();
-            return View("PaymentForm", model);
+            return PaymentFormView(model);
         }
 
 
@@ -994,19 +1108,210 @@ namespace BMSBT.Controllers
             if (bill == null)
             {
                 TempData["ErrorMessage"] = "No unpaid bill found for selected month.";
-                return View("PaymentForm", model);
+                return PaymentFormView(model);
             }
 
-            // Update bill payment details
-            bill.PaymentStatus = string.IsNullOrEmpty(model.PaymentType) ? "Paid" : model.PaymentType;
-            bill.PaymentDate = DateOnly.FromDateTime(DateTime.Now);
+            var status = string.IsNullOrEmpty(model.PaymentType) ? "Paid" : model.PaymentType;
+            var paidOn = model.PaidOn.HasValue
+                ? DateOnly.FromDateTime(model.PaidOn.Value)
+                : DateOnly.FromDateTime(DateTime.Now);
+
+            bill.PaymentStatus = status;
+            bill.PaymentDate = paidOn;
             bill.BankDetail = model.BankBranch;
+            if (model.PaidAmount.HasValue)
+                bill.PaidAmount = model.PaidAmount;
+            bill.LastUpdated = DateTime.UtcNow;
+
+            var comparisonBill = FindComparisonBill(model.Btno, model.BillingMonth, model.BillingYear);
+            if (comparisonBill != null)
+            {
+                comparisonBill.PaymentStatus = status;
+                comparisonBill.PaymentDate = paidOn;
+                comparisonBill.BankDetail = model.BankBranch;
+                if (model.PaidAmount.HasValue)
+                    comparisonBill.PaidAmount = model.PaidAmount;
+                comparisonBill.LastUpdated = DateTime.UtcNow;
+            }
 
             _dbContext.SaveChanges();
 
             TempData["SuccessMessage"] = "Bill marked as paid successfully!";
             ModelState.Clear();
-            return View("PaymentForm", model);
+            return PaymentFormView(model);
+        }
+
+        /// <summary>
+        /// Saves payment fields to the currently loaded MBill_Comparison bill (and matching MaintenanceBills row).
+        /// Advance Paid: PaidAmount must exceed Amount After Due Date; AdvanceAmount = PaidAmount - AmountInDueDate; status saved as Paid.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult PayNow(BillViewModel model)
+        {
+            if (model.BillUid == null || model.BillUid <= 0)
+            {
+                TempData["ErrorMessage"] = "Please find a bill first.";
+                return PaymentFormView(model);
+            }
+
+            var paymentType = (model.PaymentType ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(paymentType))
+                paymentType = "Paid";
+
+            if ((IsOtherAmountPayment(paymentType) || IsAdvancePaidPayment(paymentType))
+                && (!model.PaidAmount.HasValue || model.PaidAmount.Value <= 0))
+            {
+                TempData["ErrorMessage"] = IsAdvancePaidPayment(paymentType)
+                    ? "Paid Amount is required when Payment Type is Advance Paid."
+                    : "Paid Amount is required when Payment Type is Other Amount.";
+                return PaymentFormView(model);
+            }
+
+            var comparisonBill = _dbContext.MBillComparisons.FirstOrDefault(b => b.Uid == model.BillUid.Value);
+            if (comparisonBill == null)
+            {
+                TempData["ErrorMessage"] = "Bill not found.";
+                return PaymentFormView(model);
+            }
+
+            var paidOn = model.PaidOn.HasValue
+                ? DateOnly.FromDateTime(model.PaidOn.Value)
+                : DateOnly.FromDateTime(DateTime.Now);
+
+            var paidAmount = ResolvePaidAmount(model, comparisonBill);
+
+            if ((IsOtherAmountPayment(paymentType) || IsAdvancePaidPayment(paymentType))
+                && (!paidAmount.HasValue || paidAmount.Value <= 0))
+            {
+                TempData["ErrorMessage"] = IsAdvancePaidPayment(paymentType)
+                    ? "Paid Amount is required when Payment Type is Advance Paid."
+                    : "Paid Amount is required when Payment Type is Other Amount.";
+                return PaymentFormView(model);
+            }
+
+            if (IsAdvancePaidPayment(paymentType) && paidAmount.HasValue)
+            {
+                var inDue = comparisonBill.BillAmountInDueDate ?? 0;
+                var afterDue = comparisonBill.BillAmountAfterDueDate ?? 0;
+                if (paidAmount.Value <= inDue || paidAmount.Value <= afterDue)
+                {
+                    TempData["ErrorMessage"] =
+                        "For Advance Paid, Paid Amount must be greater than Bill Amount In Due Date and Bill Amount After Due Date.";
+                    return PaymentFormView(model);
+                }
+            }
+
+            var advanceAmount = ResolveAdvanceAmount(
+                paymentType,
+                paidAmount,
+                comparisonBill.BillAmountInDueDate,
+                comparisonBill.BillAmountAfterDueDate);
+
+            // Advance Paid is recorded as Paid status; AdvanceAmount holds the surplus.
+            var statusToSave = IsAdvancePaidPayment(paymentType) ? "Paid" : paymentType;
+
+            ApplyPaymentToBill(comparisonBill, statusToSave, paidOn, model.BankBranch, paidAmount, advanceAmount);
+
+            var liveBill = FindMaintenanceBill(comparisonBill.Btno, comparisonBill.BillingMonth, comparisonBill.BillingYear);
+            if (liveBill != null)
+                ApplyPaymentToBill(liveBill, statusToSave, paidOn, model.BankBranch, paidAmount, advanceAmount);
+
+            _dbContext.SaveChanges();
+
+            model.BillPaymentStatus = statusToSave;
+            model.PaidAmount = paidAmount;
+            model.PaidOn = paidOn.ToDateTime(TimeOnly.MinValue);
+            model.PaymentType = paymentType;
+
+            TempData["SuccessMessage"] = advanceAmount.HasValue && advanceAmount.Value > 0
+                ? $"Payment saved successfully. Advance Amount: {advanceAmount.Value}"
+                : "Payment saved successfully.";
+            ModelState.Clear();
+            return PaymentFormView(model);
+        }
+
+        private static bool IsOtherAmountPayment(string? paymentType) =>
+            string.Equals(paymentType?.Trim(), "Other Amount", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsAdvancePaidPayment(string? paymentType) =>
+            string.Equals(paymentType?.Trim(), "Advance Paid", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsPaidWithSurcharge(string? paymentType) =>
+            string.Equals(paymentType?.Trim(), "Paid with Surcharge", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsPaidPayment(string? paymentType) =>
+            string.Equals(paymentType?.Trim(), "Paid", StringComparison.OrdinalIgnoreCase);
+
+        private static int? ResolvePaidAmount(BillViewModel model, MBillComparison bill)
+        {
+            var paymentType = model.PaymentType;
+            if (IsPaidPayment(paymentType))
+                return model.PaidAmount ?? bill.BillAmountInDueDate;
+            if (IsPaidWithSurcharge(paymentType))
+                return model.PaidAmount ?? bill.BillAmountAfterDueDate;
+            return model.PaidAmount;
+        }
+
+        /// <summary>
+        /// Advance Paid: if PaidAmount &gt; AmountAfterDueDate,
+        /// AdvanceAmount = PaidAmount - AmountInDueDate.
+        /// Other Amount: same surplus formula when paid exceeds in-due or after-due.
+        /// </summary>
+        private static int? ResolveAdvanceAmount(string paymentType, int? paidAmount, int? amountInDueDate, int? amountAfterDueDate)
+        {
+            if (!paidAmount.HasValue)
+                return null;
+
+            var paid = paidAmount.Value;
+            var inDue = amountInDueDate ?? 0;
+            var afterDue = amountAfterDueDate ?? 0;
+
+            if (IsAdvancePaidPayment(paymentType))
+            {
+                if (paid > afterDue)
+                {
+                    var remaining = paid - inDue;
+                    return remaining > 0 ? remaining : null;
+                }
+
+                return null;
+            }
+
+            if (IsOtherAmountPayment(paymentType))
+            {
+                if (paid > inDue || paid > afterDue)
+                {
+                    var remaining = paid - inDue;
+                    return remaining > 0 ? remaining : null;
+                }
+            }
+
+            return null;
+        }
+
+        private static void ApplyPaymentToBill(MBillComparison bill, string paymentType, DateOnly paidOn, string? bankBranch, int? paidAmount, int? advanceAmount)
+        {
+            bill.PaymentStatus = paymentType;
+            bill.PaymentDate = paidOn;
+            if (!string.IsNullOrWhiteSpace(bankBranch))
+                bill.BankDetail = bankBranch.Trim();
+            if (paidAmount.HasValue)
+                bill.PaidAmount = paidAmount;
+            bill.AdvanceAmount = advanceAmount;
+            bill.LastUpdated = DateTime.UtcNow;
+        }
+
+        private static void ApplyPaymentToBill(MaintenanceBill bill, string paymentType, DateOnly paidOn, string? bankBranch, int? paidAmount, int? advanceAmount)
+        {
+            bill.PaymentStatus = paymentType;
+            bill.PaymentDate = paidOn;
+            if (!string.IsNullOrWhiteSpace(bankBranch))
+                bill.BankDetail = bankBranch.Trim();
+            if (paidAmount.HasValue)
+                bill.PaidAmount = paidAmount;
+            bill.AdvanceAmount = advanceAmount;
+            bill.LastUpdated = DateTime.UtcNow;
         }
 
 

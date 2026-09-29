@@ -42,6 +42,9 @@ public partial class MaintenanceBill
     /// <summary>Amount actually paid (DB column: PaidAmount).</summary>
     public int? PaidAmount { get; set; }
 
+    /// <summary>Advance / overpayment amount (DB column: AdvanceAmount).</summary>
+    public int? AdvanceAmount { get; set; }
+
     public string? PaymentMethod { get; set; }
 
     public string? BankDetail { get; set; }

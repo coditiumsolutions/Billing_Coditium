@@ -86,6 +86,19 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         // Calculate billing amounts based on tariff values, arrears, fine, and additional charges
         var billingCalculations = CalculateBillingAmounts(maintCharges, taxAmount, arrears, fineToChargeSum, waterCharges, otherCharges);
 
+        var previousAdvance = 0;
+        if (!string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear) && !string.IsNullOrEmpty(dto.BTNo))
+        {
+            var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
+            previousAdvance = await GetPreviousAdvanceAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
+        }
+
+        var afterAdvance = MaintenanceAdvanceAmountApplier.Apply(
+            billingCalculations.BillAmountInDueDate,
+            billingCalculations.BillSurcharge,
+            billingCalculations.BillAmountAfterDueDate,
+            previousAdvance);
+
         var bill = new MaintenanceBill
         {
             // Customer mapping
@@ -105,9 +118,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             TaxAmount = (int)Math.Round(taxAmount, MidpointRounding.AwayFromZero),
 
             // Billing calculations (dynamically calculated based on MaintCharges + TaxAmount)
-            BillAmountInDueDate = billingCalculations.BillAmountInDueDate,
-            BillSurcharge = billingCalculations.BillSurcharge,
-            BillAmountAfterDueDate = billingCalculations.BillAmountAfterDueDate,
+            BillAmountInDueDate = afterAdvance.AmountInDueDate,
+            BillSurcharge = afterAdvance.Surcharge,
+            BillAmountAfterDueDate = afterAdvance.AmountAfterDueDate,
+            AdvanceAmount = afterAdvance.RemainingAdvance > 0 ? afterAdvance.RemainingAdvance : null,
             Arrears = (int)Math.Round(arrears, MidpointRounding.AwayFromZero),
             Fine = (int)Math.Round(fineToChargeSum, MidpointRounding.AwayFromZero),
             OtherCharges = (int)Math.Round(otherCharges, MidpointRounding.AwayFromZero),
@@ -138,6 +152,13 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
         // Generation writes only to MBill_Comparison (not MaintenanceBills).
         _dbContext.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
+
+        if (previousAdvance > 0 && !string.IsNullOrEmpty(dto.BTNo) && !string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear))
+        {
+            var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
+            await ClearPreviousAdvanceAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return bill;
@@ -239,6 +260,45 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         }
 
         return 0m;
+    }
+
+    private async Task<int> GetPreviousAdvanceAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
+    {
+        var comparisonAdvance = await _dbContext.MBillComparisons
+            .AsNoTracking()
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .Select(b => b.AdvanceAmount)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (comparisonAdvance.HasValue && comparisonAdvance.Value > 0)
+            return comparisonAdvance.Value;
+
+        var maintAdvance = await _dbContext.MaintenanceBills
+            .AsNoTracking()
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .Select(b => b.AdvanceAmount)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return maintAdvance ?? 0;
+    }
+
+    private async Task ClearPreviousAdvanceAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
+    {
+        var comparisonRows = await _dbContext.MBillComparisons
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .Where(b => b.AdvanceAmount != null && b.AdvanceAmount > 0)
+            .ToListAsync(cancellationToken);
+        foreach (var row in comparisonRows)
+            row.AdvanceAmount = 0;
+
+        var maintRows = await _dbContext.MaintenanceBills
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .Where(b => b.AdvanceAmount != null && b.AdvanceAmount > 0)
+            .ToListAsync(cancellationToken);
+        foreach (var row in maintRows)
+            row.AdvanceAmount = 0;
     }
 
     private static List<string> BuildAdditionalChargeBtNoKeys(MaintenanceBillCreateDto dto)

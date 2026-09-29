@@ -217,6 +217,13 @@ public class MdBillingService : IMdBillingService
         // Step 5.6 – LateBill (Amount After Due Date)
         decimal lateBill = overallBill + surcharge;
 
+        var amountInDueInt = (int)Math.Round(overallBill, MidpointRounding.AwayFromZero);
+        var surchargeInt = (int)Math.Round(surcharge, MidpointRounding.AwayFromZero);
+        var afterDueInt = (int)Math.Round(lateBill, MidpointRounding.AwayFromZero);
+        var previousAdvance = await GetPreviousAdvanceAmountAsync(btNo, prevMonth, prevYear, previousBill, ct);
+        var afterAdvance = MaintenanceAdvanceAmountApplier.Apply(
+            amountInDueInt, surchargeInt, afterDueInt, previousAdvance);
+
         // Step 4.10 – Invoice No
         string invoiceNo = GenerateInvoiceNo(now, customer.CustomerNo);
 
@@ -248,15 +255,19 @@ public class MdBillingService : IMdBillingService
             WaterCharges           = (int)Math.Round(waterCharges, MidpointRounding.AwayFromZero),
             OtherCharges           = (int)Math.Round(otherCharges, MidpointRounding.AwayFromZero),
             Arrears                = (int)Math.Round(arrears, MidpointRounding.AwayFromZero),
-            BillAmountInDueDate    = (int)Math.Round(overallBill, MidpointRounding.AwayFromZero),
-            BillSurcharge          = (int)Math.Round(surcharge, MidpointRounding.AwayFromZero),
-            BillAmountAfterDueDate = (int)Math.Round(lateBill, MidpointRounding.AwayFromZero),
+            BillAmountInDueDate    = afterAdvance.AmountInDueDate,
+            BillSurcharge          = afterAdvance.Surcharge,
+            BillAmountAfterDueDate = afterAdvance.AmountAfterDueDate,
+            AdvanceAmount          = afterAdvance.RemainingAdvance > 0 ? afterAdvance.RemainingAdvance : null,
 
             InvoiceNo = invoiceNo
         };
 
         // Generation writes only to MBill_Comparison (not MaintenanceBills).
         _db.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
+
+        if (previousAdvance > 0)
+            await ClearPreviousAdvanceAmountAsync(btNo, prevMonth, prevYear, ct);
 
         customer.BillGenerationStatus = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(billingMonth, billingYear);
         customer.BillStatusMaint = "Unpaid";
@@ -268,11 +279,51 @@ public class MdBillingService : IMdBillingService
             CustomerUid = customerUid,
             Generated = true,
             Status = customer.BillGenerationStatus,
-            DebugInfo = arrearsDebug
+            DebugInfo = arrearsDebug + (previousAdvance > 0
+                ? $" | Advance applied={previousAdvance}, Remaining={afterAdvance.RemainingAdvance}"
+                : "")
         };
     }
 
     // ───────── Helpers ─────────
+
+    private async Task<int> GetPreviousAdvanceAmountAsync(
+        string btNo,
+        string prevMonth,
+        string prevYear,
+        MaintenanceBill? previousBill,
+        CancellationToken ct)
+    {
+        var comparisonAdvance = await _db.MBillComparisons
+            .AsNoTracking()
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .Select(b => b.AdvanceAmount)
+            .FirstOrDefaultAsync(ct);
+
+        if (comparisonAdvance.HasValue && comparisonAdvance.Value > 0)
+            return comparisonAdvance.Value;
+
+        return previousBill?.AdvanceAmount ?? 0;
+    }
+
+    private async Task ClearPreviousAdvanceAmountAsync(
+        string btNo, string prevMonth, string prevYear, CancellationToken ct)
+    {
+        var comparisonRows = await _db.MBillComparisons
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .Where(b => b.AdvanceAmount != null && b.AdvanceAmount > 0)
+            .ToListAsync(ct);
+        foreach (var row in comparisonRows)
+            row.AdvanceAmount = 0;
+
+        var maintRows = await _db.MaintenanceBills
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .Where(b => b.AdvanceAmount != null && b.AdvanceAmount > 0)
+            .ToListAsync(ct);
+        foreach (var row in maintRows)
+            row.AdvanceAmount = 0;
+    }
 
     private static (decimal arrears, string debugInfo) GetArrears(MaintenanceBill? previousBill)
     {

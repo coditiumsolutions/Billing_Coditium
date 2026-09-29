@@ -73,4 +73,7 @@ public partial class MBillComparison
 
     /// <summary>Amount actually paid (DB column: PaidAmount).</summary>
     public int? PaidAmount { get; set; }
+
+    /// <summary>Advance / overpayment amount (DB column: AdvanceAmount).</summary>
+    public int? AdvanceAmount { get; set; }
 }

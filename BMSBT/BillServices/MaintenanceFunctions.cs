@@ -68,11 +68,15 @@ namespace BMSBT.BillServices
                 arrearsAmount = GetArrearsFromPreviousBill(previousBill);
             }
 
+            var previousAdvance = GetPreviousAdvanceAmount(customer, previousMonth, previousYear, previousBill);
 
             // Generate a new bill with arrears
             var newBill = CreateNewBill(customer, currentBillingMonth, currentBillingYear,
                                         Convert.ToDecimal(tariff.Charges), Convert.ToDecimal(tariff.Tax),
-                                        IssueDate, DueDate, arrearsAmount); // Pass arrears
+                                        IssueDate, DueDate, arrearsAmount, previousAdvance);
+
+            if (previousAdvance > 0)
+                ClearPreviousAdvanceAmount(customer, previousMonth, previousYear);
 
             // Assign an invoice number and update the status
             AssignInvoiceNo(newBill);
@@ -186,6 +190,70 @@ namespace BMSBT.BillServices
                 .Where(b => b.BillingYear != null && yearVariants.Contains(b.BillingYear))
                 .OrderByDescending(b => b.Uid)
                 .FirstOrDefault();
+        }
+
+        /// <summary>
+        /// AdvanceAmount from previous period: prefers MBill_Comparison, then MaintenanceBills.
+        /// </summary>
+        private int GetPreviousAdvanceAmount(
+            CustomersMaintenance customer,
+            string previousMonth,
+            string previousYear,
+            MaintenanceBill? previousMaintenanceBill)
+        {
+            var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer).ToList();
+            var monthVariants = MaintenanceBillDuplicateChecker.MonthVariants(previousMonth).ToList();
+            var yearVariants = MaintenanceBillDuplicateChecker.YearVariants(previousYear).ToList();
+
+            if (btKeys.Count > 0 && monthVariants.Count > 0 && yearVariants.Count > 0)
+            {
+                var comparisonAdvance = _dbContext.MBillComparisons
+                    .AsNoTracking()
+                    .Where(b => b.Btno != null && btKeys.Contains(b.Btno))
+                    .Where(b => b.BillingMonth != null && monthVariants.Contains(b.BillingMonth))
+                    .Where(b => b.BillingYear != null && yearVariants.Contains(b.BillingYear))
+                    .OrderByDescending(b => b.Uid)
+                    .Select(b => b.AdvanceAmount)
+                    .FirstOrDefault();
+
+                if (comparisonAdvance.HasValue && comparisonAdvance.Value > 0)
+                    return comparisonAdvance.Value;
+            }
+
+            return previousMaintenanceBill?.AdvanceAmount ?? 0;
+        }
+
+        /// <summary>
+        /// Previous advance is consumed into the new bill; clear it on both previous-period tables.
+        /// </summary>
+        private void ClearPreviousAdvanceAmount(CustomersMaintenance customer, string previousMonth, string previousYear)
+        {
+            var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer).ToList();
+            var monthVariants = MaintenanceBillDuplicateChecker.MonthVariants(previousMonth).ToList();
+            var yearVariants = MaintenanceBillDuplicateChecker.YearVariants(previousYear).ToList();
+            if (btKeys.Count == 0 || monthVariants.Count == 0 || yearVariants.Count == 0)
+                return;
+
+            var comparisonRows = _dbContext.MBillComparisons
+                .Where(b => b.Btno != null && btKeys.Contains(b.Btno))
+                .Where(b => b.BillingMonth != null && monthVariants.Contains(b.BillingMonth))
+                .Where(b => b.BillingYear != null && yearVariants.Contains(b.BillingYear))
+                .Where(b => b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                .ToList();
+            foreach (var row in comparisonRows)
+                row.AdvanceAmount = 0;
+
+            var maintRows = _dbContext.MaintenanceBills
+                .Where(b => b.Btno != null && btKeys.Contains(b.Btno))
+                .Where(b => b.BillingMonth != null && monthVariants.Contains(b.BillingMonth))
+                .Where(b => b.BillingYear != null && yearVariants.Contains(b.BillingYear))
+                .Where(b => b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                .ToList();
+            foreach (var row in maintRows)
+                row.AdvanceAmount = 0;
+
+            if (comparisonRows.Count > 0 || maintRows.Count > 0)
+                _dbContext.SaveChanges();
         }
 
 
@@ -328,7 +396,8 @@ namespace BMSBT.BillServices
     decimal tax,
     DateOnly? IssueDate,
     DateOnly? DueDate,
-    decimal? ArrearAmount)
+    decimal? ArrearAmount,
+    int previousAdvanceAmount = 0)
         {
             // Convert inputs to decimal
             decimal amountDec = amount;
@@ -363,6 +432,13 @@ namespace BMSBT.BillServices
             // 3) Bill after due date: BillAmountAfterDueDate = BillAmountInDueDate + BillSurcharge
             decimal billAfterDue = Math.Round(billInDueDate + surcharge, 0);
 
+            // Apply previous AdvanceAmount against Amount In Due Date
+            var afterAdvance = MaintenanceAdvanceAmountApplier.Apply(
+                (int)billInDueDate,
+                (int)surcharge,
+                (int)billAfterDue,
+                previousAdvanceAmount);
+
             // 4) Tax and arrears as whole numbers (rounded)
             decimal taxAmount = Math.Round(taxDec, 0);
             decimal arrearsAmt = Math.Round(actualArrearDec, 0);
@@ -376,9 +452,10 @@ namespace BMSBT.BillServices
                 BillingYear = year,
 
                 // Assign the rounded values - cast to int to match database column types
-                BillAmountInDueDate = (int)billInDueDate,
-                BillSurcharge = (int)surcharge,
-                BillAmountAfterDueDate = (int)billAfterDue,
+                BillAmountInDueDate = afterAdvance.AmountInDueDate,
+                BillSurcharge = afterAdvance.Surcharge,
+                BillAmountAfterDueDate = afterAdvance.AmountAfterDueDate,
+                AdvanceAmount = afterAdvance.RemainingAdvance > 0 ? afterAdvance.RemainingAdvance : null,
                 TaxAmount = (int)taxAmount,
                 Arrears = (int)arrearsAmt,
                 MaintCharges = (int)amount,
