@@ -371,6 +371,43 @@ namespace BMSBT.Controllers
 
         private const int GenerateBillPageSize = 50;
 
+        /// <summary>
+        /// Multi BTNo generate/delete page (no grid). Uses operator billing month/year.
+        /// </summary>
+        public IActionResult MultiBills()
+        {
+            string userName = HttpContext.Session.GetString("UserName");
+            ViewBag.OperatorName = userName;
+
+            if (!string.IsNullOrEmpty(userName))
+            {
+                var userKey = userName.Trim();
+                var operatorSetup = _dbContext.OperatorsSetups
+                    .AsNoTracking()
+                    .FirstOrDefault(o =>
+                        (o.OperatorName != null && o.OperatorName == userKey) ||
+                        (o.OperatorID != null && o.OperatorID == userKey));
+
+                if (operatorSetup == null)
+                {
+                    operatorSetup = _dbContext.OperatorsSetups
+                        .AsNoTracking()
+                        .AsEnumerable()
+                        .FirstOrDefault(o =>
+                            string.Equals(o.OperatorName?.Trim(), userKey, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(o.OperatorID?.Trim(), userKey, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (operatorSetup != null)
+                {
+                    ViewBag.BillingMonth = operatorSetup.BillingMonth?.Trim();
+                    ViewBag.BillingYear = operatorSetup.BillingYear?.Trim();
+                }
+            }
+
+            return View();
+        }
+
         public IActionResult GenerateBill(
             string selectedProject,
             string selectedBlock,

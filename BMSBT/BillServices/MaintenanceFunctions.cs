@@ -443,6 +443,7 @@ namespace BMSBT.BillServices
             decimal taxAmount = Math.Round(taxDec, 0);
             decimal arrearsAmt = Math.Round(actualArrearDec, 0);
 
+            var fullyCovered = afterAdvance.FullyCoveredByAdvance;
             var newBill = new MaintenanceBill
             {
                 CustomerNo = customer.CustomerNo,
@@ -455,7 +456,9 @@ namespace BMSBT.BillServices
                 BillAmountInDueDate = afterAdvance.AmountInDueDate,
                 BillSurcharge = afterAdvance.Surcharge,
                 BillAmountAfterDueDate = afterAdvance.AmountAfterDueDate,
-                AdvanceAmount = afterAdvance.RemainingAdvance > 0 ? afterAdvance.RemainingAdvance : null,
+                AdvanceAmount = fullyCovered
+                    ? afterAdvance.RemainingAdvance
+                    : (previousAdvanceAmount > 0 ? 0 : null),
                 TaxAmount = (int)taxAmount,
                 Arrears = (int)arrearsAmt,
                 MaintCharges = (int)amount,
@@ -466,7 +469,9 @@ namespace BMSBT.BillServices
                 IssueDate = IssueDate,
                 DueDate = DueDate,
 
-                PaymentStatus = "unpaid",
+                PaymentStatus = fullyCovered ? "Paid" : "unpaid",
+                PaymentDate = fullyCovered ? DateOnly.FromDateTime(DateTime.Now) : null,
+                PaidAmount = fullyCovered ? afterAdvance.AmountInDueDate : null,
                 LastUpdated = DateTime.Now,
                 BillingDate = DateOnly.FromDateTime(DateTime.Now),
                 MeterNo = customer.MeterNo,

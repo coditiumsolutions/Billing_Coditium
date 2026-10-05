@@ -1,0 +1,300 @@
+@{
+    ViewData["Title"] = "Multi Bills";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+    string operatorName = ViewBag.OperatorName as string ?? "";
+    string billingMonth = ViewBag.BillingMonth as string ?? "";
+    string billingYear = ViewBag.BillingYear as string ?? "";
+}
+
+<style>
+    .cm-detail-page {
+        --cm-surface: #ffffff;
+        --cm-heading: #0f172a;
+        --cm-border: #e2e8f0;
+        font-size: 0.9375rem;
+        line-height: 1.45;
+        color: #334155;
+        padding-top: 0.35rem;
+        padding-bottom: 1rem;
+    }
+
+    .cm-detail-card {
+        background: var(--cm-surface);
+        border: 1px solid var(--cm-border);
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+        margin-bottom: 0.75rem;
+        max-width: 920px;
+    }
+
+    .cm-detail-card .card-header {
+        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        border-bottom: 1px solid var(--cm-border);
+        padding: 0.5rem 1rem;
+    }
+
+    .cm-detail-card .card-header .cm-header-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--cm-heading);
+        margin: 0;
+    }
+
+    .cm-badge-soft {
+        display: inline-block;
+        padding: 0.12rem 0.45rem;
+        border-radius: 4px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        background: #e8f1ff;
+        color: #1e40af;
+        vertical-align: middle;
+    }
+
+    .cm-filter-body {
+        padding: 1rem 1.25rem;
+    }
+
+    .cm-filter-body .form-control {
+        border-radius: 6px;
+        font-size: 0.875rem;
+    }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.35rem 1rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        min-width: 130px;
+        border-radius: 6px;
+        font-weight: 500;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-danger-theme {
+        background-color: #b91c1c;
+        border-color: #b91c1c;
+        color: #fff;
+        padding: 0.35rem 1rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        min-width: 130px;
+        border-radius: 6px;
+        font-weight: 500;
+    }
+
+    .btn-danger-theme:hover,
+    .btn-danger-theme:focus {
+        background-color: #991b1b;
+        border-color: #991b1b;
+        color: #fff;
+    }
+
+    #loadingOverlayMulti {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(248, 250, 252, 0.72);
+        z-index: 2000;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+    }
+
+    #loadingOverlayMulti .loading-spinner-gen {
+        width: 2.25rem;
+        height: 2.25rem;
+        border: 3px solid #cbd5e1;
+        border-top-color: #2563eb;
+        border-radius: 50%;
+        animation: cm-multi-spin 0.85s linear infinite;
+    }
+
+    #loadingOverlayMulti .loading-text-gen {
+        margin-top: 0.75rem;
+        font-size: 0.9rem;
+        color: #475569;
+        font-weight: 500;
+    }
+
+    @@keyframes cm-multi-spin {
+        to { transform: rotate(360deg); }
+    }
+
+    #multiBillResult {
+        display: none;
+        margin-top: 1rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+</style>
+
+<div id="loadingOverlayMulti">
+    <div class="loading-spinner-gen" role="status" aria-label="Loading"></div>
+    <div class="loading-text-gen" id="loadingTextMulti">Working…</div>
+</div>
+
+<div class="container-fluid cm-detail-page px-2 px-md-2">
+    <div class="card cm-detail-card shadow-sm border-0">
+        <div class="card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+            <p class="cm-header-name mb-1 mb-md-0">
+                <i class="fas fa-layer-group text-muted mr-2" aria-hidden="true"></i>Multi Bills
+                <span class="cm-badge-soft ml-2">Maintenance</span>
+            </p>
+            <small class="text-muted mb-0">
+                @if (!string.IsNullOrWhiteSpace(operatorName))
+                {
+                    <span class="mr-3"><i class="fas fa-user-cog mr-1" aria-hidden="true"></i>@operatorName</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(billingMonth))
+                {
+                    <span class="mr-2"><i class="far fa-calendar-alt mr-1" aria-hidden="true"></i>@billingMonth</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(billingYear))
+                {
+                    <span><i class="far fa-calendar mr-1" aria-hidden="true"></i>@billingYear</span>
+                }
+            </small>
+        </div>
+
+        <div class="card-body cm-filter-body">
+            @if (string.IsNullOrWhiteSpace(billingMonth) || string.IsNullOrWhiteSpace(billingYear))
+            {
+                <div class="alert alert-warning py-2">
+                    Operator billing month/year is not set. Update Operator Setup before generating or deleting bills.
+                </div>
+            }
+
+            <div class="form-group mb-3">
+                <label class="font-weight-bold text-secondary small text-uppercase" for="multiBtNos">
+                    BT Numbers
+                </label>
+                <textarea id="multiBtNos" class="form-control" rows="8"
+                          placeholder="Enter BT numbers separated by comma or new line&#10;Example: BTLC-33028, BTLC-33029, BTLC-33032"></textarea>
+                <small class="form-text text-muted">
+                    Generate / Delete uses the operator billing period shown above (@(string.IsNullOrWhiteSpace(billingMonth) ? "—" : billingMonth) @(string.IsNullOrWhiteSpace(billingYear) ? "" : billingYear)).
+                </small>
+            </div>
+
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="allowDuplicateMulti" />
+                <label class="form-check-label small text-muted" for="allowDuplicateMulti">
+                    Allow duplicate (testing)
+                </label>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center">
+                <button id="btnMultiGenerate" type="button" class="btn btn-theme mr-2 mb-2">
+                    <i class="fas fa-cogs mr-1" aria-hidden="true"></i>Generate
+                </button>
+                <button id="btnMultiDelete" type="button" class="btn btn-danger-theme mb-2">
+                    <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>Delete
+                </button>
+            </div>
+
+            <div id="multiBillResult" class="alert" role="alert"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            function getBtNos() {
+                return ($('#multiBtNos').val() || '').trim();
+            }
+
+            function showLoading(text) {
+                $('#loadingTextMulti').text(text || 'Working…');
+                $('#loadingOverlayMulti').css('display', 'flex');
+            }
+
+            function hideLoading() {
+                $('#loadingOverlayMulti').hide();
+            }
+
+            function showResult(ok, message) {
+                var $el = $('#multiBillResult');
+                $el.removeClass('alert-success alert-danger alert-warning')
+                    .addClass(ok ? 'alert-success' : 'alert-danger')
+                    .text(message || '')
+                    .show();
+            }
+
+            function postAction(url, loadingText, confirmMsg) {
+                var btNos = getBtNos();
+                if (!btNos) {
+                    alert('Enter one or more BT numbers.');
+                    return;
+                }
+
+                if (confirmMsg && !window.confirm(confirmMsg)) {
+                    return;
+                }
+
+                showLoading(loadingText);
+
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({
+                        btNos: btNos,
+                        allowDuplicate: $('#allowDuplicateMulti').is(':checked')
+                    }),
+                    success: function (response) {
+                        hideLoading();
+                        if (response && response.success) {
+                            showResult(true, response.message || 'Done.');
+                        } else {
+                            showResult(false, (response && response.message) || 'Unexpected response.');
+                        }
+                    },
+                    error: function (xhr) {
+                        hideLoading();
+                        if (xhr.status === 403) {
+                            alert('Unauthorized!');
+                            window.location.href = '@Url.Action("AccessDenied", "Login")';
+                            return;
+                        }
+                        var errorMsg = 'Request failed.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            errorMsg = xhr.responseJSON.message;
+                        } else if (xhr.responseText) {
+                            try {
+                                var res = JSON.parse(xhr.responseText);
+                                if (res.message) errorMsg = res.message;
+                            } catch (e) { }
+                        }
+                        showResult(false, errorMsg);
+                    }
+                });
+            }
+
+            $('#btnMultiGenerate').on('click', function () {
+                postAction(
+                    '/api/MaintenanceBillInsert/from-btnos',
+                    'Generating bills…',
+                    null
+                );
+            });
+
+            $('#btnMultiDelete').on('click', function () {
+                postAction(
+                    '/api/MaintenanceBillInsert/delete-by-btnos',
+                    'Deleting bills…',
+                    'Delete MBill_Comparison bills for these BT numbers for the current billing period?'
+                );
+            });
+        });
+    </script>
+}

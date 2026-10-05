@@ -2,6 +2,8 @@ using BMSBT.DTO;
 using BMSBT.Models;
 using BMSBT.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 namespace BMSBT.Controllers;
 
@@ -61,6 +63,168 @@ public class MaintenanceBillInsertController : ControllerBase
     /// This is designed to be called from the MaintenanceNew/GenerateBill checkboxes.
     /// Uses BillingMonth/BillingYear from OperatorsSetup where OperatorName = 'Shahid'.
     /// </summary>
+    /// <summary>
+    /// Generate maintenance bills for a comma / newline separated list of BT numbers.
+    /// Used by MaintenanceNew/MultiBills.
+    /// </summary>
+    [HttpPost("from-btnos")]
+    public async Task<IActionResult> CreateFromBtNos([FromBody] MaintenanceBtNoBulkRequest request, CancellationToken cancellationToken)
+    {
+        var btNos = ParseBtNos(request?.BtNos);
+        if (btNos.Count == 0)
+        {
+            return BadRequest(new { success = false, message = "Enter one or more BT numbers." });
+        }
+
+        var customers = _dbContext.CustomersMaintenance
+            .AsNoTracking()
+            .Where(c =>
+                (c.BTNo != null && btNos.Contains(c.BTNo)) ||
+                (c.BTNoMaintenance != null && btNos.Contains(c.BTNoMaintenance)))
+            .Select(c => new { c.Uid, c.BTNo, c.BTNoMaintenance })
+            .ToList();
+
+        if (customers.Count == 0)
+        {
+            return NotFound(new { success = false, message = "No matching customers found for the entered BT numbers." });
+        }
+
+        var foundKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in customers)
+        {
+            if (!string.IsNullOrWhiteSpace(c.BTNo)) foundKeys.Add(c.BTNo.Trim());
+            if (!string.IsNullOrWhiteSpace(c.BTNoMaintenance)) foundKeys.Add(c.BTNoMaintenance.Trim());
+        }
+
+        var missing = btNos.Where(b => !foundKeys.Contains(b)).ToList();
+        var bulkRequest = new MaintenanceBulkGenerateRequest
+        {
+            CustomerUids = customers.Select(c => c.Uid).Distinct().ToArray(),
+            BtNoSearch = string.Join(", ", btNos.Take(10)),
+            BillCategory = "Residential",
+            AllowDuplicate = request?.AllowDuplicate ?? false
+        };
+
+        var result = await CreateFromCustomerSelection(bulkRequest, cancellationToken);
+        if (missing.Count == 0 || result is not OkObjectResult)
+            return result;
+
+        // Preserve generate success and note any BTNos that did not match a customer.
+        return Ok(new
+        {
+            success = true,
+            message = $"Maintenance bills process completed for {customers.Count} customer(s). {missing.Count} BTNo(s) not found: {string.Join(", ", missing.Take(20))}{(missing.Count > 20 ? "…" : "")}",
+            missingBtNos = missing,
+            requestedCount = btNos.Count,
+            matchedCustomers = customers.Count
+        });
+    }
+
+    /// <summary>
+    /// Delete MBill_Comparison rows for entered BT numbers for the current operator billing period.
+    /// Used by MaintenanceNew/MultiBills.
+    /// </summary>
+    [HttpPost("delete-by-btnos")]
+    public async Task<IActionResult> DeleteByBtNos([FromBody] MaintenanceBtNoBulkRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var btNos = ParseBtNos(request?.BtNos);
+            if (btNos.Count == 0)
+            {
+                return BadRequest(new { success = false, message = "Enter one or more BT numbers." });
+            }
+
+            var op = _dbContext.OperatorsSetups.AsNoTracking().FirstOrDefault(o => o.OperatorName == "Shahid");
+            if (op == null)
+            {
+                return BadRequest(new { success = false, message = "Operator 'Shahid' not found in OperatorsSetup." });
+            }
+
+            if (string.IsNullOrEmpty(op.BillingMonth) || string.IsNullOrEmpty(op.BillingYear))
+            {
+                return BadRequest(new { success = false, message = "Please update OperatorsSetup for 'Shahid' with BillingMonth and BillingYear." });
+            }
+
+            string billingMonth = op.BillingMonth.Trim();
+            string billingYear = op.BillingYear.Trim();
+
+            var rows = await _dbContext.MBillComparisons
+                .Where(m =>
+                    m.Btno != null &&
+                    btNos.Contains(m.Btno) &&
+                    m.BillingMonth == billingMonth &&
+                    m.BillingYear == billingYear)
+                .ToListAsync(cancellationToken);
+
+            if (rows.Count == 0)
+            {
+                return Ok(new
+                {
+                    success = true,
+                    message = $"No MBill_Comparison rows found for {billingMonth} {billingYear} for the entered BT numbers.",
+                    deletedCount = 0,
+                    billingMonth,
+                    billingYear
+                });
+            }
+
+            _dbContext.MBillComparisons.RemoveRange(rows);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            var deletedBtNos = rows
+                .Select(r => r.Btno)
+                .Where(b => !string.IsNullOrWhiteSpace(b))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(b => b)
+                .ToList();
+
+            await _auditLogService.LogAsync(
+                "Bills",
+                "DELETE",
+                string.Join(",", deletedBtNos.Take(25)),
+                null,
+                new
+                {
+                    Action = "MultiBillDelete",
+                    DeletedCount = rows.Count,
+                    RequestedCount = btNos.Count,
+                    BillingMonth = billingMonth,
+                    BillingYear = billingYear,
+                    ChangedBy = HttpContext.Session.GetString("UserName") ?? "System"
+                },
+                "Billing");
+
+            return Ok(new
+            {
+                success = true,
+                message = $"Deleted {rows.Count} bill(s) from MBill_Comparison for {billingMonth} {billingYear}.",
+                deletedCount = rows.Count,
+                deletedBtNos,
+                billingMonth,
+                billingYear
+            });
+        }
+        catch (Exception ex)
+        {
+            var message = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+            return StatusCode(500, new { success = false, message = $"Error deleting bills: {message}" });
+        }
+    }
+
+    private static List<string> ParseBtNos(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return new List<string>();
+
+        return raw
+            .Split(new[] { ',', ';', '\n', '\r', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     [HttpPost("from-customers")]
     public async Task<IActionResult> CreateFromCustomerSelection([FromBody] MaintenanceBulkGenerateRequest request, CancellationToken cancellationToken)
     {
@@ -393,6 +557,13 @@ public class MaintenanceBillInsertController : ControllerBase
         public string? BtNoSearch { get; set; }
         public string? BillCategory { get; set; }
         /// <summary>When true, creates a bill even if one already exists for the billing period (testing).</summary>
+        public bool AllowDuplicate { get; set; }
+    }
+
+    public class MaintenanceBtNoBulkRequest
+    {
+        /// <summary>Comma / newline / space separated BT numbers.</summary>
+        public string? BtNos { get; set; }
         public bool AllowDuplicate { get; set; }
     }
 

@@ -6,6 +6,7 @@
     Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
     var paymentTypeList = ViewBag.PaymentTypeList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
     var bankBranchList = ViewBag.BankBranchList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+    var paymentMethodList = ViewBag.PaymentMethodList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
 }
 
 <style>
@@ -140,6 +141,12 @@
                         <input asp-for="PaidOn" type="date" class="form-control form-control-sm" />
                     </div>
                     <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="PaymentMethod">Payment Method</label>
+                        <select asp-for="PaymentMethod" id="PaymentMethod" class="form-control form-control-sm" asp-items="paymentMethodList">
+                            <option value="">— Method —</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
                         <label asp-for="PaymentType">Payment Type</label>
                         <select asp-for="PaymentType" id="PaymentType" class="form-control form-control-sm" asp-items="paymentTypeList">
                         </select>
@@ -150,14 +157,10 @@
                             <option value="">— Bank —</option>
                         </select>
                     </div>
-                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                    <div class="form-group col-6 col-md-3 mb-2 mb-md-0">
                         <label asp-for="PaidAmount">Paid Amount</label>
                         <input asp-for="PaidAmount" id="PaidAmount" type="number" class="form-control form-control-sm" min="0" step="1" />
                         <small class="text-danger d-none" id="paidAmountError">Paid Amount is required.</small>
-                    </div>
-                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
-                        <label class="d-block">&nbsp;</label>
-                        <button type="submit" name="submitAction" value="PayNow" class="btn btn-primary btn-sm btn-block" id="btnPayNow">Pay Now</button>
                     </div>
                 </div>
             </div>
@@ -166,6 +169,7 @@
                 <button type="submit" name="submitAction" value="SearchBill" class="btn btn-success btn-sm">Search Bill</button>
                 <button type="submit" name="submitAction" value="MarkPaid" class="btn btn-outline-primary btn-sm">Mark Paid</button>
                 <button type="submit" name="submitAction" value="MarkPaidWithSurcharge" class="btn btn-outline-info btn-sm">Mark Paid With Surcharge</button>
+                <button type="submit" name="submitAction" value="PayNow" class="btn btn-primary btn-sm" id="btnPayNow">Pay Now</button>
             </div>
         </form>
     </div>

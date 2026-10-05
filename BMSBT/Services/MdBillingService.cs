@@ -227,6 +227,13 @@ public class MdBillingService : IMdBillingService
         // Step 4.10 – Invoice No
         string invoiceNo = GenerateInvoiceNo(now, customer.CustomerNo);
 
+        var paymentStatus = afterAdvance.FullyCoveredByAdvance ? "Paid" : "unpaid";
+        DateOnly? paymentDate = afterAdvance.FullyCoveredByAdvance ? today : null;
+        int? paidAmount = afterAdvance.FullyCoveredByAdvance ? afterAdvance.AmountInDueDate : null;
+        int? advanceOnBill = afterAdvance.FullyCoveredByAdvance
+            ? afterAdvance.RemainingAdvance
+            : (previousAdvance > 0 ? 0 : (int?)null);
+
         // ═══ Create MaintenanceBill record ═══
         var bill = new MaintenanceBill
         {
@@ -243,8 +250,9 @@ public class MdBillingService : IMdBillingService
             DueDate       = dueDate ?? today,
             ValidDate     = validDate ?? today,
 
-            PaymentStatus = "unpaid",
-            PaymentDate   = null,
+            PaymentStatus = paymentStatus,
+            PaymentDate   = paymentDate,
+            PaidAmount    = paidAmount,
             PaymentMethod = "NA",
             BankDetail    = "NA",
             LastUpdated   = now,
@@ -258,7 +266,7 @@ public class MdBillingService : IMdBillingService
             BillAmountInDueDate    = afterAdvance.AmountInDueDate,
             BillSurcharge          = afterAdvance.Surcharge,
             BillAmountAfterDueDate = afterAdvance.AmountAfterDueDate,
-            AdvanceAmount          = afterAdvance.RemainingAdvance > 0 ? afterAdvance.RemainingAdvance : null,
+            AdvanceAmount          = advanceOnBill,
 
             InvoiceNo = invoiceNo
         };
@@ -270,7 +278,7 @@ public class MdBillingService : IMdBillingService
             await ClearPreviousAdvanceAmountAsync(btNo, prevMonth, prevYear, ct);
 
         customer.BillGenerationStatus = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(billingMonth, billingYear);
-        customer.BillStatusMaint = "Unpaid";
+        customer.BillStatusMaint = afterAdvance.FullyCoveredByAdvance ? "Paid" : "Unpaid";
 
         await _db.SaveChangesAsync(ct);
 
@@ -280,7 +288,7 @@ public class MdBillingService : IMdBillingService
             Generated = true,
             Status = customer.BillGenerationStatus,
             DebugInfo = arrearsDebug + (previousAdvance > 0
-                ? $" | Advance applied={previousAdvance}, Remaining={afterAdvance.RemainingAdvance}"
+                ? $" | Advance applied={previousAdvance}, Remaining={afterAdvance.RemainingAdvance}, FullyCovered={afterAdvance.FullyCoveredByAdvance}"
                 : "")
         };
     }

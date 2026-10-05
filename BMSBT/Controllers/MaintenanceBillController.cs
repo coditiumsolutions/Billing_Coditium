@@ -831,6 +831,10 @@ namespace BMSBT.Controllers
             ViewBag.BankBranchList = SplitConfigValues("Banks")
                 .Select(v => new SelectListItem { Text = v, Value = v })
                 .ToList();
+
+            ViewBag.PaymentMethodList = SplitConfigValues("PaymentMethod", "PaymmentMethod")
+                .Select(v => new SelectListItem { Text = v, Value = v })
+                .ToList();
         }
 
         private List<string> SplitConfigValues(params string[] configKeys)
@@ -1211,11 +1215,11 @@ namespace BMSBT.Controllers
             // Advance Paid is recorded as Paid status; AdvanceAmount holds the surplus.
             var statusToSave = IsAdvancePaidPayment(paymentType) ? "Paid" : paymentType;
 
-            ApplyPaymentToBill(comparisonBill, statusToSave, paidOn, model.BankBranch, paidAmount, advanceAmount);
+            ApplyPaymentToBill(comparisonBill, statusToSave, paidOn, model.BankBranch, model.PaymentMethod, paidAmount, advanceAmount);
 
             var liveBill = FindMaintenanceBill(comparisonBill.Btno, comparisonBill.BillingMonth, comparisonBill.BillingYear);
             if (liveBill != null)
-                ApplyPaymentToBill(liveBill, statusToSave, paidOn, model.BankBranch, paidAmount, advanceAmount);
+                ApplyPaymentToBill(liveBill, statusToSave, paidOn, model.BankBranch, model.PaymentMethod, paidAmount, advanceAmount);
 
             _dbContext.SaveChanges();
 
@@ -1290,24 +1294,28 @@ namespace BMSBT.Controllers
             return null;
         }
 
-        private static void ApplyPaymentToBill(MBillComparison bill, string paymentType, DateOnly paidOn, string? bankBranch, int? paidAmount, int? advanceAmount)
+        private static void ApplyPaymentToBill(MBillComparison bill, string paymentType, DateOnly paidOn, string? bankBranch, string? paymentMethod, int? paidAmount, int? advanceAmount)
         {
             bill.PaymentStatus = paymentType;
             bill.PaymentDate = paidOn;
             if (!string.IsNullOrWhiteSpace(bankBranch))
                 bill.BankDetail = bankBranch.Trim();
+            if (!string.IsNullOrWhiteSpace(paymentMethod))
+                bill.PaymentMethod = paymentMethod.Trim();
             if (paidAmount.HasValue)
                 bill.PaidAmount = paidAmount;
             bill.AdvanceAmount = advanceAmount;
             bill.LastUpdated = DateTime.UtcNow;
         }
 
-        private static void ApplyPaymentToBill(MaintenanceBill bill, string paymentType, DateOnly paidOn, string? bankBranch, int? paidAmount, int? advanceAmount)
+        private static void ApplyPaymentToBill(MaintenanceBill bill, string paymentType, DateOnly paidOn, string? bankBranch, string? paymentMethod, int? paidAmount, int? advanceAmount)
         {
             bill.PaymentStatus = paymentType;
             bill.PaymentDate = paidOn;
             if (!string.IsNullOrWhiteSpace(bankBranch))
                 bill.BankDetail = bankBranch.Trim();
+            if (!string.IsNullOrWhiteSpace(paymentMethod))
+                bill.PaymentMethod = paymentMethod.Trim();
             if (paidAmount.HasValue)
                 bill.PaidAmount = paidAmount;
             bill.AdvanceAmount = advanceAmount;

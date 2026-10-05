@@ -40,23 +40,24 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         decimal maintCharges = tariff != null ? (decimal)tariff.Charges : 0m;
         decimal taxAmount = tariff != null ? ParseTaxValue(tariff.Tax) : 0m;
 
-        // Carry forward arrears logic
+        // Carry forward arrears / negative previous AmountInDueDate credit
         decimal arrears = 0;
         decimal fineToChargeSum = 0;
         decimal waterCharges = 0;
         decimal otherCharges = 0;
+        PreviousBillSnapshot? previousBill = null;
 
         if (!string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear) && !string.IsNullOrEmpty(dto.BTNo))
         {
             var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
-            arrears = await GetArrearsAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
+            previousBill = await GetPreviousBillSnapshotAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
 
             // Dynamic Fine logic: Sum FineToCharge from Fine table for matching BTNo, Month, and Year
             if (int.TryParse(dto.BillingYear, out int currentYearInt))
             {
                 fineToChargeSum = await _dbContext.Fine
-                    .Where(f => f.BTNo == dto.BTNo && 
-                               f.FineMonth == dto.BillingMonth && 
+                    .Where(f => f.BTNo == dto.BTNo &&
+                               f.FineMonth == dto.BillingMonth &&
                                f.FineYear == currentYearInt &&
                                f.FineService == "Maintenance")
                     .SumAsync(f => f.FineToCharge, cancellationToken);
@@ -83,21 +84,108 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 .Sum(a => (decimal)(a.ChargesAmountInt ?? 0));
         }
 
-        // Calculate billing amounts based on tariff values, arrears, fine, and additional charges
-        var billingCalculations = CalculateBillingAmounts(maintCharges, taxAmount, arrears, fineToChargeSum, waterCharges, otherCharges);
+        int billAmountInDueDate;
+        int billSurcharge;
+        int billAmountAfterDueDate;
+        int? billAdvanceAmount = null;
+        string paymentStatus = "unpaid";
+        DateOnly? paymentDate = null;
+        int? paidAmount = null;
+        int arrearsInt;
 
-        var previousAdvance = 0;
-        if (!string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear) && !string.IsNullOrEmpty(dto.BTNo))
+        // Special case: last month AmountInDueDate is negative AND PaymentStatus is Unpaid only.
+        // Partially Paid keeps its own PaidAmount carry-forward logic; Paid/other statuses unchanged.
+        if (previousBill != null
+            && previousBill.BillAmountInDueDate < 0
+            && IsUnpaidStatus(previousBill.PaymentStatus))
         {
-            var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
-            previousAdvance = await GetPreviousAdvanceAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
-        }
+            // CurrentTotalBill = MaintenanceCharges + TaxAmount
+            decimal currentTotalBill = maintCharges + taxAmount;
+            // Arrears = (lastMonth.AmountInDueDate * -1) - CurrentTotalBill
+            decimal arrearsBalance = (previousBill.BillAmountInDueDate * -1m) - currentTotalBill;
 
-        var afterAdvance = MaintenanceAdvanceAmountApplier.Apply(
-            billingCalculations.BillAmountInDueDate,
-            billingCalculations.BillSurcharge,
-            billingCalculations.BillAmountAfterDueDate,
-            previousAdvance);
+            if (arrearsBalance >= 0)
+            {
+                // Credit covers this month: AdvanceAmount = remaining credit, mark Paid.
+                var currentTotalInt = (int)Math.Round(currentTotalBill, MidpointRounding.AwayFromZero);
+                billAmountInDueDate = currentTotalInt;
+                billSurcharge = 0;
+                billAmountAfterDueDate = currentTotalInt;
+                billAdvanceAmount = (int)Math.Round(arrearsBalance, MidpointRounding.AwayFromZero);
+                paymentStatus = "Paid";
+                paymentDate = dto.BillingDate ?? today;
+                paidAmount = currentTotalInt;
+                arrearsInt = previousBill.BillAmountInDueDate; // preserve previous negative amount for audit
+            }
+            else
+            {
+                decimal remainingDue = -arrearsBalance;
+
+                // In-due = remaining + fine + water + other (credit already netted into remaining)
+                decimal inDueDecimal = remainingDue + fineToChargeSum + waterCharges + otherCharges;
+                billAmountInDueDate = (int)Math.Round(inDueDecimal, MidpointRounding.AwayFromZero);
+
+                // Normal surcharge = 10% of (Maint + Tax)
+                decimal surchargeDecimal = (maintCharges + taxAmount) * SURCHARGE_PERCENTAGE;
+                billSurcharge = (int)Math.Round(surchargeDecimal, MidpointRounding.AwayFromZero);
+                billAmountAfterDueDate = billAmountInDueDate + billSurcharge;
+                arrearsInt = previousBill.BillAmountInDueDate;
+                paymentStatus = "unpaid";
+            }
+        }
+        else
+        {
+            if (previousBill != null)
+            {
+                arrears = CalculateArrearsFromPreviousBill(
+                    previousBill.PaymentStatus,
+                    previousBill.BillAmountInDueDate,
+                    previousBill.PaidAmount,
+                    previousBill.BillAmountAfterDueDate);
+            }
+
+            var billingCalculations = CalculateBillingAmounts(
+                maintCharges, taxAmount, arrears, fineToChargeSum, waterCharges, otherCharges);
+
+            var previousAdvance = 0;
+            if (!string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear) && !string.IsNullOrEmpty(dto.BTNo))
+            {
+                var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
+                previousAdvance = await GetPreviousAdvanceAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
+            }
+
+            var afterAdvance = MaintenanceAdvanceAmountApplier.Apply(
+                billingCalculations.BillAmountInDueDate,
+                billingCalculations.BillSurcharge,
+                billingCalculations.BillAmountAfterDueDate,
+                previousAdvance);
+
+            billAmountInDueDate = afterAdvance.AmountInDueDate;
+            billSurcharge = afterAdvance.Surcharge;
+            billAmountAfterDueDate = afterAdvance.AmountAfterDueDate;
+            arrearsInt = (int)Math.Round(arrears, MidpointRounding.AwayFromZero);
+
+            if (afterAdvance.FullyCoveredByAdvance)
+            {
+                // AdvancePayment >= AmountInDueDate → remaining advance on next bill, status Paid
+                billAdvanceAmount = afterAdvance.RemainingAdvance > 0 ? afterAdvance.RemainingAdvance : 0;
+                paymentStatus = "Paid";
+                paymentDate = dto.BillingDate ?? today;
+                paidAmount = billAmountInDueDate;
+            }
+            else
+            {
+                // AdvancePayment < AmountInDueDate (or none) → remaining unpaid bill, AdvanceAmount = 0
+                billAdvanceAmount = previousAdvance > 0 ? 0 : null;
+                paymentStatus = "unpaid";
+            }
+
+            if (previousAdvance > 0 && !string.IsNullOrEmpty(dto.BTNo) && !string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear))
+            {
+                var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
+                await ClearPreviousAdvanceAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
+            }
+        }
 
         var bill = new MaintenanceBill
         {
@@ -117,32 +205,30 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             MaintCharges = (int)Math.Round(maintCharges, MidpointRounding.AwayFromZero),
             TaxAmount = (int)Math.Round(taxAmount, MidpointRounding.AwayFromZero),
 
-            // Billing calculations (dynamically calculated based on MaintCharges + TaxAmount)
-            BillAmountInDueDate = afterAdvance.AmountInDueDate,
-            BillSurcharge = afterAdvance.Surcharge,
-            BillAmountAfterDueDate = afterAdvance.AmountAfterDueDate,
-            AdvanceAmount = afterAdvance.RemainingAdvance > 0 ? afterAdvance.RemainingAdvance : null,
-            Arrears = (int)Math.Round(arrears, MidpointRounding.AwayFromZero),
+            // Billing calculations
+            BillAmountInDueDate = billAmountInDueDate,
+            BillSurcharge = billSurcharge,
+            BillAmountAfterDueDate = billAmountAfterDueDate,
+            AdvanceAmount = billAdvanceAmount,
+            Arrears = arrearsInt,
             Fine = (int)Math.Round(fineToChargeSum, MidpointRounding.AwayFromZero),
             OtherCharges = (int)Math.Round(otherCharges, MidpointRounding.AwayFromZero),
             WaterCharges = (int)Math.Round(waterCharges, MidpointRounding.AwayFromZero),
 
             // Dates
-            // Prefer values provided by caller (e.g., from OperatorsSetup), else fallback to today
             BillingDate = dto.BillingDate ?? today,
             IssueDate = dto.IssueDate ?? today,
             DueDate = dto.DueDate ?? today,
             ValidDate = dto.ValidDate ?? today,
 
-        // Payment status fields (per requirement: all new bills start as unpaid)
-        PaymentStatus = "unpaid",
-        PaymentDate = null, // PaymentDate should be null for new bills
-        PaymentMethod = "NA", // PaymentMethod should be "NA" (not "N/A")
-        BankDetail = "NA", // BankDetail should be "NA" (not "N/A")
-        
-        LastUpdated = now,
+            PaymentStatus = paymentStatus,
+            PaymentDate = paymentDate,
+            PaidAmount = paidAmount,
+            PaymentMethod = "NA",
+            BankDetail = "NA",
 
-            // Invoice number - simple unique placeholder logic
+            LastUpdated = now,
+
             InvoiceNo = GenerateInvoiceNo(now, dto.CustomerNo),
 
             History = !string.IsNullOrWhiteSpace(dto.GenStatus)
@@ -152,12 +238,6 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
         // Generation writes only to MBill_Comparison (not MaintenanceBills).
         _dbContext.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
-
-        if (previousAdvance > 0 && !string.IsNullOrEmpty(dto.BTNo) && !string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear))
-        {
-            var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
-            await ClearPreviousAdvanceAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
-        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -233,33 +313,126 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         };
     }
 
+    private sealed class PreviousBillSnapshot
+    {
+        public int BillAmountInDueDate { get; init; }
+        public int? BillAmountAfterDueDate { get; init; }
+        public int? PaidAmount { get; init; }
+        public string? PaymentStatus { get; init; }
+    }
+
+    private async Task<PreviousBillSnapshot?> GetPreviousBillSnapshotAsync(
+        string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
+    {
+        var prevComparison = await _dbContext.MBillComparisons
+            .AsNoTracking()
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .Select(b => new PreviousBillSnapshot
+            {
+                BillAmountInDueDate = b.BillAmountInDueDate ?? 0,
+                BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                PaidAmount = b.PaidAmount,
+                PaymentStatus = b.PaymentStatus
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (prevComparison != null)
+            return prevComparison;
+
+        return await _dbContext.MaintenanceBills
+            .AsNoTracking()
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .Select(b => new PreviousBillSnapshot
+            {
+                BillAmountInDueDate = b.BillAmountInDueDate ?? 0,
+                BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                PaidAmount = b.PaidAmount,
+                PaymentStatus = b.PaymentStatus
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private static bool IsUnpaidStatus(string? paymentStatus)
+    {
+        if (string.IsNullOrWhiteSpace(paymentStatus))
+            return true; // treat empty like unpaid
+
+        return paymentStatus.Trim().Equals("unpaid", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
-    /// Fetches the arrears amount from the previous month's unpaid bill.
-    /// Prefers MBill_Comparison (where new generations are stored), then MaintenanceBills for older rows.
+    /// Fetches arrears from the previous month's bill.
+    /// Prefers MBill_Comparison, then MaintenanceBills.
+    /// Paid / Paid with Surcharge → 0;
+    /// Unpaid / empty → BillAmountAfterDueDate (only when AmountInDueDate &gt;= 0);
+    /// Partially Paid → max(BillAmountInDueDate - PaidAmount, 0).
+    /// Negative AmountInDueDate is handled separately in CreateAsync.
     /// </summary>
     private async Task<decimal> GetArrearsAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
     {
-        var prevComparison = await _dbContext.MBillComparisons
-            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
-            .OrderByDescending(b => b.Uid)
-            .FirstOrDefaultAsync(cancellationToken);
+        var prev = await GetPreviousBillSnapshotAsync(btNo, prevMonth, prevYear, cancellationToken);
+        if (prev == null)
+            return 0m;
 
-        if (prevComparison != null && !IsPaidStatus(prevComparison.PaymentStatus))
+        return CalculateArrearsFromPreviousBill(
+            prev.PaymentStatus,
+            prev.BillAmountInDueDate,
+            prev.PaidAmount,
+            prev.BillAmountAfterDueDate);
+    }
+
+    /// <summary>
+    /// Same Partially Paid carry-forward rules as MaintenanceFunctions / MdBillingService.
+    /// </summary>
+    private static decimal CalculateArrearsFromPreviousBill(
+        string? paymentStatus,
+        int? billAmountInDueDate,
+        int? paidAmount,
+        int? billAmountAfterDueDate)
+    {
+        var status = (paymentStatus ?? string.Empty).Trim();
+        var inDue = billAmountInDueDate ?? 0;
+
+        // Negative previous AmountInDueDate is handled by the special credit path in CreateAsync.
+        if (inDue < 0)
+            return 0m;
+
+        if (IsPaidStatus(status))
+            return 0m;
+
+        if (IsPartiallyPaidStatus(status))
         {
-            return prevComparison.BillAmountAfterDueDate ?? 0m;
+            var billed = inDue;
+            var paid = paidAmount ?? 0;
+            var remaining = billed - paid;
+            return remaining < 0 ? 0m : remaining;
         }
 
-        var prevBill = await _dbContext.MaintenanceBills
-            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
-            .OrderByDescending(b => b.Uid)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (prevBill != null && !IsPaidStatus(prevBill.PaymentStatus))
+        if (string.IsNullOrWhiteSpace(status)
+            || status.Equals("unpaid", StringComparison.OrdinalIgnoreCase))
         {
-            return prevBill.BillAmountAfterDueDate ?? 0m;
+            return billAmountAfterDueDate ?? 0m;
         }
 
         return 0m;
+    }
+
+    private static bool IsPartiallyPaidStatus(string? paymentStatus)
+    {
+        if (string.IsNullOrWhiteSpace(paymentStatus))
+            return false;
+
+        // Normalize: collapse spaces / hyphens so "Partially Paid", "partially-paid", "paritally paid" all match
+        var status = new string(paymentStatus
+            .Trim()
+            .ToLowerInvariant()
+            .Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_')
+            .ToArray());
+
+        return status.Contains("partial", StringComparison.Ordinal)
+            || status.Contains("parital", StringComparison.Ordinal); // legacy typo "paritally"
     }
 
     private async Task<int> GetPreviousAdvanceAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)

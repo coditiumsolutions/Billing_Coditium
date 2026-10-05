@@ -19,6 +19,7 @@
 
         // Section 3 — payment entry
         public DateTime? PaidOn { get; set; }
+        public string? PaymentMethod { get; set; }
         public string? PaymentType { get; set; }
         public string? BankBranch { get; set; }
         public int? PaidAmount { get; set; }
