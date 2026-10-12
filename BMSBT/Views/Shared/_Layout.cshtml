@@ -190,6 +190,18 @@
                                     </a>
                                 </li>
                                 <li>
+                                    <a asp-controller="Adjustments" asp-action="Index">
+                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        Adjustments
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="AdditionalCharges" asp-action="Index">
+                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        Additional Charges
+                                    </a>
+                                </li>
+                                <li>
                                     <a asp-controller="Configs" asp-action="Index">
                                         <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
                                         All Setups
@@ -294,5 +306,6 @@
             });
         })();
     </script>
+    @RenderSection("Scripts", required: false)
 </body>
 </html>

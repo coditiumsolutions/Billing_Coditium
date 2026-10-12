@@ -27,6 +27,12 @@ namespace BMSBT.Models
         public string AdjustmentType { get; set; } = string.Empty;
 
         [Required]
-        public int AdjustmentValue { get; set; }
+        public int AdjustmentAmount { get; set; }
+
+        [StringLength(100)]
+        public string? AdjustmentTitle { get; set; }
+
+        [Column("Taxamount")]
+        public int? Taxamount { get; set; }
     }
 }

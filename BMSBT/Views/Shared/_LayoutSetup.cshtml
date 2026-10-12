@@ -121,8 +121,6 @@ a {
                         var setupsAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
                         var setupsOpen = setupsController.Equals("OperatorSetup", StringComparison.OrdinalIgnoreCase)
                             || setupsController.Equals("Configs", StringComparison.OrdinalIgnoreCase)
-                            || setupsController.Equals("Adjustments", StringComparison.OrdinalIgnoreCase)
-                            || setupsController.Equals("AdditionalCharges", StringComparison.OrdinalIgnoreCase)
                             || setupsController.Equals("UsersManagement", StringComparison.OrdinalIgnoreCase)
                             || setupsController.Equals("Users", StringComparison.OrdinalIgnoreCase)
                             || (setupsController.Equals("MaintenanceBill", StringComparison.OrdinalIgnoreCase)
@@ -162,21 +160,9 @@ a {
                                     </a>
                                 </li>
                                 <li>
-                                    <a asp-controller="AdditionalCharges" asp-action="Index">
-                                        <span class="nav-dot" style="background:#34d399;"></span>
-                                        Additional Charges
-                                    </a>
-                                </li>
-                                <li>
                                     <a asp-controller="UsersManagement" asp-action="Index">
                                         <span class="nav-dot" style="background:#a78bfa;"></span>
                                         All Users
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="Adjustments" asp-action="Index">
-                                        <span class="nav-dot" style="background:#38bdf8;"></span>
-                                        Adjustments
                                     </a>
                                 </li>
                             </ul>

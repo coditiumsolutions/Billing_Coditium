@@ -84,6 +84,16 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 .Sum(a => (decimal)(a.ChargesAmountInt ?? 0));
         }
 
+        // Apply Adjustments (Discount / Addition) for matching BTNo + account head title
+        (maintCharges, taxAmount, waterCharges, otherCharges) = await ApplyBtAdjustmentsAsync(
+            dto.BTNo,
+            dto.BtNosForAdditionalChargeLookup,
+            maintCharges,
+            taxAmount,
+            waterCharges,
+            otherCharges,
+            cancellationToken);
+
         int billAmountInDueDate;
         int billSurcharge;
         int billAmountAfterDueDate;
@@ -493,6 +503,112 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
     private static bool ChargeNameEquals(string? chargesName, string expected) =>
         string.Equals(chargesName?.Trim(), expected, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Loads Adjustments for the BTNo (BillingType = Maintenance). When AdjustmentTitle matches
+    /// a bill account head, Discount subtracts and Addition adds AdjustmentAmount to that head,
+    /// and applies Taxamount to TaxAmount with the same sign.
+    /// </summary>
+    private async Task<(decimal maintCharges, decimal taxAmount, decimal waterCharges, decimal otherCharges)> ApplyBtAdjustmentsAsync(
+        string? btNo,
+        IEnumerable<string>? alternateBtNos,
+        decimal maintCharges,
+        decimal taxAmount,
+        decimal waterCharges,
+        decimal otherCharges,
+        CancellationToken cancellationToken)
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(btNo))
+            keys.Add(btNo.Trim());
+        if (alternateBtNos != null)
+        {
+            foreach (var s in alternateBtNos)
+            {
+                if (!string.IsNullOrWhiteSpace(s))
+                    keys.Add(s.Trim());
+            }
+        }
+
+        if (keys.Count == 0)
+            return (maintCharges, taxAmount, waterCharges, otherCharges);
+
+        var adjustments = await _dbContext.Adjustments
+            .AsNoTracking()
+            .Where(a => keys.Contains(a.BTNo)
+                        && a.BillingType != null
+                        && a.BillingType.Trim().ToLower() == "maintenance")
+            .ToListAsync(cancellationToken);
+
+        if (adjustments.Count == 0)
+            return (maintCharges, taxAmount, waterCharges, otherCharges);
+
+        foreach (var adj in adjustments)
+        {
+            var sign = GetAdjustmentSign(adj.AdjustmentName);
+            if (sign == 0)
+                continue;
+
+            var title = (adj.AdjustmentTitle ?? string.Empty).Trim();
+            if (title.Length == 0)
+                continue;
+
+            if (TitleMatchesHead(title, "Maintenance Charges"))
+            {
+                var delta = ResolveAdjustmentDelta(adj, maintCharges);
+                maintCharges = ClampNonNegative(maintCharges + (sign * delta));
+            }
+            else if (TitleMatchesHead(title, "Water Charges"))
+            {
+                var delta = ResolveAdjustmentDelta(adj, waterCharges);
+                waterCharges = ClampNonNegative(waterCharges + (sign * delta));
+            }
+            else if (TitleMatchesHead(title, "Other Charges"))
+            {
+                var delta = ResolveAdjustmentDelta(adj, otherCharges);
+                otherCharges = ClampNonNegative(otherCharges + (sign * delta));
+            }
+            else
+            {
+                // Unknown title — skip head change; still apply tax if present
+            }
+
+            var taxDelta = adj.Taxamount ?? 0;
+            if (taxDelta != 0)
+                taxAmount = ClampNonNegative(taxAmount + (sign * taxDelta));
+        }
+
+        return (maintCharges, taxAmount, waterCharges, otherCharges);
+    }
+
+    private static int GetAdjustmentSign(string? adjustmentName)
+    {
+        if (string.IsNullOrWhiteSpace(adjustmentName))
+            return 0;
+
+        var name = adjustmentName.Trim();
+        if (name.Equals("Discount", StringComparison.OrdinalIgnoreCase))
+            return -1;
+        if (name.Equals("Addition", StringComparison.OrdinalIgnoreCase))
+            return 1;
+        return 0;
+    }
+
+    private static bool TitleMatchesHead(string title, string headName) =>
+        string.Equals(title, headName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Fixed → absolute AdjustmentAmount; Percentage → percent of the current head amount.
+    /// </summary>
+    private static decimal ResolveAdjustmentDelta(Adjustment adj, decimal currentHeadAmount)
+    {
+        var amount = (decimal)adj.AdjustmentAmount;
+        if (string.Equals(adj.AdjustmentType?.Trim(), "Percentage", StringComparison.OrdinalIgnoreCase))
+            return currentHeadAmount * amount / 100m;
+        return amount;
+    }
+
+    private static decimal ClampNonNegative(decimal value) => value < 0m ? 0m : value;
 
     private static bool IsPaidStatus(string? paymentStatus)
     {

@@ -1,4 +1,4 @@
-# Version: 2.2 | UpdatedAt: 29/09/2026
+# Version: 2.3 | UpdatedAt: 12/10/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -18,7 +18,9 @@ dbo.Adjustments
 - BillingType: varchar(50) NOT NULL
 - AdjustmentName: varchar(50) NOT NULL
 - AdjustmentType: varchar(50) NOT NULL
-- AdjustmentValue: int(10) NOT NULL
+- AdjustmentAmount: int(10) NOT NULL
+- AdjustmentTitle: varchar(100) NULL
+- Taxamount: int(10) NULL
 
 dbo.AuditLogs
 - LogId: int(10) NOT NULL

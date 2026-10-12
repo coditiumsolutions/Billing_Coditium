@@ -2,7 +2,7 @@
 @using X.PagedList.Mvc.Core
 @model IPagedList<BMSBT.Models.Adjustment>
 @{
-    Layout = "~/Views/Shared/_LayoutSetup.cshtml";
+    Layout = "~/Views/Shared/_Layout.cshtml";
     ViewData["Title"] = "Adjustments";
 }
 
@@ -32,7 +32,9 @@
                         <th>Billing Type</th>
                         <th>Adjustment Name</th>
                         <th>Adjustment Type</th>
-                        <th class="text-end">Adjustment Value</th>
+                        <th>Adjustment Title</th>
+                        <th class="text-end">Adjustment Amount</th>
+                        <th class="text-end">Tax Amount</th>
                         <th style="width:220px;"></th>
                     </tr>
                 </thead>
@@ -44,7 +46,9 @@
                             <td>@item.BillingType</td>
                             <td>@item.AdjustmentName</td>
                             <td>@item.AdjustmentType</td>
-                            <td class="text-end">@item.AdjustmentValue</td>
+                            <td>@item.AdjustmentTitle</td>
+                            <td class="text-end">@item.AdjustmentAmount</td>
+                            <td class="text-end">@item.Taxamount</td>
                             <td>
                                 <a asp-action="Edit" asp-route-id="@item.AdjustmentId" class="btn btn-sm btn-primary">Edit</a>
                                 <a asp-action="Details" asp-route-id="@item.AdjustmentId" class="btn btn-sm btn-info">Details</a>

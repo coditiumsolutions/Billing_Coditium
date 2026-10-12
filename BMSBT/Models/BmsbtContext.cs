@@ -704,7 +704,13 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.AdjustmentType)
                 .HasMaxLength(50)
                 .IsUnicode(false);
-            entity.Property(e => e.AdjustmentValue)
+            entity.Property(e => e.AdjustmentAmount)
+                .HasColumnType("int");
+            entity.Property(e => e.AdjustmentTitle)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.Taxamount)
+                .HasColumnName("Taxamount")
                 .HasColumnType("int");
         });
 

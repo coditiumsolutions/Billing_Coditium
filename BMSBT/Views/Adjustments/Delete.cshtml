@@ -1,6 +1,6 @@
 @model BMSBT.Models.Adjustment
 @{
-    Layout = "~/Views/Shared/_LayoutSetup.cshtml";
+    Layout = "~/Views/Shared/_Layout.cshtml";
     ViewData["Title"] = "Delete Adjustment";
 }
 
@@ -23,8 +23,14 @@
             <dt class="col-sm-3">Adjustment Type</dt>
             <dd class="col-sm-9">@Model.AdjustmentType</dd>
 
-            <dt class="col-sm-3">Adjustment Value</dt>
-            <dd class="col-sm-9">@Model.AdjustmentValue</dd>
+            <dt class="col-sm-3">Adjustment Title</dt>
+            <dd class="col-sm-9">@Model.AdjustmentTitle</dd>
+
+            <dt class="col-sm-3">Adjustment Amount</dt>
+            <dd class="col-sm-9">@Model.AdjustmentAmount</dd>
+
+            <dt class="col-sm-3">Tax Amount</dt>
+            <dd class="col-sm-9">@Model.Taxamount</dd>
         </dl>
 
         <form asp-action="Delete" method="post">
