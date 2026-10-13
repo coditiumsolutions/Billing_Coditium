@@ -103,9 +103,81 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         int? paidAmount = null;
         int arrearsInt;
 
-        // Special case: last month AmountInDueDate is negative AND PaymentStatus is Unpaid only.
-        // Partially Paid keeps its own PaidAmount carry-forward logic; Paid/other statuses unchanged.
+        // Scenario: previous month Partially Paid with Arrears <= 0 and PaidAmount > 0
+        // CustomerPreviouslyPaid = (-Arrears) + PaidAmount
+        // CustomerPreviousRemaining = CustomerPreviouslyPaid - PrevMaintCharges - PrevTaxAmount
         if (previousBill != null
+            && IsPartiallyPaidStatus(previousBill.PaymentStatus)
+            && previousBill.Arrears <= 0m
+            && (previousBill.PaidAmount ?? 0) > 0)
+        {
+            decimal customerPreviouslyPaid =
+                (-1m * previousBill.Arrears) + (previousBill.PaidAmount ?? 0);
+            decimal customerPreviousRemaining =
+                customerPreviouslyPaid - previousBill.MaintCharges - previousBill.TaxAmount;
+
+            decimal currentTotalBill = maintCharges + taxAmount;
+
+            if (customerPreviousRemaining > 0m)
+            {
+                if (customerPreviousRemaining >= currentTotalBill)
+                {
+                    // Remaining covers this month Maint+Tax; leftover becomes AdvanceAmount.
+                    decimal leftoverAdvance = customerPreviousRemaining - currentTotalBill;
+                    var currentTotalInt = (int)Math.Round(currentTotalBill, MidpointRounding.AwayFromZero);
+                    billAmountInDueDate = currentTotalInt;
+                    billSurcharge = 0;
+                    billAmountAfterDueDate = currentTotalInt;
+                    billAdvanceAmount = (int)Math.Round(leftoverAdvance, MidpointRounding.AwayFromZero);
+                    paymentStatus = "Paid";
+                    paymentDate = dto.BillingDate ?? today;
+                    paidAmount = currentTotalInt;
+                    arrearsInt = 0;
+                }
+                else
+                {
+                    // Remaining > 0 but less than Maint+Tax: reduce AmountInDue by the credit.
+                    decimal inDueDecimal =
+                        currentTotalBill - customerPreviousRemaining
+                        + fineToChargeSum + waterCharges + otherCharges;
+                    billAmountInDueDate = (int)Math.Round(inDueDecimal, MidpointRounding.AwayFromZero);
+
+                    decimal surchargeDecimal = currentTotalBill * SURCHARGE_PERCENTAGE;
+                    billSurcharge = (int)Math.Round(surchargeDecimal, MidpointRounding.AwayFromZero);
+                    billAmountAfterDueDate = billAmountInDueDate + billSurcharge;
+                    billAdvanceAmount = 0;
+                    arrearsInt = 0;
+                    paymentStatus = "unpaid";
+                }
+            }
+            else if (customerPreviousRemaining < 0m)
+            {
+                // Remaining shortfall becomes Arrears on the current bill.
+                arrearsInt = (int)Math.Round(customerPreviousRemaining, MidpointRounding.AwayFromZero);
+                decimal inDueDecimal =
+                    currentTotalBill + customerPreviousRemaining
+                    + fineToChargeSum + waterCharges + otherCharges;
+                billAmountInDueDate = (int)Math.Round(inDueDecimal, MidpointRounding.AwayFromZero);
+
+                decimal surchargeDecimal = currentTotalBill * SURCHARGE_PERCENTAGE;
+                billSurcharge = (int)Math.Round(surchargeDecimal, MidpointRounding.AwayFromZero);
+                billAmountAfterDueDate = billAmountInDueDate + billSurcharge;
+                paymentStatus = "unpaid";
+            }
+            else
+            {
+                // Remaining exactly 0 — generate a normal current bill with no carried arrears/advance.
+                var billingCalculations = CalculateBillingAmounts(
+                    maintCharges, taxAmount, 0m, fineToChargeSum, waterCharges, otherCharges);
+                billAmountInDueDate = billingCalculations.BillAmountInDueDate;
+                billSurcharge = billingCalculations.BillSurcharge;
+                billAmountAfterDueDate = billingCalculations.BillAmountAfterDueDate;
+                arrearsInt = 0;
+                paymentStatus = "unpaid";
+            }
+        }
+        // Special case: last month AmountInDueDate is negative AND PaymentStatus is Unpaid only.
+        else if (previousBill != null
             && previousBill.BillAmountInDueDate < 0
             && IsUnpaidStatus(previousBill.PaymentStatus))
         {
@@ -329,6 +401,9 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         public int? BillAmountAfterDueDate { get; init; }
         public int? PaidAmount { get; init; }
         public string? PaymentStatus { get; init; }
+        public decimal Arrears { get; init; }
+        public decimal MaintCharges { get; init; }
+        public decimal TaxAmount { get; init; }
     }
 
     private async Task<PreviousBillSnapshot?> GetPreviousBillSnapshotAsync(
@@ -343,7 +418,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 BillAmountInDueDate = b.BillAmountInDueDate ?? 0,
                 BillAmountAfterDueDate = b.BillAmountAfterDueDate,
                 PaidAmount = b.PaidAmount,
-                PaymentStatus = b.PaymentStatus
+                PaymentStatus = b.PaymentStatus,
+                Arrears = b.Arrears ?? 0m,
+                MaintCharges = b.MaintCharges ?? 0m,
+                TaxAmount = b.TaxAmount ?? 0
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -359,7 +437,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 BillAmountInDueDate = b.BillAmountInDueDate ?? 0,
                 BillAmountAfterDueDate = b.BillAmountAfterDueDate,
                 PaidAmount = b.PaidAmount,
-                PaymentStatus = b.PaymentStatus
+                PaymentStatus = b.PaymentStatus,
+                Arrears = b.Arrears ?? 0,
+                MaintCharges = b.MaintCharges ?? 0,
+                TaxAmount = b.TaxAmount ?? 0
             })
             .FirstOrDefaultAsync(cancellationToken);
     }
