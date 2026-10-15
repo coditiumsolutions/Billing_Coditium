@@ -125,6 +125,20 @@
                                         Customers
                                     </a>
                                 </li>
+                                <li>
+                                    <a asp-controller="MaintenanceNew" asp-action="Correction1"
+                                       onclick="return confirm('Run Correction 1?\n\nThis will update August 2026 Unpaid MaintenanceBills where Arrears credit covers MaintCharges + TaxAmount.');">
+                                        <i class="fas fa-wrench" style="color: yellowgreen;"></i>
+                                        Correction 1
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="MaintenanceNew" asp-action="Correction2"
+                                       onclick="return confirm('Run Correction 2?\n\nThis will update August 2026 Partially Paid MaintenanceBills where Arrears credit covers MaintCharges + TaxAmount.');">
+                                        <i class="fas fa-wrench" style="color: yellowgreen;"></i>
+                                        Correction 2
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                     </li>

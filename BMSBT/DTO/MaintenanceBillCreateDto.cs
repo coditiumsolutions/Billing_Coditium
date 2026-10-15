@@ -36,6 +36,11 @@ public class MaintenanceBillCreateDto
     /// <summary>When Block contains "apartment", tariff uses Category Apartment and ignores Size.</summary>
     public string? Block { get; set; }
 
+    /// <summary>
+    /// When equal to "Plaza Floor" and Category is Commercial, MaintCharges and TaxAmount are halved.
+    /// </summary>
+    public string? PlazaFloor { get; set; }
+
     // Billing period
     public string? BillingMonth { get; set; }
     public string? BillingYear { get; set; }

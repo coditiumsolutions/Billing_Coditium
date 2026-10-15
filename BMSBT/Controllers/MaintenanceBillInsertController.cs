@@ -385,6 +385,7 @@ public class MaintenanceBillInsertController : ControllerBase
                                 Category = customer.Category ?? customer.PlotType,
                                 Size = customer.Size,
                                 Block = customer.Block,
+                                PlazaFloor = customer.PlazaFloor,
 
                                 // Billing period and dates
                                 BillingMonth = billingMonth,

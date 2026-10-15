@@ -98,6 +98,9 @@ namespace BMSBT.Models
 
         [StringLength(50)]
         public string? MeterNo { get; set; }
+
+        [StringLength(50)]
+        public string? PlazaFloor { get; set; }
     }
 
 

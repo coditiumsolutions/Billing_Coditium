@@ -503,10 +503,20 @@ namespace BMSBT.Controllers
 
                 if (hasBtNoSearch)
                 {
-                    var term = btNoSearch.Trim();
-                    query = query.Where(c =>
-                        (c.BTNo != null && c.BTNo.Contains(term)) ||
-                        (c.BTNoMaintenance != null && c.BTNoMaintenance.Contains(term)));
+                    var terms = ParseGenerateBillBtNos(btNoSearch);
+                    if (terms.Count == 1)
+                    {
+                        var term = terms[0];
+                        query = query.Where(c =>
+                            (c.BTNo != null && c.BTNo.Contains(term)) ||
+                            (c.BTNoMaintenance != null && c.BTNoMaintenance.Contains(term)));
+                    }
+                    else if (terms.Count > 1)
+                    {
+                        query = query.Where(c =>
+                            (c.BTNo != null && terms.Contains(c.BTNo)) ||
+                            (c.BTNoMaintenance != null && terms.Contains(c.BTNoMaintenance)));
+                    }
                 }
 
                 // Status = Generated / Not Generated from MBill_Comparison (BillingMonth + BillingYear + BTNo)
@@ -962,6 +972,7 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            LoadCustomerPlotFieldsForBill(bill.Btno);
             return View(bill);
         }
 
@@ -1599,6 +1610,22 @@ namespace BMSBT.Controllers
                 page);
         }
 
+        /// <summary>
+        /// Split GenerateBill BTNo search into distinct values (comma, semicolon, newline, tab, space).
+        /// </summary>
+        private static List<string> ParseGenerateBillBtNos(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return new List<string>();
+
+            return raw
+                .Split(new[] { ',', ';', '\n', '\r', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim())
+                .Where(s => s.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         // GET: MaintenanceNew/PrintViewComparison/5 — MBill_Comparison row, table layout like EBillU/PrintView
         [HttpGet]
         public IActionResult PrintViewComparison(int id)
@@ -1614,7 +1641,138 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            LoadCustomerPlotFieldsForBill(bill.Btno);
             return View(bill);
+        }
+
+        /// <summary>
+        /// Loads PlotNo / Size / PlotType / Sector from CustomersMaintenance for bill detail pages.
+        /// </summary>
+        private void LoadCustomerPlotFieldsForBill(string? btNo)
+        {
+            ViewBag.PlotNo = null;
+            ViewBag.Size = null;
+            ViewBag.PlotType = null;
+            ViewBag.Sector = null;
+
+            if (string.IsNullOrWhiteSpace(btNo))
+                return;
+
+            var key = btNo.Trim();
+            var customer = _dbContext.CustomersMaintenance
+                .AsNoTracking()
+                .Where(c =>
+                    (c.BTNo != null && c.BTNo == key) ||
+                    (c.BTNoMaintenance != null && c.BTNoMaintenance == key))
+                .Select(c => new { c.PloNo, c.Size, c.PlotType, c.Sector })
+                .FirstOrDefault();
+
+            if (customer == null)
+                return;
+
+            ViewBag.PlotNo = customer.PloNo;
+            ViewBag.Size = customer.Size;
+            ViewBag.PlotType = customer.PlotType;
+            ViewBag.Sector = customer.Sector;
+        }
+
+        /// <summary>
+        /// Correction 1: August 2026 Unpaid bills with Arrears credit covering MaintCharges + TaxAmount.
+        /// Sets AdvanceAmount, resets AmountInDue/Surcharge/AfterDue, marks Paid, clears Arrears.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> Correction1()
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+            {
+                return RedirectToAction("Index", "Login");
+            }
+
+            const string sql = @"
+UPDATE dbo.MaintenanceBills
+SET
+    AdvanceAmount = ABS(Arrears)
+        - (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0)),
+
+    BillAmountInDueDate =
+        ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0),
+
+    BillSurcharge = ROUND(
+        (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0)) * 0.10, 0
+    ),
+
+    BillAmountAfterDueDate =
+        (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0))
+        + ROUND(
+            (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0)) * 0.10, 0
+        ),
+
+    PaymentStatus = 'Paid',
+
+    Arrears = 0
+
+WHERE BillingMonth = 'August'
+  AND BillingYear = '2026'
+  AND PaymentStatus = 'Unpaid'
+  AND Arrears < 0
+  AND ABS(Arrears) >=
+      (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0));";
+
+            var rowsAffected = await _dbContext.Database.ExecuteSqlRawAsync(sql);
+            TempData["SuccessMessage"] =
+                $"Correction 1 completed. Updated {rowsAffected} MaintenanceBills record(s) for August 2026.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>
+        /// Correction 2: August 2026 Partially Paid bills with Arrears credit covering MaintCharges + TaxAmount.
+        /// Sets AdvanceAmount from ABS(Arrears)+PaidAmount, resets due amounts, marks Paid, clears Arrears.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> Correction2()
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+            {
+                return RedirectToAction("Index", "Login");
+            }
+
+            const string sql = @"
+UPDATE dbo.MaintenanceBills
+SET
+    AdvanceAmount = ABS(Arrears) + PaidAmount
+        - (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0)),
+
+    BillAmountInDueDate =
+        ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0),
+
+    BillSurcharge = ROUND(
+        (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0)) * 0.10, 0
+    ),
+
+    BillAmountAfterDueDate =
+        (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0))
+        + ROUND(
+            (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0)) * 0.10, 0
+        ),
+
+    PaymentStatus = 'Paid',
+    PaidAmount = ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0),
+
+    Arrears = 0
+
+WHERE BillingMonth = 'August'
+  AND BillingYear = '2026'
+  AND PaymentStatus = 'Partially Paid'
+  AND Arrears < 0
+  AND ABS(Arrears) >=
+      (ISNULL(MaintCharges, 0) + ISNULL(TaxAmount, 0));";
+
+            var rowsAffected = await _dbContext.Database.ExecuteSqlRawAsync(sql);
+            TempData["SuccessMessage"] =
+                $"Correction 2 completed. Updated {rowsAffected} MaintenanceBills record(s) for August 2026.";
+
+            return RedirectToAction(nameof(Index));
         }
 
         private IActionResult BuildAllBillsPage(

@@ -1,4 +1,4 @@
-# Version: 2.3 | UpdatedAt: 12/10/2026
+# Version: 2.4 | UpdatedAt: 14/10/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -164,6 +164,7 @@ dbo.CustomersMaintenance
 - BillGenerationStatus: varchar(50) NULL
 - MeterNo: varchar(50) NULL
 - AMI: varchar(50) NULL
+- PlazaFloor: varchar(50) NULL
 
 dbo.EBill_Comparison
 - uid: int(10) NOT NULL

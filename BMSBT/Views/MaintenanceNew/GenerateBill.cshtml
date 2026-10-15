@@ -279,7 +279,10 @@
 
                     <div class="form-group col-md-3 mb-0">
                         <label class="font-weight-bold text-secondary small text-uppercase" for="btNoSearch">Search by BTNo</label>
-                        <input type="text" name="btNoSearch" id="btNoSearch" value="@btNoSearch" class="form-control" placeholder="Enter BTNo..." autocomplete="off" />
+                        <textarea name="btNoSearch" id="btNoSearch" class="form-control" rows="3"
+                                  placeholder="One or more BTNos — comma or new line separated&#10;e.g. BTL-12650, BTL-12651"
+                                  autocomplete="off">@btNoSearch</textarea>
+                        <small class="form-text text-muted">Multiple values: separate with commas or new lines.</small>
                     </div>
                 </div>
 

@@ -202,6 +202,13 @@
 </style>
 
 <div class="eb-home">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success" role="alert">
+            @TempData["SuccessMessage"]
+        </div>
+    }
+
     <div class="eb-filters">
         <form method="get" asp-action="Index" asp-controller="MaintenanceNew">
             <input type="hidden" name="generate" value="true" />

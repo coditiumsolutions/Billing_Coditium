@@ -40,6 +40,14 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         decimal maintCharges = tariff != null ? (decimal)tariff.Charges : 0m;
         decimal taxAmount = tariff != null ? ParseTaxValue(tariff.Tax) : 0m;
 
+        // Plaza Floor + Commercial only: MaintenanceCharges and Tax at half rate
+        // Residential (and other categories) are not halved.
+        if (IsPlazaFloorCommercial(dto.PlazaFloor, categoryKey))
+        {
+            maintCharges /= 2m;
+            taxAmount /= 2m;
+        }
+
         // Carry forward arrears / negative previous AmountInDueDate credit
         decimal arrears = 0;
         decimal fineToChargeSum = 0;
@@ -52,15 +60,27 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
             previousBill = await GetPreviousBillSnapshotAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
 
-            // Dynamic Fine logic: Sum FineToCharge from Fine table for matching BTNo, Month, and Year
+            // Fine = FineAmount - WaivedAmount (per Fine row), then sum remaining onto the bill
             if (int.TryParse(dto.BillingYear, out int currentYearInt))
             {
-                fineToChargeSum = await _dbContext.Fine
+                var fineNetAmounts = await _dbContext.Fine
+                    .AsNoTracking()
                     .Where(f => f.BTNo == dto.BTNo &&
                                f.FineMonth == dto.BillingMonth &&
                                f.FineYear == currentYearInt &&
                                f.FineService == "Maintenance")
-                    .SumAsync(f => f.FineToCharge, cancellationToken);
+                    .Select(f => new
+                    {
+                        FineAmount = f.FineAmount ?? 0,
+                        WaivedAmount = f.WaivedAmount ?? 0
+                    })
+                    .ToListAsync(cancellationToken);
+
+                fineToChargeSum = fineNetAmounts.Sum(f =>
+                {
+                    var remaining = (decimal)f.FineAmount - f.WaivedAmount;
+                    return remaining > 0m ? remaining : 0m;
+                });
             }
         }
 
@@ -584,6 +604,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
     private static bool ChargeNameEquals(string? chargesName, string expected) =>
         string.Equals(chargesName?.Trim(), expected, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsPlazaFloorCommercial(string? plazaFloor, string? category) =>
+        string.Equals(plazaFloor?.Trim(), "Plaza Floor", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(category?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Loads Adjustments for the BTNo (BillingType = Maintenance). When AdjustmentTitle matches
