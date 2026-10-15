@@ -653,7 +653,7 @@ namespace BMSBT.Controllers
 
 
         [Route("Maintenance/MaintTariff")]
-        public IActionResult MaintTariff(string project, string category, string plotType, int? page)
+        public IActionResult MaintTariff(string project, string category, string plotType, string size, int? page)
         {
             int pageSize = 20; // Number of records per page
             int pageNumber = (page ?? 1); // If no page is specified, default to the first page
@@ -670,6 +670,12 @@ namespace BMSBT.Controllers
             if (!string.IsNullOrEmpty(categoryFilter))
             {
                 query = query.Where(t => t.Category == categoryFilter);
+            }
+
+            if (!string.IsNullOrWhiteSpace(size))
+            {
+                var sizeFilter = size.Trim();
+                query = query.Where(t => t.Size == sizeFilter);
             }
 
             // Prepare dropdown data
@@ -691,8 +697,11 @@ namespace BMSBT.Controllers
                 .OrderBy(c => c)
                 .ToList();
 
+            ViewBag.Sizes = SplitConfigValues("Sizes");
+
             ViewBag.SelectedProject = project;
             ViewBag.SelectedCategory = categoryFilter;
+            ViewBag.SelectedSize = size;
 
             // Convert to paginated list
             var paginatedList = query.ToPagedList(pageNumber, pageSize);
@@ -708,12 +717,7 @@ namespace BMSBT.Controllers
         [Route("Maintenance/CreateTariff")]
         public IActionResult CreateTariff()
         {
-            ViewBag.Projects = _dbContext.Configurations
-                .Where(c => c.ConfigKey == "Project" && !string.IsNullOrEmpty(c.ConfigValue))
-                .Select(c => c.ConfigValue!)
-                .Distinct()
-                .OrderBy(v => v)
-                .ToList();
+            ViewBag.Projects = new List<string> { "Mohlanwal", "Orchards", "All" };
 
             return View();
         }
@@ -738,6 +742,8 @@ namespace BMSBT.Controllers
                 TempData["ErrorMessage"] = "Tariff not found.";
                 return RedirectToAction("MaintTariff");
             }
+
+            ViewBag.Projects = new List<string> { "All", "Mohlanwal", "Orchards" };
             return View(tariff);
         }
 
@@ -759,11 +765,35 @@ namespace BMSBT.Controllers
 
                     _dbContext.SaveChanges();
                     TempData["SuccessMessage"] = "Tariff updated successfully!";
-                    return RedirectToAction("EditTariff");
+                    return RedirectToAction(nameof(MaintTariff), new
+                    {
+                        project = "",
+                        category = "",
+                        size = model.Size
+                    });
                 }
             }
             TempData["ErrorMessage"] = "Error updating tariff.";
+            ViewBag.Projects = new List<string> { "All", "Mohlanwal", "Orchards" };
             return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("Maintenance/DeleteTariff")]
+        public IActionResult DeleteTariff(int id, string? project, string? category, string? size)
+        {
+            var tariff = _dbContext.MaintenanceTarrifs.Find(id);
+            if (tariff == null)
+            {
+                TempData["ErrorMessage"] = "Tariff not found.";
+                return RedirectToAction(nameof(MaintTariff), new { project, category, size });
+            }
+
+            _dbContext.MaintenanceTarrifs.Remove(tariff);
+            _dbContext.SaveChanges();
+            TempData["SuccessMessage"] = "Tariff deleted successfully.";
+            return RedirectToAction(nameof(MaintTariff), new { project, category, size });
         }
 
 

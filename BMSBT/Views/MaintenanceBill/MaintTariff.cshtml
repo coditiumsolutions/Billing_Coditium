@@ -7,8 +7,10 @@
     Layout = "~/Views/Shared/_LayoutSetup.cshtml";
     var selectedProject = ViewBag.SelectedProject as string;
     var selectedCategory = ViewBag.SelectedCategory as string;
+    var selectedSize = ViewBag.SelectedSize as string;
     var projects = ViewBag.Projects as IEnumerable<string> ?? Enumerable.Empty<string>();
     var categories = ViewBag.Categories as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var sizes = ViewBag.Sizes as IEnumerable<string> ?? Enumerable.Empty<string>();
 }
 
 <style>
@@ -195,7 +197,7 @@
         <div class="card-body cm-filter-body border-bottom-0">
             <form method="get" asp-action="MaintTariff">
                 <div class="form-row">
-                    <div class="form-group col-md-4 mb-2 mb-md-0">
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
                         <label class="font-weight-bold small text-muted mb-1" for="filterProject">Project</label>
                         <select id="filterProject" name="project" class="form-control">
                             <option value="">— All projects —</option>
@@ -212,7 +214,7 @@
                             }
                         </select>
                     </div>
-                    <div class="form-group col-md-4 mb-2 mb-md-0">
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
                         <label class="font-weight-bold small text-muted mb-1" for="filterCategory">Category</label>
                         <select id="filterCategory" name="category" class="form-control">
                             <option value="">— All categories —</option>
@@ -229,7 +231,24 @@
                             }
                         </select>
                     </div>
-                    <div class="form-group col-md-4 d-flex align-items-end mb-0 flex-wrap">
+                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                        <label class="font-weight-bold small text-muted mb-1" for="filterSize">Size</label>
+                        <select id="filterSize" name="size" class="form-control">
+                            <option value="">— All sizes —</option>
+                            @foreach (var s in sizes)
+                            {
+                                if (string.Equals(s, selectedSize, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <option value="@s" selected="selected">@s</option>
+                                }
+                                else
+                                {
+                                    <option value="@s">@s</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group col-md-3 d-flex align-items-end mb-0 flex-wrap">
                         <button type="submit" class="btn btn-primary mr-2 mb-2 mb-md-0">
                             <i class="fas fa-search mr-1" aria-hidden="true"></i> Search
                         </button>
@@ -249,7 +268,7 @@
                             <th>Size</th>
                             <th>Charges</th>
                             <th>Tax</th>
-                            <th style="width: 6rem;">Actions</th>
+                            <th style="width: 10rem;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -261,10 +280,21 @@
                                 <td>@item.Size</td>
                                 <td>@item.Charges</td>
                                 <td>@item.Tax</td>
-                                <td>
+                                <td class="text-nowrap">
                                     <a asp-action="EditTariff" asp-route-id="@item.Uid" class="btn btn-sm btn-outline-primary" title="Edit tariff">
                                         <i class="fas fa-edit" aria-hidden="true"></i><span class="d-none d-sm-inline"> Edit</span>
                                     </a>
+                                    <form asp-action="DeleteTariff" asp-controller="MaintenanceBill" method="post" class="d-inline"
+                                          onsubmit="return confirm('Delete this tariff record?\n\nProject: @item.Project\nCategory: @item.Category\nSize: @item.Size');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.Uid" />
+                                        <input type="hidden" name="project" value="@selectedProject" />
+                                        <input type="hidden" name="category" value="@selectedCategory" />
+                                        <input type="hidden" name="size" value="@selectedSize" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete tariff">
+                                            <i class="fas fa-trash" aria-hidden="true"></i><span class="d-none d-sm-inline"> Delete</span>
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         }
@@ -282,7 +312,7 @@
         @if (Model != null && Model.PageCount > 1)
         {
             <div class="cm-tariff-pager">
-                @Html.PagedListPager(Model, page => Url.Action("MaintTariff", new { page, project = ViewBag.SelectedProject, category = ViewBag.SelectedCategory }),
+                @Html.PagedListPager(Model, page => Url.Action("MaintTariff", new { page, project = ViewBag.SelectedProject, category = ViewBag.SelectedCategory, size = ViewBag.SelectedSize }),
                     new PagedListRenderOptions
                     {
                         DisplayLinkToFirstPage = PagedListDisplayMode.Always,

@@ -403,23 +403,33 @@ public class MaintenanceBillInsertController : ControllerBase
                             if (isDuplicateInsert)
                                 dto.GenStatus = MaintenanceBillDuplicateChecker.DuplicateBillGenStatus;
 
-                            await _service.CreateAsync(dto, cancellationToken);
+                            try
+                            {
+                                await _service.CreateAsync(dto, cancellationToken);
 
-                            if (isDuplicateInsert)
-                            {
-                                // New bill only: mark duplicate; do not change customer gen status (prior bills unchanged).
-                                statusValue = MaintenanceBillDuplicateChecker.DuplicateBillGenStatus;
+                                if (isDuplicateInsert)
+                                {
+                                    // New bill only: mark duplicate; do not change customer gen status (prior bills unchanged).
+                                    statusValue = MaintenanceBillDuplicateChecker.DuplicateBillGenStatus;
+                                }
+                                else
+                                {
+                                    statusValue = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(billingMonth, billingYear);
+                                    customer.BillGenerationStatus = statusValue;
+                                    customer.BillStatusMaint = "Unpaid";
+                                }
+
+                                if (!string.IsNullOrWhiteSpace(btNoForLookup))
+                                {
+                                    generatedBtNos.Add(btNoForLookup.Trim());
+                                }
                             }
-                            else
+                            catch (InvalidOperationException ex)
+                                when (ex.Message == MaintenanceBillInsertService.SizeNotDefinedStatus)
                             {
-                                statusValue = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(billingMonth, billingYear);
+                                // No tariff for Project+Category+Size or All+Category+Size
+                                statusValue = MaintenanceBillInsertService.SizeNotDefinedStatus;
                                 customer.BillGenerationStatus = statusValue;
-                                customer.BillStatusMaint = "Unpaid";
-                            }
-
-                            if (!string.IsNullOrWhiteSpace(btNoForLookup))
-                            {
-                                generatedBtNos.Add(btNoForLookup.Trim());
                             }
                         }
                     }

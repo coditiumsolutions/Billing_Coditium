@@ -20,6 +20,9 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     // Constants for billing calculations
     private const decimal SURCHARGE_PERCENTAGE = 0.10m; // 10% surcharge
 
+    /// <summary>Written to CustomersMaintenance.BillGenerationStatus when no tariff match is found.</summary>
+    public const string SizeNotDefinedStatus = "Size not defined";
+
     public MaintenanceBillInsertService(BmsbtContext dbContext)
     {
         _dbContext = dbContext;
@@ -31,14 +34,17 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         var today = DateOnly.FromDateTime(now);
 
         // Lookup tariff: apartment blocks use Project + Category Apartment only (ignore Size)
+        // Non-apartment: Project+Category+Size, then fallback All+Category+Size
         var categoryKey = dto.Category ?? dto.PlotType;
         MaintenanceTarrif? tariff = BlockIndicatesApartment(dto.Block)
             ? LookupTariffApartmentIgnoreSize(dto.Project)
             : LookupTariff(dto.Project, categoryKey, dto.Size);
-        
-        // Use tariff values if found, otherwise use 0 as default
-        decimal maintCharges = tariff != null ? (decimal)tariff.Charges : 0m;
-        decimal taxAmount = tariff != null ? ParseTaxValue(tariff.Tax) : 0m;
+
+        if (tariff == null)
+            throw new InvalidOperationException(SizeNotDefinedStatus);
+
+        decimal maintCharges = (decimal)tariff.Charges;
+        decimal taxAmount = ParseTaxValue(tariff.Tax);
 
         // Plaza Floor + Commercial only: MaintenanceCharges and Tax at half rate
         // Residential (and other categories) are not halved.
@@ -352,38 +358,58 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
     /// <summary>
     /// Apartment tariff: Project + Category = Apartment; Size is not used.
+    /// Tries the customer Project first, then Project = "All".
     /// </summary>
     private MaintenanceTarrif? LookupTariffApartmentIgnoreSize(string? project)
     {
-        if (string.IsNullOrWhiteSpace(project))
-            return null;
+        if (!string.IsNullOrWhiteSpace(project))
+        {
+            var p = project.Trim();
+            var byProject = _dbContext.MaintenanceTarrifs
+                .Where(t => t.Project != null && t.Category != null)
+                .Where(t => t.Project!.Trim() == p && t.Category!.Trim().ToLower() == "apartment")
+                .OrderBy(t => t.Uid)
+                .FirstOrDefault();
+            if (byProject != null)
+                return byProject;
+        }
 
-        var p = project.Trim();
         return _dbContext.MaintenanceTarrifs
             .Where(t => t.Project != null && t.Category != null)
-            .Where(t => t.Project!.Trim() == p && t.Category!.Trim().ToLower() == "apartment")
+            .Where(t => t.Project!.Trim().ToLower() == "all" && t.Category!.Trim().ToLower() == "apartment")
             .OrderBy(t => t.Uid)
             .FirstOrDefault();
     }
 
     /// <summary>
-    /// Looks up MaintenanceTarrif record matching Project, Category, and Size.
-    /// Returns null if no match found.
+    /// Looks up MaintenanceTarrif by Project + Category + Size.
+    /// If not found, retries with Project = "All" + Category + Size.
     /// </summary>
     private MaintenanceTarrif? LookupTariff(string? project, string? category, string? size)
     {
-        if (string.IsNullOrWhiteSpace(project) || 
-            string.IsNullOrWhiteSpace(category) || 
-            string.IsNullOrWhiteSpace(size))
+        if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(size))
+            return null;
+
+        var cat = category.Trim();
+        var sz = size.Trim();
+
+        if (!string.IsNullOrWhiteSpace(project))
         {
-            return null; // Cannot lookup without all three attributes
+            var p = project.Trim();
+            var byProject = _dbContext.MaintenanceTarrifs
+                .FirstOrDefault(t =>
+                    t.Project == p &&
+                    t.Category == cat &&
+                    t.Size == sz);
+            if (byProject != null)
+                return byProject;
         }
 
         return _dbContext.MaintenanceTarrifs
-            .FirstOrDefault(t => 
-                t.Project == project.Trim() &&
-                t.Category == category.Trim() &&
-                t.Size == size.Trim());
+            .FirstOrDefault(t =>
+                t.Project == "All" &&
+                t.Category == cat &&
+                t.Size == sz);
     }
 
     /// <summary>

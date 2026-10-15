@@ -16,7 +16,13 @@
             <div class="row">
                 <div class="col-md-3">
                     <label asp-for="Project">Project</label>
-                    <input asp-for="Project" class="form-control" required />
+                    <select asp-for="Project" class="form-control" required>
+                        <option value="">-- Select Project --</option>
+                        @foreach (var p in ViewBag.Projects as List<string> ?? new List<string>())
+                        {
+                            <option value="@p">@p</option>
+                        }
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <label asp-for="Category">Category</label>
