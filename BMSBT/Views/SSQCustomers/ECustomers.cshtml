@@ -7,6 +7,34 @@
 
 @await Html.PartialAsync("_SSQCustomerListStyles")
 
+<style>
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
+    }
+</style>
+
 <div class="container-fluid cm-detail-page px-2 px-md-2">
     @if (TempData["SuccessMessage"] != null)
     {
@@ -28,7 +56,7 @@
                 <small class="text-muted mb-0 mr-3">
                     Total: <strong id="eCustomerTotalCount" class="text-body">@Model.Customers.TotalItemCount</strong>
                 </small>
-                <a asp-action="Create" class="btn btn-success btn-sm">
+                <a asp-action="Create" class="btn btn-theme" style="min-width:120px">
                     <i class="fas fa-plus mr-1"></i> Add Customer
                 </a>
             </div>
@@ -61,7 +89,7 @@
                     <input type="text" id="btnoSearch" class="form-control" placeholder="BT No or Plot No" autocomplete="off" value="@Model.SearchBtNo" />
                 </div>
                 <div class="form-group col-md-2 mb-0 d-flex align-items-end">
-                    <button type="button" id="btnSearch" class="btn btn-primary btn-block">
+                    <button type="button" id="btnSearch" class="btn btn-theme btn-block">
                         <i class="fas fa-search mr-1"></i>Search
                     </button>
                 </div>

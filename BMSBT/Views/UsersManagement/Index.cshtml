@@ -7,10 +7,38 @@
     Layout = "~/Views/Shared/_LayoutSetup.cshtml";
 }
 
+<style>
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
 
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
+    }
+</style>
 
 <!-- Create New User Button -->
-<a asp-action="CreateUser" class="btn btn-primary mb-3">+ Create New User</a>
+<a asp-action="CreateUser" class="btn btn-theme mb-3" style="min-width:120px">
+    <i class="fas fa-plus mr-1" aria-hidden="true"></i> Create New User
+</a>
 <!-- Search Bar -->
 <div class="search-panel mb-3">
     <input type="text" id="searchInput" placeholder="Search..." class="form-control" style="width:990px; display:inline-block; margin-right:10px;" />
@@ -36,7 +64,9 @@
                     <td>@user.Role</td>
                     <td>
                         <!-- Edit Button -->
-                        <a asp-action="EditUser" asp-route-id="@user.Uid" class="btn btn-sm btn-success">Edit</a>
+                        <a asp-action="EditUser" asp-route-id="@user.Uid" class="btn btn-theme" style="min-width:120px">
+                            <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
+                        </a>
                     </td>
                 </tr>
             }

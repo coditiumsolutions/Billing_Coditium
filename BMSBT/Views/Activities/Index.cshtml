@@ -21,6 +21,32 @@
         color: #64748b;
         margin-bottom: 1rem;
     }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
+    }
 </style>
 
 <div class="container-fluid activities-page">
@@ -36,21 +62,21 @@
             <div class="card activities-card p-3">
                 <h5 class="activities-title">Reports</h5>
                 <p>Open reporting dashboards and exports from one place.</p>
-                <a asp-controller="Reports" asp-action="Index" class="btn btn-success">Open Reports</a>
+                <a asp-controller="Reports" asp-action="Index" class="btn btn-theme" style="min-width:120px">Open Reports</a>
             </div>
         </div>
         <div class="col-md-4 mb-3">
             <div class="card activities-card p-3">
                 <h5 class="activities-title">Audit</h5>
                 <p>Open audit entries and verification records.</p>
-                <a asp-controller="Audit" asp-action="Index" class="btn btn-success">Open Audit</a>
+                <a asp-controller="Audit" asp-action="Index" class="btn btn-theme" style="min-width:120px">Open Audit</a>
             </div>
         </div>
         <div class="col-md-4 mb-3">
             <div class="card activities-card p-3">
                 <h5 class="activities-title">Logs</h5>
                 <p>View and filter activity logs by date and operation.</p>
-                <a asp-controller="Activities" asp-action="HistoryLogs" class="btn btn-success">Open History &amp; Logs</a>
+                <a asp-controller="Activities" asp-action="HistoryLogs" class="btn btn-theme" style="min-width:120px">Open History &amp; Logs</a>
             </div>
         </div>
     </div>

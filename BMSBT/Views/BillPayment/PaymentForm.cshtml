@@ -5,6 +5,34 @@
     Layout = "~/Views/Shared/_LayoutEBills.cshtml";
 }
 
+<style>
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
+    }
+</style>
+
 <div class="card shadow-lg">
     <div style="background-color:#101f63; color:white; height:45px;">
         <h3 class="mb-0" style="margin-left:15px; margin-top:5px;">Pay Bill</h3>
@@ -56,8 +84,8 @@
             </div>
 
             <div class="mt-4">
-                <button type="submit" name="submitAction" value="SearchBill" class="btn btn-success">Search Bill</button>
-                <button type="submit" name="submitAction" value="MarkPaid" class="btn btn-primary">Mark Paid</button>
+                <button type="submit" name="submitAction" value="SearchBill" class="btn btn-theme" style="min-width:120px">Search Bill</button>
+                <button type="submit" name="submitAction" value="MarkPaid" class="btn btn-theme" style="min-width:120px">Mark Paid</button>
             </div>
         </form>
     </div>

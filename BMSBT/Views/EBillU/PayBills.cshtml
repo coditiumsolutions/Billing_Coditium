@@ -110,6 +110,40 @@
         padding: 0.35rem 0.5rem;
         vertical-align: middle;
     }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
+    }
+
+    .pay-filter-table .btn-theme.btn-compact {
+        padding: 0.15rem 0.65rem;
+        font-size: 0.8rem;
+        line-height: 1.2;
+        height: 28px;
+        min-width: 5.5rem;
+    }
 </style>
 
 <div class="pay-header-row">
@@ -174,7 +208,7 @@
                     <input type="text" name="btnoSearch" class="form-control" value="@Model.BtnoSearch" placeholder="Optional" />
                 </td>
                 <td class="td-action">
-                    <button type="submit" class="btn btn-primary btn-compact">Search</button>
+                    <button type="submit" class="btn btn-theme btn-compact">Search</button>
                 </td>
             </tr>
         </tbody>
@@ -208,7 +242,7 @@
                 </select>
             </td>
             <td class="td-action" colspan="3">
-                <button type="button" id="updatePayStatusBtn" class="btn btn-warning btn-compact">
+                <button type="button" id="updatePayStatusBtn" class="btn btn-theme btn-compact">
                     Update Pay Status
                 </button>
             </td>

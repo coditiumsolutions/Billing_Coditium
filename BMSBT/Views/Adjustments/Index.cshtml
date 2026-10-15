@@ -2,7 +2,7 @@
 @using X.PagedList.Mvc.Core
 @model IPagedList<BMSBT.Models.Adjustment>
 @{
-    Layout = "~/Views/Shared/_Layout.cshtml";
+    Layout = "~/Views/Shared/_LayoutFine.cshtml";
     ViewData["Title"] = "Adjustments";
 }
 
@@ -28,13 +28,13 @@
             <table class="table table-bordered table-striped table-sm">
                 <thead class="table-light">
                     <tr>
-                        <th>BT No</th>
+                        <th style="min-width:140px; width:18%;">BT No</th>
                         <th>Billing Type</th>
-                        <th>Adjustment Name</th>
-                        <th>Adjustment Type</th>
-                        <th>Adjustment Title</th>
-                        <th class="text-end">Adjustment Amount</th>
-                        <th class="text-end">Tax Amount</th>
+                        <th>Adj Name</th>
+                        <th>Adj Type</th>
+                        <th>Adj Title</th>
+                        <th class="text-end">Adj Amount</th>
+                        <th class="text-end">Tax</th>
                         <th style="width:220px;"></th>
                     </tr>
                 </thead>
@@ -42,7 +42,7 @@
                     @foreach (var item in Model)
                     {
                         <tr>
-                            <td>@item.BTNo</td>
+                            <td style="min-width:140px; white-space:nowrap;">@item.BTNo</td>
                             <td>@item.BillingType</td>
                             <td>@item.AdjustmentName</td>
                             <td>@item.AdjustmentType</td>

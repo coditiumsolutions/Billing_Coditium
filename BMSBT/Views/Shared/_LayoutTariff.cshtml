@@ -23,6 +23,15 @@
     <!-- DataTables JS -->
     @* <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script> *@
 
+    <style>
+        .sidebar-home-logo {
+            display: block;
+            max-width: 100%;
+            width: 100%;
+            height: auto;
+            margin: 0 auto 12px auto;
+        }
+    </style>
 
 </head>
 <body>
@@ -34,19 +43,15 @@
 
             <!-- Left Sidebar -->
             <div class="col-md-3 col-lg-2 p-3 sidebar">
-                <h4>Tariffs</h4>
-
+                <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
 
                 <ul class="nav flex-column">
-                    
-
-                     <li>
+                    <li>
                         <a asp-controller="Tariff" asp-action="create">
                             <i class='fas fa-plus' style="color: yellowgreen; font-size: 14px;"></i>
                             Create New
                         </a>
                     </li>
-
 
                     <li>
                         <a asp-controller="Tariff" asp-action="Index">
@@ -55,23 +60,12 @@
                         </a>
                     </li>
 
-
-                   
-
-                   
-
-                
-
                     <li>
                         <a asp-controller="EBillU" asp-action="Index">
-                 
                             <i class='fas fa-arrow-left' style="color: antiquewhite; font-size: 14px; font-weight: bold;"></i>
                             Click To: E-Bills
                         </a>
                     </li>
-
-
-
                 </ul>
             </div>
 

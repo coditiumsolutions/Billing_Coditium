@@ -4,66 +4,86 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@ViewData["Title"] - Billing System</title>
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.10.21/css/jquery.dataTables.min.css" />
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.datatables.net/1.10.21/js/jquery.dataTables.min.js"></script>
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="~/css/SGStyleSheet.css" />
-    <script defer src="https://use.fontawesome.com/releases/v5.0.13/js/solid.js" integrity="sha384-tzzSw1/Vo+0N5UhStP3bvwWPq+uvzCMfrN1fEFe+xBmv1C/AtVX5K0uZtmcHitFZ" crossorigin="anonymous"></script>
-    <script defer src="https://use.fontawesome.com/releases/v5.0.13/js/fontawesome.js" integrity="sha384-6OIrr52G08NpOFSZdxxz1xdNSndlD4vdcf/q2myIUVO0VsqaGHJsB0RaBE01VTOY" crossorigin="anonymous"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <style>
         .sidebar {
-            position: absolute; /* Allow normal scrolling behavior */
+            position: absolute;
         }
-a {
-            text-decoration: none !important;
+
+        .sidebar-home-logo {
+            display: block;
+            max-width: 100%;
+            width: 100%;
+            height: auto;
+            margin: 0 auto 12px auto;
         }
 
         .sidebar h4 {
-            color: #f9a8d4 !important;
+            color: #fff !important;
+            font-size: 1.15rem !important;
         }
-</style>
 
+        .sidebar ul li a {
+            font-size: 13px !important;
+        }
+
+        .sidebar ul li a i {
+            font-size: 12px !important;
+        }
+
+        a {
+            text-decoration: none !important;
+        }
+    </style>
 </head>
 <body>
 
-    @await Html.PartialAsync("_TopBars", "Fine")
+    @await Html.PartialAsync("_TopBars", "All Charges")
 
     <div class="container-fluid">
         <div class="row">
 
-            <!-- Left Sidebar -->
             <div class="col-md-3 col-lg-2 p-3 sidebar">
-                <h4>Fine</h4>
+                <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
+                <h4>All Charges</h4>
 
                 <ul class="nav flex-column">
-
                     <li>
                         <a asp-controller="Fine" asp-action="Create">
-                            <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
                             Add Fine
                         </a>
                     </li>
-
                     <li>
                         <a asp-controller="Fine" asp-action="Index">
-                            <i class='fas fa-cog' style="color: yellowgreen; font-size: 14px;"></i>
-                            All Fine
+                            <i class="fas fa-cog" style="color: yellowgreen;"></i>
+                            Fine
                         </a>
                     </li>
-
                     <li>
                         <a asp-controller="Fine" asp-action="Summary">
-                            <i class='fas fa-list' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class="fas fa-list" style="color: yellowgreen;"></i>
                             Summary
                         </a>
                     </li>
-
+                    <li>
+                        <a asp-controller="Adjustments" asp-action="Index">
+                            <i class="fas fa-sliders-h" style="color: yellowgreen;"></i>
+                            Adjustments
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="AdditionalCharges" asp-action="Index">
+                            <i class="fas fa-plus-circle" style="color: yellowgreen;"></i>
+                            Additional Charges
+                        </a>
+                    </li>
                 </ul>
             </div>
 
-            <!-- Right Content Area -->
             <div class="col-md-9 col-lg-10 content-area p-3">
                 @RenderBody()
             </div>
