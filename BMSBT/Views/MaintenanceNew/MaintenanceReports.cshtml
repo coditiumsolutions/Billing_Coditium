@@ -1,8 +1,9 @@
 @model BMSBT.ViewModels.MaintenanceSummaryReportViewModel
 @using System.Globalization
 @{
-    ViewData["Title"] = "Reports";
-    Layout = "~/Views/Shared/_LayoutSetup.cshtml";
+    ViewData["Title"] = "M-Summary";
+    Layout = "~/Views/Shared/_LayoutMaintenanceBillingReports.cshtml";
+    ViewBag.ActiveReport = "MSummary";
 }
 
 <style>
@@ -108,7 +109,7 @@
     <div class="card cm-detail-card shadow-sm border-0">
         <div class="card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center">
             <p class="cm-header-name mb-1 mb-md-0">
-                <i class="fas fa-chart-pie text-muted mr-2" aria-hidden="true"></i>Reports
+                <i class="fas fa-chart-pie text-muted mr-2" aria-hidden="true"></i>M-Summary
                 <span class="cm-badge-soft ml-2">Maintenance</span>
             </p>
         </div>

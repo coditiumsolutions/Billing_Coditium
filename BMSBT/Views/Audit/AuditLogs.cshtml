@@ -15,8 +15,44 @@
     }
 }
 
+<style>
+    #auditLogsGrid tbody tr {
+        cursor: pointer;
+    }
+
+    #auditLogsGrid tbody tr:hover {
+        background-color: #eef6ff !important;
+    }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
+    }
+</style>
+
 <div class="card shadow mb-4">
-    <div class="card-header py-3 bg-primary text-white d-flex justify-content-between align-items-center">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
         <h6 class="m-0 font-weight-bold">System Audit Logs</h6>
     </div>
     <div class="card-body">
@@ -55,25 +91,30 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary mr-2">Filter</button>
-                    <a asp-action="AuditLogs" class="btn btn-secondary">Reset</a>
+                <div class="col-md-3">
+                    <label>Keywords <span class="text-muted font-weight-normal">(optional)</span></label>
+                    <input type="text" name="keywords" class="form-control" placeholder="Search Record Id"
+                           value="@ViewBag.Keywords" autocomplete="off" />
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-md-12 d-flex">
+                    <button type="submit" class="btn btn-theme mr-2" style="min-width:120px">Filter</button>
+                    <a asp-action="AuditLogs" class="btn btn-theme" style="min-width:120px">Reset</a>
                 </div>
             </div>
         </form>
 
         <div class="table-responsive">
-            <table class="table table-bordered table-sm table-striped">
+            <table id="auditLogsGrid" class="table table-bordered table-sm table-striped">
                 <thead class="bg-light">
                     <tr>
-                        <th>Changed At</th>
-                        <th>Table</th>
-                        <th>Operation</th>
                         <th>Record Id</th>
+                        <th>Operation</th>
+                        <th>Changed At</th>
                         <th>Changed By</th>
+                        <th>Table</th>
                         <th>Module</th>
-                        <th>IP</th>
-                        <th>Details</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -81,31 +122,22 @@
                     {
                         foreach (var item in Model)
                         {
-                            <tr>
-                                <td>@item.ChangedAt.ToString("dd-MMM-yyyy hh:mm tt")</td>
-                                <td>@item.TableName</td>
-                                <td><span class="badge badge-info">@item.Operation</span></td>
+                            <tr title="Double-click to view details"
+                                data-old="@EncodeBase64(item.OldData ?? "")"
+                                data-new="@EncodeBase64(item.NewData ?? "")">
                                 <td>@item.RecordId</td>
+                                <td><span class="badge badge-info">@item.Operation</span></td>
+                                <td>@item.ChangedAt.ToString("dd-MMM-yyyy hh:mm tt")</td>
                                 <td>@item.ChangedBy</td>
+                                <td>@item.TableName</td>
                                 <td>@item.ModuleName</td>
-                                <td>@item.IPAddress</td>
-                                <td>
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-primary"
-                                            data-toggle="modal"
-                                            data-target="#auditDetailsModal"
-                                            data-old="@EncodeBase64(item.OldData ?? "")"
-                                            data-new="@EncodeBase64(item.NewData ?? "")">
-                                        View
-                                    </button>
-                                </td>
                             </tr>
                         }
                     }
                     else
                     {
                         <tr>
-                            <td colspan="8" class="text-center">No audit logs found.</td>
+                            <td colspan="6" class="text-center">No audit logs found.</td>
                         </tr>
                     }
                 </tbody>
@@ -113,7 +145,7 @@
         </div>
 
         <div class="d-flex justify-content-center mt-3">
-            @Html.PagedListPager(Model, p => Url.Action("AuditLogs", new { page = p, tableName = ViewBag.SelectedTableName, operation = ViewBag.SelectedOperation, changedBy = ViewBag.SelectedChangedBy }))
+            @Html.PagedListPager(Model, p => Url.Action("AuditLogs", new { page = p, tableName = ViewBag.SelectedTableName, operation = ViewBag.SelectedOperation, changedBy = ViewBag.SelectedChangedBy, keywords = ViewBag.Keywords }))
         </div>
     </div>
 </div>
@@ -144,17 +176,6 @@
 </div>
 
 <script>
-    $('#auditDetailsModal').on('show.bs.modal', function (event) {
-        var button = $(event.relatedTarget);
-        var oldEncoded = button.data('old') || '';
-        var newEncoded = button.data('new') || '';
-        var oldJson = decodeBase64(oldEncoded);
-        var newJson = decodeBase64(newEncoded);
-
-        $('#oldJson').text(formatJson(oldJson));
-        $('#newJson').text(formatJson(newJson));
-    });
-
     function decodeBase64(input) {
         if (!input) return '';
         try { return atob(input); } catch (e) { return input; }
@@ -165,4 +186,14 @@
         try { return JSON.stringify(JSON.parse(input), null, 2); }
         catch (e) { return input; }
     }
+
+    function openAuditDetails(oldEncoded, newEncoded) {
+        $('#oldJson').text(formatJson(decodeBase64(oldEncoded || '')));
+        $('#newJson').text(formatJson(decodeBase64(newEncoded || '')));
+        $('#auditDetailsModal').modal('show');
+    }
+
+    $(document).on('dblclick', '#auditLogsGrid tbody tr[data-old]', function () {
+        openAuditDetails($(this).attr('data-old'), $(this).attr('data-new'));
+    });
 </script>

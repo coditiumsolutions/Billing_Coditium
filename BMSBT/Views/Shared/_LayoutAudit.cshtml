@@ -28,27 +28,48 @@
             height: auto !important;
             background-color: #00203FFF;
         }
-a {
+
+        .sidebar-home-logo {
+            display: block;
+            max-width: 100%;
+            width: 100%;
+            height: auto;
+            margin: 0 auto 12px auto;
+        }
+
+        a {
             text-decoration: none !important;
         }
-.audit-nav .collapse,
+
+        .audit-nav .collapse,
         .audit-nav .collapse ul,
         .audit-nav .collapse li {
             background-color: #00203FFF;
         }
 
         .audit-nav h4 {
-            color: #b8df10;
+            color: #fff !important;
+            font-size: 1.15rem !important;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
         }
 
-        .audit-nav ul.nav.flex-column > li > a {
+        .audit-nav ul.nav.flex-column > li > a,
+        .audit-nav ul.nav.flex-column > li > .nav-link {
             display: block;
-            padding: 0.45rem 0.25rem;
+            padding: 0.35rem 0.25rem;
             border-radius: 6px;
             color: inherit;
+            font-size: 14px !important;
         }
 
-        .audit-nav ul.nav.flex-column > li > a:hover {
+        .audit-nav ul.nav.flex-column > li > a i,
+        .audit-nav ul.nav.flex-column > li > .nav-link i {
+            font-size: 13px !important;
+        }
+
+        .audit-nav ul.nav.flex-column > li > a:hover,
+        .audit-nav ul.nav.flex-column > li > .nav-link:hover {
             background: rgba(255, 255, 255, 0.06);
         }
 
@@ -59,9 +80,15 @@ a {
 
         .audit-nav ul.nav.flex-column ul.nav.flex-column > li > a {
             display: block;
-            padding: 0.45rem 0.25rem;
+            padding: 0.3rem 0.25rem;
             border-radius: 6px;
             color: inherit;
+            font-size: 13px !important;
+            font-weight: 400;
+        }
+
+        .audit-nav ul.nav.flex-column ul.nav.flex-column > li > a i {
+            font-size: 12px !important;
         }
 
         .audit-nav ul.nav.flex-column ul.nav.flex-column > li > a:hover {
@@ -89,6 +116,7 @@ a {
 
             <!-- Left Sidebar -->
             <div class="col-md-3 col-lg-2 p-3 sidebar audit-nav">
+                <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
                 <h4>Audit</h4>
 
                 <ul class="nav flex-column">
@@ -186,6 +214,12 @@ a {
                                     <a asp-controller="Audit" asp-action="AuditLogs">
                                         <i class="fas fa-clipboard-list" style="color: yellowgreen; font-size: 14px;"></i>
                                         Audit Logs
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="Logs" asp-action="Index">
+                                        <i class="fas fa-history" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Logs
                                     </a>
                                 </li>
                                 <li>

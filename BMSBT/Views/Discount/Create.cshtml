@@ -1,0 +1,380 @@
+@model BMSBT.Models.Adjustment
+@{
+    Layout = "~/Views/Shared/_LayoutFine.cshtml";
+    ViewData["Title"] = "Create Discount";
+}
+
+<style>
+    .adj-form-page {
+        --adj-label: #000000;
+        --adj-field: #1d4ed8;
+        --adj-border: #e2e8f0;
+    }
+
+    .adj-form-page label,
+    .adj-form-page .adj-field-label {
+        color: var(--adj-label) !important;
+        font-weight: 600;
+        font-size: 0.85rem;
+        margin-bottom: 0;
+        line-height: 2rem;
+        white-space: nowrap;
+    }
+
+    .adj-form-page input.form-control,
+    .adj-form-page select.form-control {
+        color: var(--adj-field) !important;
+        font-size: 0.85rem;
+        height: 2rem;
+        padding: 0.2rem 0.45rem;
+        border-radius: 4px;
+    }
+
+    .adj-form-page .form-row {
+        margin-left: -0.4rem;
+        margin-right: -0.4rem;
+        margin-bottom: 0.55rem !important;
+        align-items: center;
+    }
+
+    .adj-form-page .form-row > [class*="col-"] {
+        padding-left: 0.4rem;
+        padding-right: 0.4rem;
+    }
+
+    .adj-form-page .adj-col-title {
+        flex: 0 0 16%;
+        max-width: 16%;
+    }
+
+    .adj-form-page .adj-col-field {
+        flex: 0 0 22%;
+        max-width: 22%;
+    }
+
+    /* Wider gap between 2nd column (value) and 3rd column (next label) */
+    .adj-form-page .adj-col-gap {
+        margin-left: 2rem;
+    }
+
+    .adj-form-page .adj-col-field .form-control {
+        max-width: 200px;
+        width: 100%;
+    }
+
+    .adj-form-page .adj-col-btno-fetch {
+        flex: 0 0 22%;
+        max-width: 22%;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .adj-form-page .adj-col-btno-fetch .adj-btno-half {
+        flex: 1 1 50%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .adj-form-page .adj-col-btno-fetch .adj-fetch-half {
+        flex: 1 1 50%;
+        min-width: 0;
+    }
+
+    .adj-form-page .adj-col-btno-fetch .adj-fetch-half .btn {
+        width: 100%;
+    }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+
+    .btn-theme:disabled,
+    .btn-theme.disabled {
+        background-color: #6c757d;
+        border-color: #6c757d;
+        opacity: 0.65;
+        pointer-events: none;
+    }
+
+    .adj-form-page .adj-col-field-wide .form-control,
+    .adj-form-page .adj-col-field-wide .adj-text-value {
+        max-width: 100%;
+    }
+
+    .adj-form-page .adj-col-field-wide {
+        flex: 0 0 36%;
+        max-width: 36%;
+    }
+
+    .adj-form-page .adj-text-value {
+        display: block;
+        min-height: 2rem;
+        line-height: 2rem;
+        font-size: 0.9rem;
+        color: var(--adj-field);
+        font-weight: 500;
+    }
+
+    .adj-form-page .adj-text-value:empty::before {
+        content: "—";
+        color: #94a3b8;
+        font-weight: 400;
+    }
+
+    .adj-form-page .text-danger {
+        font-size: 0.75rem;
+        display: block;
+    }
+
+    @@media (max-width: 767.98px) {
+        .adj-form-page .adj-col-title,
+        .adj-form-page .adj-col-field,
+        .adj-form-page .adj-col-field-wide,
+        .adj-form-page .adj-col-btno-fetch {
+            flex: 0 0 100%;
+            max-width: 100%;
+        }
+
+        .adj-form-page .adj-col-gap {
+            margin-left: 0;
+        }
+
+        .adj-form-page label,
+        .adj-form-page .adj-field-label {
+            line-height: 1.2;
+            margin-bottom: 0.2rem;
+            margin-top: 0.35rem;
+        }
+    }
+</style>
+
+<div class="card adj-form-page">
+    <div class="card-header">
+        <h5 class="mb-0">Create Discount</h5>
+    </div>
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <input type="hidden" asp-for="CustomerName" id="CustomerName" />
+            <input type="hidden" asp-for="Address" id="Address" />
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="BTNo" class="adj-field-label">BT No</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-btno-fetch">
+                    <div class="adj-btno-half">
+                        <input asp-for="BTNo" id="BTNo" class="form-control" />
+                        <span asp-validation-for="BTNo" class="text-danger"></span>
+                    </div>
+                    <div class="adj-fetch-half">
+                        <button type="button" id="btnLookupCustomer" class="btn btn-theme btn-sm">
+                            <i class="fas fa-search mr-1" aria-hidden="true"></i> Fetch
+                        </button>
+                    </div>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="BillingType" class="adj-field-label">Billing Type</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="BillingType" id="BillingType" class="form-control">
+                        <option value="">-- Select Billing Type --</option>
+                        <option value="Electricity">Electricity</option>
+                        <option value="Maintenance">Maintenance</option>
+                    </select>
+                    <span asp-validation-for="BillingType" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="DiscountTitle" class="adj-field-label">Discount Title</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="DiscountTitle" class="form-control" asp-items="ViewBag.AdjustmentTitles">
+                        <option value="">-- Select Discount Title --</option>
+                    </select>
+                    <span asp-validation-for="DiscountTitle" class="text-danger"></span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="DiscountType" class="adj-field-label">Discount Type</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="DiscountType" class="form-control">
+                        <option value="">-- Select Discount Type --</option>
+                        <option value="Fixed">Fixed</option>
+                        <option value="Percentage">Percentage</option>
+                    </select>
+                    <span asp-validation-for="DiscountType" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label class="adj-field-label">Customer Name</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <span id="CustomerNameText" class="adj-text-value">@Model?.CustomerName</span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label class="adj-field-label">Address</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field-wide">
+                    <span id="AddressText" class="adj-text-value">@Model?.Address</span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="DiscountName" class="adj-field-label">Discount Name</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="DiscountName" class="form-control">
+                        <option value="Discount" selected>Discount</option>
+                    </select>
+                    <span asp-validation-for="DiscountName" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="DiscountAmount" class="adj-field-label">Discount Amount</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="DiscountAmount" class="form-control" type="number" />
+                    <span asp-validation-for="DiscountAmount" class="text-danger"></span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="Taxamount" class="adj-field-label">Tax Amount</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="Taxamount" class="form-control" type="number" />
+                    <span asp-validation-for="Taxamount" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="DiscountStartDate" class="adj-field-label">Discount Start Date</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="DiscountStartDate" class="form-control" type="date" />
+                    <span asp-validation-for="DiscountStartDate" class="text-danger"></span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="DiscountEndDate" class="adj-field-label">Discount End Date</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="DiscountEndDate" class="form-control" type="date" />
+                    <span asp-validation-for="DiscountEndDate" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="DiscountApprovedBy" class="adj-field-label">Discount Approved By</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="DiscountApprovedBy" class="form-control" />
+                    <span asp-validation-for="DiscountApprovedBy" class="text-danger"></span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="DiscountApprovedDate" class="adj-field-label">Discount Approved Date</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="DiscountApprovedDate" class="form-control" type="date" />
+                    <span asp-validation-for="DiscountApprovedDate" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label class="adj-field-label">Discount Entered By</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input type="hidden" asp-for="DiscountEnteredBy" />
+                    <span class="adj-text-value">@(string.IsNullOrWhiteSpace(Model?.DiscountEnteredBy) ? "—" : Model.DiscountEnteredBy)</span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label class="adj-field-label">Discount Entered Date</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input type="hidden" asp-for="DiscountEnteredDate" />
+                    <span class="adj-text-value">@(Model?.DiscountEnteredDate.HasValue == true ? Model.DiscountEnteredDate.Value.ToString("dd-MMM-yyyy") : "—")</span>
+                </div>
+            </div>
+
+            <div class="form-group mt-3 mb-0">
+                <button type="submit" class="btn btn-theme" style="min-width:120px">Save</button>
+                <a asp-action="Index" class="btn btn-theme" style="min-width:120px">Back to List</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        $(document).ready(function () {
+            function setCustomerDisplay(name, address) {
+                $('#CustomerName').val(name || '');
+                $('#Address').val(address || '');
+                $('#CustomerNameText').text(name || '');
+                $('#AddressText').text(address || '');
+            }
+
+            function lookupCustomer() {
+                var btNo = ($('#BTNo').val() || '').trim();
+                var billingType = $('#BillingType').val() || '';
+
+                if (!btNo) {
+                    alert('Please enter BT No first.');
+                    $('#BTNo').focus();
+                    return;
+                }
+
+                $.get('@Url.Action("GetCustomerByBTNo", "Discount")',
+                    { btNo: btNo, billingType: billingType },
+                    function (data) {
+                        if (!data || !data.success) {
+                            setCustomerDisplay('', '');
+                            alert((data && data.message) ? data.message : 'Customer not found.');
+                            return;
+                        }
+
+                        setCustomerDisplay(data.customerName || '', data.address || '');
+                        if (data.billingType && !$('#BillingType').val()) {
+                            $('#BillingType').val(data.billingType);
+                        }
+                    }).fail(function () {
+                        alert('Unable to look up customer. Please try again.');
+                    });
+            }
+
+            $('#btnLookupCustomer').on('click', lookupCustomer);
+
+            $('#BTNo').on('keypress', function (e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    lookupCustomer();
+                }
+            });
+        });
+    </script>
+}

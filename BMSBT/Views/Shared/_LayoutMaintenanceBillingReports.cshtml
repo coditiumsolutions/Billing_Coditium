@@ -11,65 +11,146 @@
     <script defer src="https://use.fontawesome.com/releases/v5.0.13/js/fontawesome.js" integrity="sha384-6OIrr52G08NpOFSZdxxz1xdNSndlD4vdcf/q2myIUVO0VsqaGHJsB0RaBE01VTOY" crossorigin="anonymous"></script>
     <style>
         .reports-shell .sidebar { position: absolute; }
+
+        .sidebar-home-logo {
+            display: block;
+            max-width: 100%;
+            width: 100%;
+            height: auto;
+            margin: 0 auto 12px auto;
+        }
+
+        .reports-shell .sidebar .nav-link {
+            background-color: transparent;
+            color: inherit;
+            padding: 0.4rem 0.5rem;
+        }
+
+        .reports-shell .sidebar .collapse ul li a {
+            font-size: 13px !important;
+            font-weight: 400;
+            border-bottom: none !important;
+        }
+
+        .reports-shell .sidebar > ul > li > a,
+        .reports-shell .sidebar > ul > li > .nav-link {
+            font-weight: 600;
+        }
+
+        a {
+            text-decoration: none !important;
+        }
     </style>
     @RenderSection("Head", required: false)
 </head>
 <body class="reports-shell">
-    @await Html.PartialAsync("_TopBars", "Maintenance")
+    @{
+        var activeReport = ViewBag.ActiveReport as string ?? string.Empty;
+        var mReportsOpen = activeReport == "Summary"
+            || activeReport == "Collections"
+            || activeReport == "Recovery"
+            || activeReport == "MSummary";
+    }
+    @await Html.PartialAsync("_TopBars", "Reports")
 
     <div class="container-fluid">
         <div class="row">
             <div class="col-md-3 col-lg-2 p-3 sidebar maint-report-nav">
+                <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
                 <h4>Reports</h4>
-                <p class="small text-muted mb-3" style="opacity: 0.85;">Maintenance billing</p>
                 <ul class="nav flex-column">
-                    <li>
-                        <a class="@(ViewBag.ActiveReport as string == "Summary" ? "active" : null)"
-                           asp-controller="MaintenanceBillingReports" asp-action="Summary">
-                            <i class="fas fa-chart-pie" style="color: yellowgreen; font-size: 14px;"></i>
-                            Summary
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#eReportsSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="eReportsSubMenu">
+                            <span>
+                                <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
+                                &nbsp; E-Reports
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
                         </a>
+                        <div class="collapse" id="eReportsSubMenu">
+                            <ul class="nav flex-column ml-3">
+                            </ul>
+                        </div>
                     </li>
-                    <li>
-                        <a class="@(ViewBag.ActiveReport as string == "Collections" ? "active" : null)"
-                           asp-controller="MaintenanceBillingReports" asp-action="Collections">
-                            <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
-                            Collections
+
+                    <li class="nav-item">
+                        <a class="nav-link d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#mReportsSubMenu"
+                           role="button"
+                           aria-expanded="@(mReportsOpen ? "true" : "false")"
+                           aria-controls="mReportsSubMenu">
+                            <span>
+                                <i class="fas fa-chart-pie" style="color: yellowgreen; font-size: 14px;"></i>
+                                &nbsp; M-Reports
+                            </span>
+                            <i class="fas fa-chevron-@(mReportsOpen ? "up" : "down") twistee-caret"></i>
                         </a>
+                        <div class="collapse @(mReportsOpen ? "show" : "")" id="mReportsSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a class="@(activeReport == "Summary" ? "active" : null)"
+                                       asp-controller="MaintenanceBillingReports" asp-action="Summary">
+                                        <i class="fas fa-chart-pie" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Summary
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="@(activeReport == "Collections" ? "active" : null)"
+                                       asp-controller="MaintenanceBillingReports" asp-action="Collections">
+                                        <i class="fas fa-money-bill" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Collections
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="@(activeReport == "Recovery" ? "active" : null)"
+                                       asp-controller="MaintenanceBillingReports" asp-action="Recovery">
+                                        <i class="fas fa-sync" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Recovery
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="@(activeReport == "MSummary" ? "active" : null)"
+                                       asp-controller="MaintenanceNew" asp-action="MaintenanceReports">
+                                        <i class="fas fa-project-diagram" style="color: yellowgreen; font-size: 14px;"></i>
+                                        M-Summary
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
+
                     <li>
-                        <a class="@(ViewBag.ActiveReport as string == "Recovery" ? "active" : null)"
-                           asp-controller="MaintenanceBillingReports" asp-action="Recovery">
-                            <i class="fas fa-sync" style="color: yellowgreen; font-size: 14px;"></i>
-                            Recovery
-                        </a>
-                    </li>
-                    <li>
-                        <a class="@(ViewBag.ActiveReport as string == "Customers" ? "active" : null)"
+                        <a class="@(activeReport == "Customers" ? "active" : null)"
                            asp-controller="MaintenanceBillingReports" asp-action="Customers">
                             <i class="fas fa-users" style="color: yellowgreen; font-size: 14px;"></i>
                             Customers
                         </a>
                     </li>
                     <li>
-                        <a class="@(ViewBag.ActiveReport as string == "Billing" ? "active" : null)"
+                        <a class="@(activeReport == "Billing" ? "active" : null)"
                            asp-controller="MaintenanceBillingReports" asp-action="Billing">
                             <i class="fas fa-file" style="color: yellowgreen; font-size: 14px;"></i>
                             Billing
                         </a>
                     </li>
                     <li>
-                        <a class="@(ViewBag.ActiveReport as string == "Users" ? "active" : null)"
+                        <a class="@(activeReport == "Users" ? "active" : null)"
                            asp-controller="MaintenanceBillingReports" asp-action="Users">
                             <i class="fas fa-user" style="color: yellowgreen; font-size: 14px;"></i>
                             Users
                         </a>
                     </li>
                 </ul>
-                <div class="report-back-link">
-                    <a asp-controller="MaintenanceNew" asp-action="Index">
+                <div class="report-back-link mt-3">
+                    <a asp-controller="Home" asp-action="Index">
                         <i class="fas fa-arrow-left" style="color: yellowgreen; font-size: 14px;"></i>
-                        Back to Maintenance
+                        Back to Home
                     </a>
                 </div>
             </div>
@@ -81,6 +162,17 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        $(function () {
+            $('.sidebar .collapse')
+                .on('show.bs.collapse', function () {
+                    $(this).prev('a').find('.twistee-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
+                })
+                .on('hide.bs.collapse', function () {
+                    $(this).prev('a').find('.twistee-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
+                });
+        });
+    </script>
     @RenderSection("Scripts", required: false)
 </body>
 </html>

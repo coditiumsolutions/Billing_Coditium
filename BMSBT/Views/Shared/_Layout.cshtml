@@ -185,20 +185,26 @@
                             <ul class="nav flex-column ml-3">
                                 <li>
                                     <a asp-controller="Fine" asp-action="Index">
-                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        <i class="fas fa-gavel" style="color: yellowgreen;"></i>
                                         All Charges
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="Configs" asp-action="Index">
-                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        <i class="fas fa-cog" style="color: yellowgreen;"></i>
                                         All Setups
                                     </a>
                                 </li>
                                 <li>
                                     <a asp-controller="Audit" asp-action="AuditLogs">
-                                        <i class="fas fa-angle-right" style="color: yellowgreen;"></i>
+                                        <i class="fas fa-clipboard-list" style="color: yellowgreen;"></i>
                                         Audit Logs
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="MaintenanceBillingReports" asp-action="Summary">
+                                        <i class="fas fa-chart-pie" style="color: yellowgreen;"></i>
+                                        Reports
                                     </a>
                                 </li>
                             </ul>

@@ -218,39 +218,8 @@ namespace BMSBT.Controllers
 
                     var oldSnapshot = CustomerAuditHelper.CreateElectricitySnapshot(existing);
 
-                    existing.CustomerNo = customersDetail.CustomerNo;
-                    existing.Btno = customersDetail.Btno;
-                    existing.CustomerName = customersDetail.CustomerName;
-                    existing.GeneratedMonthYear = customersDetail.GeneratedMonthYear;
-                    existing.LocationSeqNo = customersDetail.LocationSeqNo;
-                    existing.Cnicno = customersDetail.Cnicno;
-                    existing.FatherName = customersDetail.FatherName;
-                    existing.InstalledOn = customersDetail.InstalledOn;
-                    existing.MobileNo = customersDetail.MobileNo;
-                    existing.TelephoneNo = customersDetail.TelephoneNo;
-                    existing.MeterType = customersDetail.MeterType;
-                    existing.Ntnnumber = customersDetail.Ntnnumber;
-                    existing.City = customersDetail.City;
-                    existing.Project = customersDetail.Project;
-                    existing.SubProject = customersDetail.SubProject;
-                    existing.TariffName = customersDetail.TariffName;
-                    existing.BankNo = customersDetail.BankNo;
-                    existing.BtnoMaintenance = customersDetail.BtnoMaintenance;
-                    existing.Category = customersDetail.Category;
-                    existing.Block = customersDetail.Block;
-                    existing.PlotType = customersDetail.PlotType;
-                    existing.Size = customersDetail.Size;
-                    existing.Sector = customersDetail.Sector;
-                    existing.PloNo = customersDetail.PloNo;
-                    existing.BillStatusMaint = customersDetail.BillStatusMaint;
-                    existing.BillStatus = customersDetail.BillStatus;
-                    existing.BillGenerationStatus = customersDetail.BillGenerationStatus;
-                    existing.History = customersDetail.History;
-                    existing.MeterNo = customersDetail.MeterNo;
-                    existing.FurtherTax = customersDetail.FurtherTax;
-                    existing.SalesTax = customersDetail.SalesTax;
-                    existing.ExtraTax = customersDetail.ExtraTax;
-                    existing.IncomeTax = customersDetail.IncomeTax;
+                    // Only apply fields present on the Edit form — never wipe unbound columns to null
+                    FormPostedUpdateHelper.ApplyPostedProperties(existing, customersDetail, Request.Form);
 
                     var newSnapshot = CustomerAuditHelper.CreateElectricitySnapshot(existing);
                     var (oldData, newData) = AuditDiffHelper.BuildDiff(oldSnapshot, newSnapshot);
@@ -342,17 +311,29 @@ namespace BMSBT.Controllers
 
         private List<string> GetProjectOptions()
         {
-            return _context.Configurations
+            var rawValues = _context.Configurations
                 .AsNoTracking()
                 .Where(c => c.ConfigKey != null &&
                             c.ConfigValue != null &&
                             (c.ConfigKey.Trim().ToLower() == "project" ||
                              c.ConfigKey.Trim().ToLower() == "projects") &&
                             c.ConfigValue.Trim() != "")
-                .Select(c => c.ConfigValue!.Trim())
-                .Distinct()
-                .OrderBy(p => p)
+                .Select(c => c.ConfigValue!)
                 .ToList();
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = new List<string>();
+            foreach (var raw in rawValues)
+            {
+                foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (part.Length == 0 || !seen.Add(part))
+                        continue;
+                    result.Add(part);
+                }
+            }
+
+            return result.OrderBy(p => p).ToList();
         }
 
         private CustomerSearchState GetSavedSearchState(string sessionKey)
@@ -680,26 +661,8 @@ namespace BMSBT.Controllers
 
             var oldSnapshot = CustomerAuditHelper.CreateMaintenanceSnapshot(entity);
 
-            entity.CustomerNo = customer.CustomerNo;
-            entity.BTNo = customer.BTNo;
-            entity.CustomerName = customer.CustomerName;
-            entity.CNICNo = customer.CNICNo;
-            entity.FatherName = customer.FatherName;
-            entity.MobileNo = customer.MobileNo;
-            entity.TelephoneNo = customer.TelephoneNo;
-            entity.Project = customer.Project;
-            entity.SubProject = customer.SubProject;
-            entity.TariffName = customer.TariffName;
-            entity.Category = customer.Category;
-            entity.Block = customer.Block;
-            entity.Sector = customer.Sector;
-            entity.PloNo = customer.PloNo;
-            entity.PlotType = customer.PlotType;
-            entity.Size = customer.Size;
-            entity.City = customer.City;
-            entity.MeterNo = customer.MeterNo;
-            entity.BTNoMaintenance = customer.BTNoMaintenance;
-            entity.BillStatusMaint = customer.BillStatusMaint;
+            // Only apply fields present on the MEdit form — never wipe unbound columns to null
+            FormPostedUpdateHelper.ApplyPostedProperties(entity, customer, Request.Form);
 
             ModelState.Clear();
             if (!TryValidateModel(entity))

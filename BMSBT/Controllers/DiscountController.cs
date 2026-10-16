@@ -7,11 +7,11 @@ using X.PagedList.Extensions;
 
 namespace BMSBT.Controllers
 {
-    public class AdjustmentsController : Controller
+    public class DiscountController : Controller
     {
         private readonly BmsbtContext _dbContext;
 
-        public AdjustmentsController(BmsbtContext context)
+        public DiscountController(BmsbtContext context)
         {
             _dbContext = context;
         }
@@ -25,7 +25,7 @@ namespace BMSBT.Controllers
 
         private void LoadAdjustmentTitleOptions(string? selectedValue = null)
         {
-            var titles = SplitConfigValues("Adjustments");
+            var titles = SplitConfigValues("DiscountNames");
             ViewBag.AdjustmentTitles = titles
                 .Select(v => new SelectListItem
                 {
@@ -60,7 +60,7 @@ namespace BMSBT.Controllers
             return result;
         }
 
-        // GET: Adjustments
+        // GET: Discount
         public IActionResult Index(int? page)
         {
             int pageSize = 20;
@@ -69,7 +69,7 @@ namespace BMSBT.Controllers
             var items = _dbContext.Adjustments
                 .OrderBy(a => a.BTNo)
                 .ThenBy(a => a.BillingType)
-                .ThenBy(a => a.AdjustmentName)
+                .ThenBy(a => a.DiscountName)
                 .ToPagedList(pageNumber, pageSize);
 
             return View(items);
@@ -98,7 +98,11 @@ namespace BMSBT.Controllers
         public IActionResult Create()
         {
             LoadAdjustmentTitleOptions();
-            return View(new Adjustment());
+            return View(new Adjustment
+            {
+                DiscountEnteredBy = HttpContext.Session.GetString("UserName") ?? User.Identity?.Name,
+                DiscountEnteredDate = DateTime.Today
+            });
         }
 
         // POST: Adjustments/Create
@@ -108,13 +112,15 @@ namespace BMSBT.Controllers
         {
             if (ModelState.IsValid)
             {
+                model.DiscountEnteredBy ??= HttpContext.Session.GetString("UserName") ?? User.Identity?.Name ?? "System";
+                model.DiscountEnteredDate ??= DateTime.Today;
                 _dbContext.Adjustments.Add(model);
                 await _dbContext.SaveChangesAsync();
-                TempData["SuccessMessage"] = "Adjustment record created successfully.";
+                TempData["SuccessMessage"] = "Discount record created successfully.";
                 return RedirectToAction(nameof(Index));
             }
 
-            LoadAdjustmentTitleOptions(model.AdjustmentTitle);
+            LoadAdjustmentTitleOptions(model.DiscountTitle);
             return View(model);
         }
 
@@ -132,7 +138,7 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
-            LoadAdjustmentTitleOptions(item.AdjustmentTitle);
+            LoadAdjustmentTitleOptions(item.DiscountTitle);
             return View(item);
         }
 
@@ -152,7 +158,7 @@ namespace BMSBT.Controllers
                 {
                     _dbContext.Update(model);
                     await _dbContext.SaveChangesAsync();
-                    TempData["SuccessMessage"] = "Adjustment record updated successfully.";
+                    TempData["SuccessMessage"] = "Discount record updated successfully.";
                     return RedirectToAction(nameof(Index));
                 }
                 catch (DbUpdateConcurrencyException)
@@ -166,7 +172,7 @@ namespace BMSBT.Controllers
                 }
             }
 
-            LoadAdjustmentTitleOptions(model.AdjustmentTitle);
+            LoadAdjustmentTitleOptions(model.DiscountTitle);
             return View(model);
         }
 
@@ -199,7 +205,7 @@ namespace BMSBT.Controllers
             {
                 _dbContext.Adjustments.Remove(item);
                 await _dbContext.SaveChangesAsync();
-                TempData["SuccessMessage"] = "Adjustment record deleted successfully.";
+                TempData["SuccessMessage"] = "Discount record deleted successfully.";
             }
 
             return RedirectToAction(nameof(Index));
@@ -208,6 +214,78 @@ namespace BMSBT.Controllers
         private bool AdjustmentExists(int id)
         {
             return _dbContext.Adjustments.Any(e => e.AdjustmentId == id);
+        }
+
+        [HttpGet]
+        public JsonResult GetCustomerByBTNo(string btNo, string? billingType = null)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(btNo))
+                {
+                    return Json(new { success = false, message = "Please enter BT No." });
+                }
+
+                btNo = btNo.Trim();
+                string? customerName = null;
+                string? address = null;
+                string? matchedBillingType = null;
+
+                bool preferElectricity = string.Equals(billingType, "Electricity", StringComparison.OrdinalIgnoreCase);
+                bool preferMaintenance = string.Equals(billingType, "Maintenance", StringComparison.OrdinalIgnoreCase);
+
+                if (!preferMaintenance)
+                {
+                    var elec = _dbContext.CustomersDetails.AsNoTracking()
+                        .FirstOrDefault(c => c.Btno == btNo);
+                    if (elec != null)
+                    {
+                        customerName = elec.CustomerName;
+                        address = BuildAddress(elec.Project, elec.Block, elec.Sector, elec.PloNo, elec.City);
+                        matchedBillingType = "Electricity";
+                    }
+                }
+
+                if (customerName == null && !preferElectricity)
+                {
+                    var maint = _dbContext.CustomersMaintenance.AsNoTracking()
+                        .FirstOrDefault(c => c.BTNo == btNo);
+                    if (maint != null)
+                    {
+                        customerName = maint.CustomerName;
+                        address = BuildAddress(maint.Project, maint.Block, maint.Sector, maint.PloNo, maint.City);
+                        matchedBillingType = "Maintenance";
+                    }
+                }
+
+                if (customerName == null && address == null)
+                {
+                    return Json(new { success = false, message = "Customer not found for this BT No." });
+                }
+
+                return Json(new
+                {
+                    success = true,
+                    customerName,
+                    address,
+                    billingType = matchedBillingType
+                });
+            }
+            catch
+            {
+                return Json(new { success = false, message = "Server error occurred while looking up customer." });
+            }
+        }
+
+        private static string BuildAddress(string? project, string? block, string? sector, string? plotNo, string? city)
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(project)) parts.Add(project.Trim());
+            if (!string.IsNullOrWhiteSpace(block)) parts.Add("Block " + block.Trim());
+            if (!string.IsNullOrWhiteSpace(sector)) parts.Add("Sector " + sector.Trim());
+            if (!string.IsNullOrWhiteSpace(plotNo)) parts.Add("Plot " + plotNo.Trim());
+            if (!string.IsNullOrWhiteSpace(city)) parts.Add(city.Trim());
+            return string.Join(", ", parts);
         }
     }
 }

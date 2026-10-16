@@ -676,11 +676,11 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
         foreach (var adj in adjustments)
         {
-            var sign = GetAdjustmentSign(adj.AdjustmentName);
+            var sign = GetAdjustmentSign(adj.DiscountName);
             if (sign == 0)
                 continue;
 
-            var title = (adj.AdjustmentTitle ?? string.Empty).Trim();
+            var title = (adj.DiscountTitle ?? string.Empty).Trim();
             if (title.Length == 0)
                 continue;
 
@@ -733,8 +733,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     /// </summary>
     private static decimal ResolveAdjustmentDelta(Adjustment adj, decimal currentHeadAmount)
     {
-        var amount = (decimal)adj.AdjustmentAmount;
-        if (string.Equals(adj.AdjustmentType?.Trim(), "Percentage", StringComparison.OrdinalIgnoreCase))
+        var amount = (decimal)adj.DiscountAmount;
+        if (string.Equals(adj.DiscountType?.Trim(), "Percentage", StringComparison.OrdinalIgnoreCase))
             return currentHeadAmount * amount / 100m;
         return amount;
     }

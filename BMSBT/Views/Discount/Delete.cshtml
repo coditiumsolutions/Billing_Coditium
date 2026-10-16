@@ -1,0 +1,60 @@
+@model BMSBT.Models.Adjustment
+@{
+    Layout = "~/Views/Shared/_LayoutFine.cshtml";
+    ViewData["Title"] = "Delete Discount";
+}
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0 text-danger">Delete Discount</h5>
+    </div>
+    <div class="card-body">
+        <h6>Are you sure you want to delete this record?</h6>
+        <dl class="row">
+            <dt class="col-sm-3">BT No</dt>
+            <dd class="col-sm-9">@Model.BTNo</dd>
+
+            <dt class="col-sm-3">Billing Type</dt>
+            <dd class="col-sm-9">@Model.BillingType</dd>
+
+            <dt class="col-sm-3">Discount Name</dt>
+            <dd class="col-sm-9">@Model.DiscountName</dd>
+
+            <dt class="col-sm-3">Discount Type</dt>
+            <dd class="col-sm-9">@Model.DiscountType</dd>
+
+            <dt class="col-sm-3">Discount Title</dt>
+            <dd class="col-sm-9">@Model.DiscountTitle</dd>
+
+            <dt class="col-sm-3">Discount Amount</dt>
+            <dd class="col-sm-9">@Model.DiscountAmount</dd>
+
+            <dt class="col-sm-3">Tax Amount</dt>
+            <dd class="col-sm-9">@Model.Taxamount</dd>
+
+            <dt class="col-sm-3">Discount Start Date</dt>
+            <dd class="col-sm-9">@(Model.DiscountStartDate?.ToString("dd-MMM-yyyy"))</dd>
+
+            <dt class="col-sm-3">Discount End Date</dt>
+            <dd class="col-sm-9">@(Model.DiscountEndDate?.ToString("dd-MMM-yyyy"))</dd>
+
+            <dt class="col-sm-3">Discount Entered By</dt>
+            <dd class="col-sm-9">@Model.DiscountEnteredBy</dd>
+
+            <dt class="col-sm-3">Discount Entered Date</dt>
+            <dd class="col-sm-9">@(Model.DiscountEnteredDate?.ToString("dd-MMM-yyyy"))</dd>
+
+            <dt class="col-sm-3">Discount Approved By</dt>
+            <dd class="col-sm-9">@Model.DiscountApprovedBy</dd>
+
+            <dt class="col-sm-3">Discount Approved Date</dt>
+            <dd class="col-sm-9">@(Model.DiscountApprovedDate?.ToString("dd-MMM-yyyy"))</dd>
+        </dl>
+
+        <form asp-action="Delete" method="post">
+            <input type="hidden" asp-for="AdjustmentId" />
+            <button type="submit" class="btn btn-danger">Delete</button>
+            <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+        </form>
+    </div>
+</div>

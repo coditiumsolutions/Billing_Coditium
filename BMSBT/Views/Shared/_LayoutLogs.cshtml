@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@ViewData["Title"] - Activities</title>
+    <title>@ViewData["Title"] - Logs</title>
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/SGStyleSheet.css" />
     <script defer src="https://use.fontawesome.com/releases/v5.0.13/js/solid.js" crossorigin="anonymous"></script>
@@ -12,27 +12,31 @@
         .sidebar {
             position: absolute;
         }
-a {
+
+        .sidebar-home-logo {
+            display: block;
+            max-width: 100%;
+            width: 100%;
+            height: auto;
+            margin: 0 auto 12px auto;
+        }
+
+        a {
             text-decoration: none !important;
         }
-</style>
+    </style>
 </head>
 <body>
-    @await Html.PartialAsync("_TopBars", "Activities")
+    @await Html.PartialAsync("_TopBars", "Logs")
 
     <div class="container-fluid">
         <div class="row">
             <div class="col-md-3 col-lg-2 p-3 sidebar">
-                <h4>Activities</h4>
+                <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
+                <h4>Logs</h4>
                 <ul class="nav flex-column">
                     <li>
-                        <a asp-controller="Activities" asp-action="Index">
-                            <i class="fas fa-home" style="color: yellowgreen; font-size: 14px;"></i>
-                            Dashboard
-                        </a>
-                    </li>
-                    <li>
-                        <a asp-controller="Activities" asp-action="HistoryLogs">
+                        <a asp-controller="Logs" asp-action="HistoryLogs">
                             <i class="fas fa-history" style="color: yellowgreen; font-size: 14px;"></i>
                             History &amp; Logs
                         </a>

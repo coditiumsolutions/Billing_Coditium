@@ -35,14 +35,29 @@
     }
 
     .cm-detail-card .card-header .cm-header-name {
-        font-size: 0.82rem;
-        font-weight: 600;
+        font-size: 1.1rem;
+        font-weight: 700;
         color: var(--cm-heading);
         margin: 0;
     }
 
     .cm-form-body {
         padding: 0.4rem 0.55rem;
+    }
+
+    .cm-detail-page .cm-text-value {
+        display: block;
+        min-height: 1.7rem;
+        line-height: 1.7rem;
+        font-size: 0.82rem;
+        color: var(--cm-field);
+        font-weight: 500;
+    }
+
+    .cm-detail-page .cm-text-value:empty::before {
+        content: "—";
+        color: #94a3b8;
+        font-weight: 400;
     }
 
     .cm-detail-page label,
@@ -241,35 +256,42 @@
                         <p class="cm-header-name mb-0">Customer Detail</p>
                     </div>
                     <div class="card-body cm-form-body">
+                        <input type="hidden" asp-for="BTNo" id="BTNo" />
+                        <input type="hidden" asp-for="ProjectName" id="ProjectName" />
+                        <input type="hidden" asp-for="CustomerName" id="CustomerName" />
+                        <input type="hidden" asp-for="Block" id="Block" />
+                        <input type="hidden" asp-for="Sector" id="Sector" />
+                        <input type="hidden" asp-for="FineEnteredBy" id="FineEnteredBy" />
+
                         <div class="form-row">
-                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="BTNo" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">BT No</label></div>
                             <div class="col-12 col-md-4 cm-col-field">
-                                <input asp-for="BTNo" id="BTNo" class="form-control" readonly />
+                                <span id="BTNoText" class="cm-text-value">@Model?.BTNo</span>
                                 <span asp-validation-for="BTNo" class="text-danger"></span>
                             </div>
-                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="ProjectName" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">Project Name</label></div>
                             <div class="col-12 col-md-4 cm-col-field">
-                                <input asp-for="ProjectName" id="ProjectName" class="form-control" readonly />
+                                <span id="ProjectNameText" class="cm-text-value">@Model?.ProjectName</span>
                             </div>
                         </div>
                         <div class="form-row">
-                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="CustomerName" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">Customer Name</label></div>
                             <div class="col-12 col-md-4 cm-col-field">
-                                <input asp-for="CustomerName" id="CustomerName" class="form-control" readonly />
+                                <span id="CustomerNameText" class="cm-text-value">@Model?.CustomerName</span>
                             </div>
-                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="Block" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">Block</label></div>
                             <div class="col-12 col-md-4 cm-col-field">
-                                <input asp-for="Block" id="Block" class="form-control" readonly />
+                                <span id="BlockText" class="cm-text-value">@Model?.Block</span>
                             </div>
                         </div>
                         <div class="form-row">
-                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="Sector" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">Sector</label></div>
                             <div class="col-12 col-md-4 cm-col-field">
-                                <input asp-for="Sector" id="Sector" class="form-control" readonly />
+                                <span id="SectorText" class="cm-text-value">@Model?.Sector</span>
                             </div>
-                            <div class="col-12 col-md-2 cm-col-title"><label asp-for="FineEnteredBy" class="cm-field-label"></label></div>
+                            <div class="col-12 col-md-2 cm-col-title"><label class="cm-field-label">Fine Entered By</label></div>
                             <div class="col-12 col-md-4 cm-col-field">
-                                <input asp-for="FineEnteredBy" class="form-control" readonly />
+                                <span id="FineEnteredByText" class="cm-text-value">@Model?.FineEnteredBy</span>
                             </div>
                         </div>
                     </div>
@@ -420,11 +442,11 @@
                     }
 
                     const model = data.model;
-                    document.getElementById("ProjectName").value = model.projectName || "";
-                    document.getElementById("CustomerName").value = model.customerName || "";
-                    document.getElementById("Block").value = model.block || "";
-                    document.getElementById("Sector").value = model.sector || "";
-                    document.getElementById("BTNo").value = model.btNo || "";
+                    setCustomerField("ProjectName", model.projectName || "");
+                    setCustomerField("CustomerName", model.customerName || "");
+                    setCustomerField("Block", model.block || "");
+                    setCustomerField("Sector", model.sector || "");
+                    setCustomerField("BTNo", model.btNo || "");
                 })
                 .catch(error => {
                     console.error("Error:", error);
@@ -433,21 +455,25 @@
                 });
         }
 
+        function setCustomerField(name, value) {
+            const hidden = document.getElementById(name);
+            const text = document.getElementById(name + "Text");
+            if (hidden) hidden.value = value;
+            if (text) text.textContent = value;
+        }
+
         function clearCustomerFields() {
-            document.getElementById("ProjectName").value = "";
-            document.getElementById("CustomerName").value = "";
-            document.getElementById("Block").value = "";
-            document.getElementById("Sector").value = "";
-            document.getElementById("BTNo").value = "";
+            setCustomerField("ProjectName", "");
+            setCustomerField("CustomerName", "");
+            setCustomerField("Block", "");
+            setCustomerField("Sector", "");
+            setCustomerField("BTNo", "");
 
             const monthSelect = document.querySelector('select[name="FineMonth"]');
             if (monthSelect) monthSelect.value = "";
 
             const yearSelect = document.querySelector('select[name="FineYear"]');
             if (yearSelect) yearSelect.value = "";
-
-            const enteredByInput = document.querySelector('input[name="FineEnteredBy"]');
-            if (enteredByInput) enteredByInput.value = "";
         }
 
         $(document).ready(function () {

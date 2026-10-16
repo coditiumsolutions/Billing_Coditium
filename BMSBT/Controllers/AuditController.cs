@@ -1,5 +1,4 @@
 using BMSBT.Models;
-using BMSBT.Roles;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +8,7 @@ using X.PagedList.Extensions;
 
 namespace BMSBT.Controllers
 {
-    [CustomAuthorize("Audit")]
+    // Role security temporarily disabled — re-enable [CustomAuthorize("Audit")] later
     public class AuditController : Controller
     {
         private readonly BmsbtContext _context;
@@ -73,7 +72,7 @@ namespace BMSBT.Controllers
             return View(pagedData);
         }
 
-        public IActionResult AuditLogs(string? tableName, string? operation, string? changedBy, int? page)
+        public IActionResult AuditLogs(string? tableName, string? operation, string? changedBy, string? keywords, int? page)
         {
             if (HttpContext.Session.GetString("UserName") == null)
             {
@@ -82,8 +81,11 @@ namespace BMSBT.Controllers
 
             SetUserContext();
 
+            // Only show change logs that have both previous and new values
             var query = _context.AuditLogs
                 .AsNoTracking()
+                .Where(a => a.OldData != null && a.OldData != ""
+                         && a.NewData != null && a.NewData != "")
                 .OrderByDescending(a => a.ChangedAt)
                 .AsQueryable();
 
@@ -100,6 +102,12 @@ namespace BMSBT.Controllers
             if (!string.IsNullOrWhiteSpace(changedBy))
             {
                 query = query.Where(a => a.ChangedBy == changedBy);
+            }
+
+            if (!string.IsNullOrWhiteSpace(keywords))
+            {
+                var term = keywords.Trim();
+                query = query.Where(a => a.RecordId != null && a.RecordId.Contains(term));
             }
 
             ViewBag.TableNames = _context.AuditLogs
@@ -128,6 +136,7 @@ namespace BMSBT.Controllers
                 .OrderBy(u => u)
                 .ToList();
             ViewBag.SelectedChangedBy = changedBy;
+            ViewBag.Keywords = keywords;
 
             const int pageSize = 30;
             var pageNumber = page ?? 1;

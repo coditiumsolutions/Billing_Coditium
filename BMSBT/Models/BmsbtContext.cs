@@ -689,7 +689,7 @@ public partial class BmsbtContext : DbContext
         {
             entity.HasKey(e => e.AdjustmentId);
 
-            entity.ToTable("Adjustments");
+            entity.ToTable("Discount");
 
             entity.Property(e => e.AdjustmentId).HasColumnName("AdjustmentId");
             entity.Property(e => e.BTNo)
@@ -698,20 +698,40 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.BillingType)
                 .HasMaxLength(50)
                 .IsUnicode(false);
-            entity.Property(e => e.AdjustmentName)
+            entity.Property(e => e.DiscountName)
+                .HasColumnName("DiscountName")
                 .HasMaxLength(50)
                 .IsUnicode(false);
-            entity.Property(e => e.AdjustmentType)
+            entity.Property(e => e.DiscountType)
+                .HasColumnName("DiscountType")
                 .HasMaxLength(50)
                 .IsUnicode(false);
-            entity.Property(e => e.AdjustmentAmount)
+            entity.Property(e => e.DiscountAmount)
+                .HasColumnName("DiscountAmount")
                 .HasColumnType("int");
-            entity.Property(e => e.AdjustmentTitle)
+            entity.Property(e => e.DiscountTitle)
+                .HasColumnName("DiscountTitle")
                 .HasMaxLength(100)
                 .IsUnicode(false);
             entity.Property(e => e.Taxamount)
                 .HasColumnName("Taxamount")
                 .HasColumnType("int");
+            entity.Property(e => e.CustomerName)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.Address)
+                .HasMaxLength(255)
+                .IsUnicode(false);
+            entity.Property(e => e.DiscountStartDate).HasColumnType("date");
+            entity.Property(e => e.DiscountEndDate).HasColumnType("date");
+            entity.Property(e => e.DiscountEnteredBy)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.DiscountApprovedBy)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.DiscountApprovedDate).HasColumnType("date");
+            entity.Property(e => e.DiscountEnteredDate).HasColumnType("date");
         });
 
         OnModelCreatingPartial(modelBuilder);
@@ -845,13 +865,13 @@ public partial class BmsbtContext : DbContext
                         }
                         break;
                     case EntityState.Modified:
-                        if (!property.IsModified || Equals(originalValue, currentValue))
+                        if (!property.IsModified || Services.AuditDiffHelper.ValuesEqual(originalValue, currentValue))
                         {
                             continue;
                         }
 
-                        oldValues[propertyName] = originalValue;
-                        newValues[propertyName] = currentValue;
+                        oldValues[propertyName] = originalValue is string os && string.IsNullOrWhiteSpace(os) ? null : originalValue;
+                        newValues[propertyName] = currentValue is string ns && string.IsNullOrWhiteSpace(ns) ? null : currentValue;
                         break;
                 }
             }

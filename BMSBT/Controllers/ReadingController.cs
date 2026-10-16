@@ -710,6 +710,7 @@ namespace BMSBT.Controllers
                     : existingReading.History + Environment.NewLine + historyEntry;
 
                 var newSnapshot = CreateReadingSnapshot(existingReading);
+                var (oldData, newData) = AuditDiffHelper.BuildDiff(oldSnapshot, newSnapshot);
 
                 HttpContext.Items["SkipEfAudit"] = true;
                 try
@@ -721,13 +722,16 @@ namespace BMSBT.Controllers
                     HttpContext.Items.Remove("SkipEfAudit");
                 }
 
-                await _auditLogService.LogAsync(
-                    ReadingAuditTable,
-                    "UPDATE",
-                    $"{existingReading.Btno}|{existingReading.Month}|{existingReading.Year}",
-                    oldSnapshot,
-                    newSnapshot,
-                    ReadingAuditModule);
+                if (oldData.Count > 0)
+                {
+                    await _auditLogService.LogAsync(
+                        ReadingAuditTable,
+                        "UPDATE",
+                        $"{existingReading.Btno}|{existingReading.Month}|{existingReading.Year}",
+                        oldData,
+                        newData,
+                        ReadingAuditModule);
+                }
 
                 TempData["SuccessMessage"] =
                     $"Reading updated for BT No {model.Btno} ({model.Month} {model.Year}). Previous values were saved to Audit Logs.";

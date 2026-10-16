@@ -1,6 +1,6 @@
 @{
-    ViewData["Title"] = "Activities";
-    Layout = "~/Views/Shared/_LayoutActivities.cshtml";
+    ViewData["Title"] = "Logs";
+    Layout = "~/Views/Shared/_LayoutLogs.cshtml";
 }
 
 <style>
@@ -52,7 +52,7 @@
 <div class="container-fluid activities-page">
     <div class="row mt-2">
         <div class="col-12">
-            <h4 class="activities-title">Activities Module</h4>
+            <h4 class="activities-title">Logs Module</h4>
             <p class="activities-subtitle">Central place for reports, logs, and audit activities.</p>
         </div>
     </div>
@@ -76,7 +76,7 @@
             <div class="card activities-card p-3">
                 <h5 class="activities-title">Logs</h5>
                 <p>View and filter activity logs by date and operation.</p>
-                <a asp-controller="Activities" asp-action="HistoryLogs" class="btn btn-theme" style="min-width:120px">Open History &amp; Logs</a>
+                <a asp-controller="Logs" asp-action="HistoryLogs" class="btn btn-theme" style="min-width:120px">Open History &amp; Logs</a>
             </div>
         </div>
     </div>

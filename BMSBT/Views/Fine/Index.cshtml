@@ -10,9 +10,6 @@
     var queryService = Context.Request.Query["FineService"].ToString();
     var hasFilter = Context.Request.Query.Any(q => !string.IsNullOrEmpty(q.Value.ToString()));
     var fines = Model ?? new List<BMSBT.Models.Fine>();
-    var detailsUrl = Url.Action("Details", "Fine");
-    var editUrl = Url.Action("Edit", "Fine");
-    var deleteUrl = Url.Action("Delete", "Fine");
 }
 
 <style>
@@ -196,11 +193,19 @@
     }
 
     .cm-fine-dt-wrap .dataTables_wrapper .dataTables_length {
-        padding-top: 0.5rem;
+        padding-top: 0.35rem;
     }
 
     .cm-fine-dt-wrap .dataTables_wrapper .dataTables_paginate .paginate_button {
         border-radius: 4px;
+    }
+
+    .cm-fine-dt-wrap .cm-dt-bottom {
+        border-top: 1px solid #94a3b8;
+        margin-top: 0.75rem;
+        padding-top: 0.65rem;
+        margin-left: 0.75rem;
+        margin-right: 0.75rem;
     }
 
     .cm-card-footer-actions {
@@ -240,20 +245,11 @@
                 <i class="fas fa-money-bill-wave mr-1 text-muted" aria-hidden="true"></i> Fine records
                 <span class="cm-badge-soft ml-2">@fines.Count record(s)</span>
             </p>
-            @if (fines.Any())
-            {
-                <div class="cm-header-actions d-flex flex-wrap align-items-center justify-content-end">
-                    <button type="button" id="btnViewFine" class="cm-action-btn cm-btn-a" title="View selected">
-                        <i class="fas fa-eye" aria-hidden="true"></i> View
-                    </button>
-                    <button type="button" id="btnEditFine" class="cm-action-btn cm-btn-b" title="Edit selected">
-                        <i class="fas fa-edit" aria-hidden="true"></i> Edit
-                    </button>
-                    <button type="button" id="btnDeleteFine" class="cm-action-btn cm-btn-a" title="Delete selected">
-                        <i class="fas fa-trash-alt" aria-hidden="true"></i> Delete
-                    </button>
-                </div>
-            }
+            <div class="cm-header-actions d-flex flex-wrap align-items-center justify-content-end">
+                <a asp-action="Create" class="cm-action-btn cm-btn-a" title="Add Fine">
+                    <i class="fas fa-plus" aria-hidden="true"></i> Add Fine
+                </a>
+            </div>
         </div>
 
         <div class="card-body cm-filter-body border-bottom-0">
@@ -361,35 +357,23 @@
                         <table id="finesGrid" class="table table-sm table-bordered mb-0 cm-fine-table" style="width:100%">
                             <thead>
                                 <tr>
-                                    <th class="cm-select-col"></th>
                                     <th class="cm-btno-col">BT No</th>
                                     <th>Customer Name</th>
                                     <th>Project</th>
-                                    <th>Month/Year</th>
                                     <th>Service</th>
                                     <th>Amount</th>
-                                    <th>Fine By</th>
                                     <th>Date</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var fine in fines)
                                 {
-                                    <tr data-id="@fine.FineID">
-                                        <td class="cm-select-col">
-                                            <input type="radio"
-                                                   name="selectedFine"
-                                                   class="fine-row-select"
-                                                   value="@fine.FineID"
-                                                   aria-label="Select fine @fine.FineID" />
-                                        </td>
+                                    <tr data-id="@fine.FineID" title="Double-click to open">
                                         <td class="cm-btno-col">@fine.BTNo</td>
                                         <td>@fine.CustomerName</td>
                                         <td>@fine.ProjectName</td>
-                                        <td>@fine.FineMonth / @fine.FineYear</td>
                                         <td>@fine.FineService</td>
                                         <td>@fine.FineToCharge</td>
-                                        <td>@fine.FineEnteredBy</td>
                                         <td>@fine.FineEnterDate.ToString("yyyy-MM-dd")</td>
                                     </tr>
                                 }
@@ -401,7 +385,7 @@
 
             <div class="cm-card-footer-actions">
                 <small class="text-muted mb-0 d-none d-sm-block pr-2">
-                    <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Select one row, then use View, Edit, or Delete.
+                    <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Double-click a row to open the record.
                 </small>
             </div>
         }
@@ -431,13 +415,24 @@
                 return;
             }
 
-            var detailsUrl = '@detailsUrl';
-            var editUrl = '@editUrl';
-            var deleteUrl = '@deleteUrl';
-            var selectedId = null;
+            function openFineDetails(id) {
+                if (!id) {
+                    return;
+                }
+                window.location.href = '/Fine/Details/' + encodeURIComponent(id);
+            }
+
+            // Bind double-click before DataTables init so it always works
+            $(document).on('dblclick', '#finesGrid tbody tr', function () {
+                openFineDetails($(this).attr('data-id'));
+            });
+
+            if (typeof $.fn.DataTable === 'undefined') {
+                return;
+            }
 
             var table = $('#finesGrid').DataTable({
-                order: [[8, 'desc']],
+                order: [[5, 'desc']],
                 pageLength: 10,
                 lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
                 searching: true,
@@ -446,12 +441,11 @@
                 paging: true,
                 autoWidth: false,
                 columnDefs: [
-                    { targets: [0], orderable: false, searchable: false, width: '2.5rem' },
-                    { targets: [1], width: '9rem' }
+                    { targets: [0], width: '9rem' }
                 ],
                 dom: "<'row'<'col-sm-12'f>>" +
                      "<'row'<'col-sm-12'tr>>" +
-                     "<'row align-items-center'<'col-sm-12 col-md-4'l><'col-sm-12 col-md-4'i><'col-sm-12 col-md-4'p>>",
+                     "<'row cm-dt-bottom align-items-center'<'col-sm-12 col-md-4'l><'col-sm-12 col-md-4'i><'col-sm-12 col-md-4'p>>",
                 language: {
                     search: 'Search:',
                     lengthMenu: 'Show _MENU_ entries',
@@ -467,68 +461,16 @@
                 }
             });
 
-            function selectRow($row) {
-                var id = $row.data('id');
-                if (id === undefined || id === null || id === '') {
-                    return;
-                }
-                selectedId = String(id);
-                $('#finesGrid tbody tr').removeClass('cm-row-selected');
-                $row.addClass('cm-row-selected');
-                $row.find('input.fine-row-select').prop('checked', true);
-            }
-
-            function getSelectedId() {
-                var checked = $('#finesGrid input.fine-row-select:checked').val();
-                if (checked) {
-                    selectedId = String(checked);
-                }
-                return selectedId;
-            }
-
-            function openSelected(baseUrl) {
-                var id = getSelectedId();
-                if (!id) {
-                    alert('Please select a record first.');
-                    return;
-                }
-                window.location.href = baseUrl + '/' + encodeURIComponent(id);
-            }
-
-            $('#finesGrid tbody').on('click', 'tr', function (e) {
-                if ($(e.target).is('input.fine-row-select')) {
-                    return;
-                }
-                selectRow($(this));
-            });
-
-            $('#finesGrid tbody').on('change', 'input.fine-row-select', function () {
-                selectRow($(this).closest('tr'));
-            });
-
+            // Keep data-id on rows after DataTables redraw
             table.on('draw', function () {
-                if (!selectedId) {
-                    return;
-                }
-                var $match = $('#finesGrid tbody tr').filter(function () {
-                    return String($(this).data('id')) === String(selectedId);
+                $('#finesGrid tbody tr').each(function () {
+                    if (!$(this).attr('data-id')) {
+                        var cached = $(this).data('id');
+                        if (cached) {
+                            $(this).attr('data-id', cached);
+                        }
+                    }
                 });
-                if ($match.length) {
-                    $match.addClass('cm-row-selected');
-                    $match.find('input.fine-row-select').prop('checked', true);
-                }
-            });
-
-            $('#btnViewFine').on('click', function () {
-                openSelected(detailsUrl);
-            });
-
-            $('#btnEditFine').on('click', function () {
-                openSelected(editUrl);
-            });
-
-            $('#btnDeleteFine').on('click', function () {
-                openSelected(deleteUrl);
             });
         });
     </script>

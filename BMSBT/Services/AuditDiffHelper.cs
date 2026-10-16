@@ -14,16 +14,41 @@ namespace BMSBT.Services
                 oldValues.TryGetValue(key, out var oldValue);
                 newValues.TryGetValue(key, out var newValue);
 
-                if (Equals(oldValue, newValue))
+                if (ValuesEqual(oldValue, newValue))
                 {
                     continue;
                 }
 
-                oldData[key] = oldValue;
-                newData[key] = newValue;
+                oldData[key] = NormalizeForLog(oldValue);
+                newData[key] = NormalizeForLog(newValue);
             }
 
             return (oldData, newData);
+        }
+
+        /// <summary>
+        /// True when values are the same for audit purposes (null/empty/whitespace treated as equal for strings).
+        /// </summary>
+        public static bool ValuesEqual(object? left, object? right)
+        {
+            if ((left is null || left is string) && (right is null || right is string))
+            {
+                var ls = NormalizeString(left as string);
+                var rs = NormalizeString(right as string);
+                return string.Equals(ls, rs, StringComparison.Ordinal);
+            }
+
+            return Equals(left, right);
+        }
+
+        private static string? NormalizeString(string? value)
+            => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        private static object? NormalizeForLog(object? value)
+        {
+            if (value is string s)
+                return NormalizeString(s);
+            return value;
         }
     }
 }

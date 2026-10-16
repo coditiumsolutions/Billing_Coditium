@@ -1,4 +1,4 @@
-# Version: 2.4 | UpdatedAt: 14/10/2026
+# Version: 2.7 | UpdatedAt: 16/10/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -12,15 +12,23 @@ dbo.AdditionalCharges
 - ChargesName: nvarchar(100) NULL
 - ChargesAmount: int(10) NULL
 
-dbo.Adjustments
+dbo.Discount
 - AdjustmentId: int(10) NOT NULL
 - BTNo: varchar(50) NOT NULL
 - BillingType: varchar(50) NOT NULL
-- AdjustmentName: varchar(50) NOT NULL
-- AdjustmentType: varchar(50) NOT NULL
-- AdjustmentAmount: int(10) NOT NULL
-- AdjustmentTitle: varchar(100) NULL
+- DiscountName: varchar(50) NOT NULL
+- DiscountType: varchar(50) NOT NULL
+- DiscountAmount: int(10) NOT NULL
+- DiscountTitle: varchar(100) NULL
 - Taxamount: int(10) NULL
+- CustomerName: varchar(150) NULL
+- Address: varchar(255) NULL
+- DiscountStartDate: date NULL
+- DiscountEndDate: date NULL
+- DiscountEnteredBy: varchar(100) NULL
+- DiscountApprovedBy: varchar(100) NULL
+- DiscountApprovedDate: date NULL
+- DiscountEnteredDate: date NULL
 
 dbo.AuditLogs
 - LogId: int(10) NOT NULL

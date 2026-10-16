@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BMSBT.Controllers
 {
-    public class ActivitiesController : Controller
+    public class LogsController : Controller
     {
         private readonly BmsbtContext _context;
 
-        public ActivitiesController(BmsbtContext context)
+        public LogsController(BmsbtContext context)
         {
             _context = context;
         }

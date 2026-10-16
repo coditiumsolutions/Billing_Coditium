@@ -7,7 +7,9 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="~/css/SGStyleSheet.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.10.21/css/jquery.dataTables.min.css" />
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.10.21/js/jquery.dataTables.min.js"></script>
     <style>
         .sidebar {
             position: absolute;
@@ -52,27 +54,21 @@
 
                 <ul class="nav flex-column">
                     <li>
-                        <a asp-controller="Fine" asp-action="Create">
-                            <i class="fas fa-money-bill" style="color: yellowgreen;"></i>
-                            Add Fine
-                        </a>
-                    </li>
-                    <li>
                         <a asp-controller="Fine" asp-action="Index">
                             <i class="fas fa-cog" style="color: yellowgreen;"></i>
-                            Fine
+                            All Fines
                         </a>
                     </li>
                     <li>
                         <a asp-controller="Fine" asp-action="Summary">
                             <i class="fas fa-list" style="color: yellowgreen;"></i>
-                            Summary
+                            Fine Summary
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Adjustments" asp-action="Index">
+                        <a asp-controller="Discount" asp-action="Index">
                             <i class="fas fa-sliders-h" style="color: yellowgreen;"></i>
-                            Adjustments
+                            Discounts &amp; Waivers
                         </a>
                     </li>
                     <li>

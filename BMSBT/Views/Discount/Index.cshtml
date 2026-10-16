@@ -3,13 +3,41 @@
 @model IPagedList<BMSBT.Models.Adjustment>
 @{
     Layout = "~/Views/Shared/_LayoutFine.cshtml";
-    ViewData["Title"] = "Adjustments";
+    ViewData["Title"] = "Discounts";
 }
+
+<style>
+    #discountGrid tbody tr {
+        cursor: pointer;
+    }
+
+    #discountGrid tbody tr:hover {
+        background-color: #eef6ff !important;
+    }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+        height: auto;
+        min-height: 0;
+    }
+
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+</style>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">Adjustments</h5>
-        <a asp-action="Create" class="btn btn-sm btn-success">Create New</a>
+        <h5 class="mb-0">Discounts</h5>
+        <a asp-action="Create" class="btn btn-theme btn-sm" style="min-width:120px">Create New</a>
     </div>
     <div class="card-body">
         @if (TempData["SuccessMessage"] != null)
@@ -21,39 +49,29 @@
 
         @if (Model == null || !Model.Any())
         {
-            <p>No adjustments found.</p>
+            <p>No discounts found.</p>
         }
         else
         {
-            <table class="table table-bordered table-striped table-sm">
+            <table id="discountGrid" class="table table-bordered table-striped table-sm">
                 <thead class="table-light">
                     <tr>
                         <th style="min-width:140px; width:18%;">BT No</th>
                         <th>Billing Type</th>
-                        <th>Adj Name</th>
-                        <th>Adj Type</th>
-                        <th>Adj Title</th>
-                        <th class="text-end">Adj Amount</th>
-                        <th class="text-end">Tax</th>
-                        <th style="width:220px;"></th>
+                        <th>Type</th>
+                        <th>Discount Title</th>
+                        <th class="text-end">Discount Amount</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var item in Model)
                     {
-                        <tr>
+                        <tr data-id="@item.AdjustmentId" title="Double-click to open details">
                             <td style="min-width:140px; white-space:nowrap;">@item.BTNo</td>
                             <td>@item.BillingType</td>
-                            <td>@item.AdjustmentName</td>
-                            <td>@item.AdjustmentType</td>
-                            <td>@item.AdjustmentTitle</td>
-                            <td class="text-end">@item.AdjustmentAmount</td>
-                            <td class="text-end">@item.Taxamount</td>
-                            <td>
-                                <a asp-action="Edit" asp-route-id="@item.AdjustmentId" class="btn btn-sm btn-primary">Edit</a>
-                                <a asp-action="Details" asp-route-id="@item.AdjustmentId" class="btn btn-sm btn-info">Details</a>
-                                <a asp-action="Delete" asp-route-id="@item.AdjustmentId" class="btn btn-sm btn-danger">Delete</a>
-                            </td>
+                            <td>@item.DiscountType</td>
+                            <td>@item.DiscountTitle</td>
+                            <td class="text-end">@item.DiscountAmount</td>
                         </tr>
                     }
                 </tbody>
@@ -74,3 +92,17 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            $(document).on('dblclick', '#discountGrid tbody tr', function () {
+                var id = $(this).attr('data-id');
+                if (!id) {
+                    return;
+                }
+                window.location.href = '@Url.Action("Details", "Discount")/' + encodeURIComponent(id);
+            });
+        });
+    </script>
+}
