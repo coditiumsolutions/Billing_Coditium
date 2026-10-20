@@ -67,6 +67,14 @@
     <span class="text-muted">| Source: dbo.MBill_Comparison</span>
 </div>
 
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
+}
 @if (!string.IsNullOrEmpty(ViewBag.ErrorMessage as string))
 {
     <div class="alert alert-warning">@ViewBag.ErrorMessage</div>

@@ -369,7 +369,8 @@ namespace BMSBT.Controllers
 
 
 
-        private const int GenerateBillPageSize = 50;
+        private static readonly int[] GenerateBillAllowedPageSizes = { 20, 50, 100, 150, 200 };
+        private const int GenerateBillDefaultPageSize = 50;
 
         /// <summary>
         /// Multi BTNo generate/delete page (no grid). Uses operator billing month/year.
@@ -413,8 +414,14 @@ namespace BMSBT.Controllers
             string selectedBlock,
             string selectedStatus,
             string btNoSearch,
-            int? page)
+            int? page,
+            int pageSize = GenerateBillDefaultPageSize)
         {
+            if (!GenerateBillAllowedPageSizes.Contains(pageSize))
+            {
+                pageSize = GenerateBillDefaultPageSize;
+            }
+
             string userName = HttpContext.Session.GetString("UserName");
             ViewBag.OperatorName = userName;
 
@@ -477,7 +484,7 @@ namespace BMSBT.Controllers
             }
 
             IPagedList<CustomersMaintenance> pagedCustomers =
-                new StaticPagedList<CustomersMaintenance>(Array.Empty<CustomersMaintenance>(), 1, GenerateBillPageSize, 0);
+                new StaticPagedList<CustomersMaintenance>(Array.Empty<CustomersMaintenance>(), 1, pageSize, 0);
 
             bool hasBtNoSearch = !string.IsNullOrWhiteSpace(btNoSearch);
             bool hasProjectFilter = !string.IsNullOrWhiteSpace(selectedProject);
@@ -550,7 +557,7 @@ namespace BMSBT.Controllers
                 pagedCustomers = query
                     .OrderBy(c => c.Block)
                     .ThenBy(c => c.BTNo)
-                    .ToPagedList(pageNumber, GenerateBillPageSize);
+                    .ToPagedList(pageNumber, pageSize);
             }
 
             // Status column: when Status filter is applied, page rows already match it.
@@ -602,6 +609,7 @@ namespace BMSBT.Controllers
             ViewBag.SelectedBlock = selectedBlock;
             ViewBag.SelectedStatus = selectedStatus;
             ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.PageSize = pageSize;
             ViewBag.Statuses = new List<string> { "Not Generated", "Generated" };
             ViewBag.BilledBtNos = billedBtNoSet;
 
@@ -1643,6 +1651,44 @@ namespace BMSBT.Controllers
 
             LoadCustomerPlotFieldsForBill(bill.Btno);
             return View(bill);
+        }
+
+        /// <summary>
+        /// Hard-delete current MBill_Comparison bill from PrintViewComparison.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteComparisonBill(int id)
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+            {
+                return RedirectToAction("Index", "Login");
+            }
+
+            var bill = await _dbContext.MBillComparisons.FirstOrDefaultAsync(x => x.Uid == id);
+            if (bill == null)
+            {
+                TempData["ErrorMessage"] = "Bill was not found or already deleted.";
+                return RedirectToAction(nameof(MBillsComparison));
+            }
+
+            var btNo = bill.Btno;
+            var month = bill.BillingMonth;
+            var year = bill.BillingYear;
+            var invoiceNo = bill.InvoiceNo;
+
+            _dbContext.MBillComparisons.Remove(bill);
+            await _dbContext.SaveChangesAsync();
+
+            TempData["SuccessMessage"] =
+                $"Deleted bill UID {id}" +
+                (string.IsNullOrWhiteSpace(btNo) ? "" : $" (BTNo {btNo})") +
+                (string.IsNullOrWhiteSpace(invoiceNo) ? "" : $", Invoice {invoiceNo}") +
+                (string.IsNullOrWhiteSpace(month) && string.IsNullOrWhiteSpace(year)
+                    ? "."
+                    : $" for {month} {year}.");
+
+            return RedirectToAction(nameof(MBillsComparison));
         }
 
         /// <summary>

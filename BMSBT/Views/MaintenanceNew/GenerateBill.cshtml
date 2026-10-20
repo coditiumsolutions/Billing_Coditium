@@ -8,6 +8,8 @@
     var selectedBlock = ViewBag.SelectedBlock as string;
     var selectedStatus = ViewBag.SelectedStatus as string ?? "Not Generated";
     var btNoSearch = ViewBag.BTNoSearch as string;
+    var pageSize = ViewBag.PageSize as int? ?? 50;
+    var pageSizeOptions = new[] { 20, 50, 100, 150, 200 };
     var projects = ViewBag.Projects as List<string> ?? new List<string>();
     var blocks = ViewBag.Blocks as List<string> ?? new List<string>();
     var statuses = ViewBag.Statuses as List<string> ?? new List<string> { "Not Generated", "Generated" };
@@ -202,7 +204,7 @@
     <div class="card cm-detail-card shadow-sm border-0">
         <div class="card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center">
             <p class="cm-header-name mb-1 mb-md-0">
-                <i class="fas fa-file-invoice text-muted mr-2" aria-hidden="true"></i>Generate Bills
+                <i class="fas fa-file-alt text-muted mr-2" aria-hidden="true"></i>Generate Bills
                 <span class="cm-badge-soft ml-2">Maintenance</span>
             </p>
             <small class="text-muted mb-0">
@@ -224,7 +226,7 @@
         <div class="card-body cm-filter-body border-bottom">
             <form method="get" asp-action="GenerateBill" asp-controller="MaintenanceNew" id="generateBillFilterForm">
                 <div class="form-row align-items-end">
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                    <div class="form-group col-md-4 mb-2 mb-md-0">
                         <label class="font-weight-bold text-secondary small text-uppercase" for="selectedProject">Project</label>
                         <select name="selectedProject" id="selectedProject" class="form-control">
                             <option value="">-- Select Project --</option>
@@ -242,7 +244,7 @@
                         </select>
                     </div>
 
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                    <div class="form-group col-md-4 mb-2 mb-md-0">
                         <label class="font-weight-bold text-secondary small text-uppercase" for="selectedBlock">Block</label>
                         <select name="selectedBlock" id="selectedBlock" class="form-control">
                             <option value="">-- All Blocks --</option>
@@ -260,7 +262,7 @@
                         </select>
                     </div>
 
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
+                    <div class="form-group col-md-4 mb-2 mb-md-0">
                         <label class="font-weight-bold text-secondary small text-uppercase" for="selectedStatus">Status</label>
                         <select name="selectedStatus" id="selectedStatus" class="form-control">
                             @foreach (var status in statuses)
@@ -276,17 +278,36 @@
                             }
                         </select>
                     </div>
+                </div>
 
-                    <div class="form-group col-md-3 mb-0">
+                <div class="form-row align-items-end mt-2">
+                    <div class="form-group col-12 mb-0">
                         <label class="font-weight-bold text-secondary small text-uppercase" for="btNoSearch">Search by BTNo</label>
-                        <textarea name="btNoSearch" id="btNoSearch" class="form-control" rows="3"
-                                  placeholder="One or more BTNos — comma or new line separated&#10;e.g. BTL-12650, BTL-12651"
+                        <textarea name="btNoSearch" id="btNoSearch" class="form-control" rows="1"
+                                  placeholder="One or more BTNos — comma or new line separated, e.g. BTL-12650, BTL-12651"
                                   autocomplete="off">@btNoSearch</textarea>
                         <small class="form-text text-muted">Multiple values: separate with commas or new lines.</small>
                     </div>
                 </div>
 
                 <div class="mt-3 d-flex flex-wrap align-items-center">
+                    <div class="form-group mb-0 mr-3 d-flex align-items-center">
+                        <label class="font-weight-bold text-secondary small text-uppercase mb-0 mr-2" for="pageSize">Show</label>
+                        <select name="pageSize" id="pageSize" class="form-control" style="width: auto; min-width: 5.5rem;"
+                                onchange="this.form.submit()">
+                            @foreach (var size in pageSizeOptions)
+                            {
+                                if (size == pageSize)
+                                {
+                                    <option value="@size" selected="selected">@size</option>
+                                }
+                                else
+                                {
+                                    <option value="@size">@size</option>
+                                }
+                            }
+                        </select>
+                    </div>
                     <button type="submit" class="btn btn-theme mr-2">
                         <i class="fas fa-search mr-1" aria-hidden="true"></i>Search
                     </button>
@@ -376,6 +397,7 @@
                         selectedBlock,
                         selectedStatus,
                         btNoSearch,
+                        pageSize,
                         page = pageNumber
                     }),
                     new PagedListRenderOptions

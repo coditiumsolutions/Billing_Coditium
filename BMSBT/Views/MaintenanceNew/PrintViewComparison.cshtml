@@ -202,6 +202,19 @@
         text-decoration: none;
     }
 
+    .btn-bill-danger {
+        background-color: #b91c1c;
+        border-color: #b91c1c;
+        color: #fff;
+    }
+
+    .btn-bill-danger:hover,
+    .btn-bill-danger:focus {
+        background-color: #991b1b;
+        border-color: #991b1b;
+        color: #fff;
+    }
+
     @@media print {
         .bill-detail-actions,
         .sidebar,
@@ -377,6 +390,12 @@
         <div class="bill-detail-actions">
             <button type="button" class="btn btn-bill btn-bill-primary" onclick="window.print()">Print</button>
             <button type="button" class="btn btn-bill btn-bill-secondary" onclick="history.back()">Back</button>
+            <form asp-action="DeleteComparisonBill" asp-controller="MaintenanceNew" asp-route-id="@Model.Uid"
+                  method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-bill btn-bill-danger"
+                        onclick="return confirm('Delete this maintenance bill? This cannot be undone.');">Delete</button>
+            </form>
         </div>
     </div>
 </div>
