@@ -26,8 +26,11 @@
             <dt class="col-sm-3">Discount Title</dt>
             <dd class="col-sm-9">@Model.DiscountTitle</dd>
 
-            <dt class="col-sm-3">Discount Amount</dt>
-            <dd class="col-sm-9">@Model.DiscountAmount</dd>
+            <dt class="col-sm-3">Discount Tax</dt>
+            <dd class="col-sm-9">@Model.DiscountTax</dd>
+
+            <dt class="col-sm-3">Bill Amount</dt>
+            <dd class="col-sm-9">@(Model.BillAmount?.ToString() ?? "—")</dd>
 
             <dt class="col-sm-3">Tax Amount</dt>
             <dd class="col-sm-9">@Model.Taxamount</dd>

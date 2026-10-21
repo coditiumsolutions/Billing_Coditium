@@ -4,6 +4,7 @@
 @{
     Layout = "~/Views/Shared/_LayoutFine.cshtml";
     ViewData["Title"] = "Discounts";
+    var btNoSearch = ViewBag.BTNoSearch as string;
 }
 
 <style>
@@ -47,9 +48,24 @@
             </div>
         }
 
+        <form method="get" asp-action="Index" class="form-row align-items-end mb-3">
+            <div class="form-group col-md-4 mb-2 mb-md-0">
+                <label class="font-weight-bold text-secondary small text-uppercase mb-1" for="btNoSearch">Search by BTNo</label>
+                <input type="text" name="btNoSearch" id="btNoSearch" class="form-control form-control-sm"
+                       value="@btNoSearch" placeholder="Enter BTNo" autocomplete="off" />
+            </div>
+            <div class="form-group col-md-4 mb-0 d-flex align-items-end">
+                <button type="submit" class="btn btn-theme btn-sm mr-2">Search</button>
+                @if (!string.IsNullOrWhiteSpace(btNoSearch))
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Clear</a>
+                }
+            </div>
+        </form>
+
         @if (Model == null || !Model.Any())
         {
-            <p>No discounts found.</p>
+            <p>@(string.IsNullOrWhiteSpace(btNoSearch) ? "No discounts found." : "No discounts found for the entered BTNo.")</p>
         }
         else
         {
@@ -60,7 +76,7 @@
                         <th>Billing Type</th>
                         <th>Type</th>
                         <th>Discount Title</th>
-                        <th class="text-end">Discount Amount</th>
+                        <th class="text-end">Discount Tax</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -71,14 +87,14 @@
                             <td>@item.BillingType</td>
                             <td>@item.DiscountType</td>
                             <td>@item.DiscountTitle</td>
-                            <td class="text-end">@item.DiscountAmount</td>
+                            <td class="text-end">@item.DiscountTax</td>
                         </tr>
                     }
                 </tbody>
             </table>
 
             <div class="d-flex justify-content-center">
-                @Html.PagedListPager(Model, page => Url.Action("Index", new { page }), new PagedListRenderOptions
+                @Html.PagedListPager(Model, page => Url.Action("Index", new { btNoSearch, page }), new PagedListRenderOptions
                 {
                     LiElementClasses = new string[] { "page-item" },
                     PageClasses = new string[] { "page-link" },

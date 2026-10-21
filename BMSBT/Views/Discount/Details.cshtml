@@ -149,30 +149,36 @@
                 <span class="adj-text-value">@Model.DiscountName</span>
             </div>
             <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                <span class="adj-field-label">Discount Amount</span>
+                <span class="adj-field-label">Discount Tax</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.DiscountAmount</span>
+                <span class="adj-text-value">@Model.DiscountTax</span>
             </div>
         </div>
 
         <div class="form-row">
             <div class="col-12 col-md-2 adj-col-title">
+                <span class="adj-field-label">Bill Amount</span>
+            </div>
+            <div class="col-12 col-md-3 adj-col-field">
+                <span class="adj-text-value">@(Model.BillAmount?.ToString() ?? "—")</span>
+            </div>
+            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Tax Amount</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
                 <span class="adj-text-value">@Model.Taxamount</span>
             </div>
-            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+        </div>
+
+        <div class="form-row">
+            <div class="col-12 col-md-2 adj-col-title">
                 <span class="adj-field-label">Discount Start Date</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
                 <span class="adj-text-value">@(Model.DiscountStartDate?.ToString("dd-MMM-yyyy"))</span>
             </div>
-        </div>
-
-        <div class="form-row">
-            <div class="col-12 col-md-2 adj-col-title">
+            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Discount End Date</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">

@@ -1,4 +1,4 @@
-# Version: 2.7 | UpdatedAt: 16/10/2026
+# Version: 2.10 | UpdatedAt: 21/10/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -17,9 +17,11 @@ dbo.Discount
 - BTNo: varchar(50) NOT NULL
 - BillingType: varchar(50) NOT NULL
 - DiscountName: varchar(50) NOT NULL
+- DiscountAmount: int(10) NULL
 - DiscountType: varchar(50) NOT NULL
-- DiscountAmount: int(10) NOT NULL
+- DiscountTax: int(10) NOT NULL
 - DiscountTitle: varchar(100) NULL
+- BillAmount: int(10) NULL
 - Taxamount: int(10) NULL
 - CustomerName: varchar(150) NULL
 - Address: varchar(255) NULL

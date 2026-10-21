@@ -33,25 +33,47 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
 
-        // Lookup tariff: apartment blocks use Project + Category Apartment only (ignore Size)
-        // Non-apartment: Project+Category+Size, then fallback All+Category+Size
         var categoryKey = dto.Category ?? dto.PlotType;
-        MaintenanceTarrif? tariff = BlockIndicatesApartment(dto.Block)
-            ? LookupTariffApartmentIgnoreSize(dto.Project)
-            : LookupTariff(dto.Project, categoryKey, dto.Size);
+        decimal maintCharges;
+        decimal taxAmount;
+        var usedNoSizeDiscountRates = false;
 
-        if (tariff == null)
-            throw new InvalidOperationException(SizeNotDefinedStatus);
-
-        decimal maintCharges = (decimal)tariff.Charges;
-        decimal taxAmount = ParseTaxValue(tariff.Tax);
-
-        // Plaza Floor + Commercial only: MaintenanceCharges and Tax at half rate
-        // Residential (and other categories) are not halved.
-        if (IsPlazaFloorCommercial(dto.PlazaFloor, categoryKey))
+        // NoSize: MaintCharges/Tax come from Discount.BillAmount / Discount.Taxamount for this BTNo
+        if (IsNoSize(dto.Size))
         {
-            maintCharges /= 2m;
-            taxAmount /= 2m;
+            var discountRates = await LookupNoSizeDiscountRatesAsync(
+                dto.BTNo,
+                dto.BtNosForAdditionalChargeLookup,
+                cancellationToken);
+
+            if (discountRates == null)
+                throw new InvalidOperationException(SizeNotDefinedStatus);
+
+            maintCharges = discountRates.Value.MaintCharges;
+            taxAmount = discountRates.Value.TaxAmount;
+            usedNoSizeDiscountRates = true;
+        }
+        else
+        {
+            // Lookup tariff: apartment blocks use Project + Category Apartment only (ignore Size)
+            // Non-apartment: Project+Category+Size, then fallback All+Category+Size
+            MaintenanceTarrif? tariff = BlockIndicatesApartment(dto.Block)
+                ? LookupTariffApartmentIgnoreSize(dto.Project)
+                : LookupTariff(dto.Project, categoryKey, dto.Size);
+
+            if (tariff == null)
+                throw new InvalidOperationException(SizeNotDefinedStatus);
+
+            maintCharges = (decimal)tariff.Charges;
+            taxAmount = ParseTaxValue(tariff.Tax);
+
+            // Plaza Floor + Commercial only: MaintenanceCharges and Tax at half rate
+            // Residential (and other categories) are not halved.
+            if (IsPlazaFloorCommercial(dto.PlazaFloor, categoryKey))
+            {
+                maintCharges /= 2m;
+                taxAmount /= 2m;
+            }
         }
 
         // Carry forward arrears / negative previous AmountInDueDate credit
@@ -110,15 +132,19 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 .Sum(a => (decimal)(a.ChargesAmountInt ?? 0));
         }
 
-        // Apply Adjustments (Discount / Addition) for matching BTNo + account head title
-        (maintCharges, taxAmount, waterCharges, otherCharges) = await ApplyBtAdjustmentsAsync(
-            dto.BTNo,
-            dto.BtNosForAdditionalChargeLookup,
-            maintCharges,
-            taxAmount,
-            waterCharges,
-            otherCharges,
-            cancellationToken);
+        // Apply Adjustments (Discount / Addition) for matching BTNo + account head title.
+        // Skipped for NoSize Discount rates so BillAmount/Taxamount are not double-applied.
+        if (!usedNoSizeDiscountRates)
+        {
+            (maintCharges, taxAmount, waterCharges, otherCharges) = await ApplyBtAdjustmentsAsync(
+                dto.BTNo,
+                dto.BtNosForAdditionalChargeLookup,
+                maintCharges,
+                taxAmount,
+                waterCharges,
+                otherCharges,
+                cancellationToken);
+        }
 
         int billAmountInDueDate;
         int billSurcharge;
@@ -635,6 +661,52 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         string.Equals(plazaFloor?.Trim(), "Plaza Floor", StringComparison.OrdinalIgnoreCase)
         && string.Equals(category?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsNoSize(string? size) =>
+        !string.IsNullOrWhiteSpace(size)
+        && size.Contains("NoSize", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// For Size = NoSize: pick MaintCharges from Discount.BillAmount and Tax from Discount.Taxamount
+    /// for the matching BTNo (prefer BillingType = Maintenance; latest AdjustmentId).
+    /// </summary>
+    private async Task<(decimal MaintCharges, decimal TaxAmount)?> LookupNoSizeDiscountRatesAsync(
+        string? btNo,
+        IEnumerable<string>? alternateBtNos,
+        CancellationToken cancellationToken)
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(btNo))
+            keys.Add(btNo.Trim());
+        if (alternateBtNos != null)
+        {
+            foreach (var s in alternateBtNos)
+            {
+                if (!string.IsNullOrWhiteSpace(s))
+                    keys.Add(s.Trim());
+            }
+        }
+
+        if (keys.Count == 0)
+            return null;
+
+        var rows = await _dbContext.Adjustments
+            .AsNoTracking()
+            .Where(a => a.BTNo != null && keys.Contains(a.BTNo))
+            .OrderByDescending(a => a.AdjustmentId)
+            .ToListAsync(cancellationToken);
+
+        if (rows.Count == 0)
+            return null;
+
+        var row = rows.FirstOrDefault(a =>
+                       string.Equals(a.BillingType?.Trim(), "Maintenance", StringComparison.OrdinalIgnoreCase))
+                   ?? rows[0];
+
+        return (
+            MaintCharges: row.BillAmount ?? 0,
+            TaxAmount: row.Taxamount ?? 0);
+    }
+
     /// <summary>
     /// Loads Adjustments for the BTNo (BillingType = Maintenance). When AdjustmentTitle matches
     /// a bill account head, Discount subtracts and Addition adds AdjustmentAmount to that head,
@@ -733,7 +805,7 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     /// </summary>
     private static decimal ResolveAdjustmentDelta(Adjustment adj, decimal currentHeadAmount)
     {
-        var amount = (decimal)adj.DiscountAmount;
+        var amount = (decimal)adj.DiscountTax;
         if (string.Equals(adj.DiscountType?.Trim(), "Percentage", StringComparison.OrdinalIgnoreCase))
             return currentHeadAmount * amount / 100m;
         return amount;

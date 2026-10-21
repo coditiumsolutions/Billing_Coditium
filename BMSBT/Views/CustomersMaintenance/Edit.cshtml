@@ -218,7 +218,11 @@
                                 <th scope="row"><i class="fas fa-tags text-muted mr-1" aria-hidden="true"></i>Category</th>
                                 <td><input type="text" class="form-control" asp-for="Category" /></td>
                                 <th scope="row"><i class="fas fa-ruler-combined text-muted mr-1" aria-hidden="true"></i>Size</th>
-                                <td><input type="text" class="form-control" asp-for="Size" /></td>
+                                <td>
+                                    <select asp-for="Size" class="form-control" asp-items="ViewBag.SizeOptions">
+                                        <option value="">-- Select Size --</option>
+                                    </select>
+                                </td>
                             </tr>
                             <tr>
                                 <th scope="row"><i class="fas fa-file-invoice-dollar text-muted mr-1" aria-hidden="true"></i>Tariff Name</th>

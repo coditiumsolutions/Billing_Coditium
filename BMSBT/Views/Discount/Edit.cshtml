@@ -99,6 +99,12 @@
         color: #fff;
     }
 
+    .adj-form-page .adj-section-divider {
+        border: 0;
+        border-top: 1px solid #cbd5e1;
+        margin: 0.85rem 0 1rem;
+    }
+
     @@media (max-width: 767.98px) {
         .adj-form-page .adj-col-title,
         .adj-form-page .adj-col-field {
@@ -169,6 +175,8 @@
                 </div>
             </div>
 
+            <hr class="adj-section-divider" />
+
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
                     <label asp-for="DiscountName" class="adj-field-label">Discount Name</label>
@@ -180,6 +188,16 @@
                     <span asp-validation-for="DiscountName" class="text-danger"></span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="DiscountAmount" class="adj-field-label">Discount Amount</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="DiscountAmount" class="form-control" type="number" />
+                    <span asp-validation-for="DiscountAmount" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
                     <label asp-for="DiscountType" class="adj-field-label">Discount Type</label>
                 </div>
                 <div class="col-12 col-md-4 adj-col-field">
@@ -203,16 +221,23 @@
                     <span asp-validation-for="DiscountTitle" class="text-danger"></span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                    <label asp-for="DiscountAmount" class="adj-field-label">Discount Amount</label>
+                    <label asp-for="DiscountTax" class="adj-field-label">Discount Tax</label>
                 </div>
                 <div class="col-12 col-md-4 adj-col-field">
-                    <input asp-for="DiscountAmount" class="form-control" type="number" />
-                    <span asp-validation-for="DiscountAmount" class="text-danger"></span>
+                    <input asp-for="DiscountTax" class="form-control" type="number" />
+                    <span asp-validation-for="DiscountTax" class="text-danger"></span>
                 </div>
             </div>
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="BillAmount" class="adj-field-label">Bill Amount</label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <input asp-for="BillAmount" class="form-control" type="number" />
+                    <span asp-validation-for="BillAmount" class="text-danger"></span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                     <label asp-for="Taxamount" class="adj-field-label">Tax Amount</label>
                 </div>
                 <div class="col-12 col-md-4 adj-col-field">

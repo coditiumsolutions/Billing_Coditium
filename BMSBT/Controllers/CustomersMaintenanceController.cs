@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using BMSBT.Models;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -154,6 +156,8 @@ namespace BMSBT.Controllers
             {
                 return NotFound();
             }
+
+            LoadSizeOptions(customer.Size);
             return View(customer);
         }
 
@@ -197,6 +201,7 @@ namespace BMSBT.Controllers
             ModelState.Clear();
             if (!TryValidateModel(entity))
             {
+                LoadSizeOptions(entity.Size);
                 return View(entity);
             }
 
@@ -283,7 +288,50 @@ namespace BMSBT.Controllers
             return _context.CustomersMaintenance.Any(e => e.Uid == id);
         }
 
-        
+        private void LoadSizeOptions(string? selectedValue = null)
+        {
+            var sizes = SplitConfigValues("Sizes");
+
+            // Keep current Size selectable even if it is no longer in Configurations.
+            if (!string.IsNullOrWhiteSpace(selectedValue)
+                && !sizes.Any(s => string.Equals(s, selectedValue, StringComparison.OrdinalIgnoreCase)))
+            {
+                sizes.Insert(0, selectedValue.Trim());
+            }
+
+            ViewBag.SizeOptions = sizes
+                .Select(v => new SelectListItem
+                {
+                    Text = v,
+                    Value = v,
+                    Selected = !string.IsNullOrEmpty(selectedValue)
+                        && string.Equals(v, selectedValue, StringComparison.OrdinalIgnoreCase)
+                })
+                .ToList();
+        }
+
+        private List<string> SplitConfigValues(params string[] configKeys)
+        {
+            var rawValues = _context.Configurations
+                .AsNoTracking()
+                .Where(c => c.ConfigKey != null && configKeys.Contains(c.ConfigKey))
+                .Select(c => c.ConfigValue)
+                .ToList();
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = new List<string>();
+            foreach (var raw in rawValues)
+            {
+                foreach (var part in (raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (part.Length == 0 || !seen.Add(part))
+                        continue;
+                    result.Add(part);
+                }
+            }
+
+            return result;
+        }
     }
 
     // Model for selected customers

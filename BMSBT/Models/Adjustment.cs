@@ -24,16 +24,24 @@ namespace BMSBT.Models
         [Display(Name = "Discount Name")]
         public string DiscountName { get; set; } = string.Empty;
 
+        [Column("DiscountAmount")]
+        [Display(Name = "Discount Amount")]
+        public int? DiscountAmount { get; set; }
+
         [Required]
         [StringLength(50)]
         [Column("DiscountType")]
         [Display(Name = "Discount Type")]
         public string DiscountType { get; set; } = string.Empty;
 
+        [Column("BillAmount")]
+        [Display(Name = "Bill Amount")]
+        public int? BillAmount { get; set; }
+
         [Required]
-        [Column("DiscountAmount")]
-        [Display(Name = "Discount Amount")]
-        public int DiscountAmount { get; set; }
+        [Column("DiscountTax")]
+        [Display(Name = "Discount Tax")]
+        public int DiscountTax { get; set; }
 
         [StringLength(100)]
         [Column("DiscountTitle")]

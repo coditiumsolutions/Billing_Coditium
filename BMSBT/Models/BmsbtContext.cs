@@ -702,12 +702,18 @@ public partial class BmsbtContext : DbContext
                 .HasColumnName("DiscountName")
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            entity.Property(e => e.DiscountAmount)
+                .HasColumnName("DiscountAmount")
+                .HasColumnType("int");
             entity.Property(e => e.DiscountType)
                 .HasColumnName("DiscountType")
                 .HasMaxLength(50)
                 .IsUnicode(false);
-            entity.Property(e => e.DiscountAmount)
-                .HasColumnName("DiscountAmount")
+            entity.Property(e => e.BillAmount)
+                .HasColumnName("BillAmount")
+                .HasColumnType("int");
+            entity.Property(e => e.DiscountTax)
+                .HasColumnName("DiscountTax")
                 .HasColumnType("int");
             entity.Property(e => e.DiscountTitle)
                 .HasColumnName("DiscountTitle")
