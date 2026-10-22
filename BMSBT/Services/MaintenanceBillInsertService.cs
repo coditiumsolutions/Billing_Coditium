@@ -36,22 +36,24 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         var categoryKey = dto.Category ?? dto.PlotType;
         decimal maintCharges;
         decimal taxAmount;
-        var usedNoSizeDiscountRates = false;
+        var usedDiscountOverrideRates = false;
 
-        // NoSize: MaintCharges/Tax come from Discount.BillAmount / Discount.Taxamount for this BTNo
-        if (IsNoSize(dto.Size))
+        // Discount supersedes tariff when BTNo has BillAmount and Taxamount set on Discount.
+        var discountOverride = await LookupDiscountOverrideRatesAsync(
+            dto.BTNo,
+            dto.BtNosForAdditionalChargeLookup,
+            cancellationToken);
+
+        if (discountOverride != null)
         {
-            var discountRates = await LookupNoSizeDiscountRatesAsync(
-                dto.BTNo,
-                dto.BtNosForAdditionalChargeLookup,
-                cancellationToken);
-
-            if (discountRates == null)
-                throw new InvalidOperationException(SizeNotDefinedStatus);
-
-            maintCharges = discountRates.Value.MaintCharges;
-            taxAmount = discountRates.Value.TaxAmount;
-            usedNoSizeDiscountRates = true;
+            maintCharges = discountOverride.Value.MaintCharges;
+            taxAmount = discountOverride.Value.TaxAmount;
+            usedDiscountOverrideRates = true;
+        }
+        else if (IsNoSize(dto.Size))
+        {
+            // NoSize without Discount BillAmount/Taxamount cannot use tariff.
+            throw new InvalidOperationException(SizeNotDefinedStatus);
         }
         else
         {
@@ -66,14 +68,6 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
             maintCharges = (decimal)tariff.Charges;
             taxAmount = ParseTaxValue(tariff.Tax);
-
-            // Plaza Floor + Commercial only: MaintenanceCharges and Tax at half rate
-            // Residential (and other categories) are not halved.
-            if (IsPlazaFloorCommercial(dto.PlazaFloor, categoryKey))
-            {
-                maintCharges /= 2m;
-                taxAmount /= 2m;
-            }
         }
 
         // Carry forward arrears / negative previous AmountInDueDate credit
@@ -133,8 +127,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         }
 
         // Apply Adjustments (Discount / Addition) for matching BTNo + account head title.
-        // Skipped for NoSize Discount rates so BillAmount/Taxamount are not double-applied.
-        if (!usedNoSizeDiscountRates)
+        // Skipped when Discount BillAmount/Taxamount already superseded tariff rates.
+        if (!usedDiscountOverrideRates)
         {
             (maintCharges, taxAmount, waterCharges, otherCharges) = await ApplyBtAdjustmentsAsync(
                 dto.BTNo,
@@ -657,19 +651,15 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     private static bool ChargeNameEquals(string? chargesName, string expected) =>
         string.Equals(chargesName?.Trim(), expected, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsPlazaFloorCommercial(string? plazaFloor, string? category) =>
-        string.Equals(plazaFloor?.Trim(), "Plaza Floor", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(category?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase);
-
     private static bool IsNoSize(string? size) =>
         !string.IsNullOrWhiteSpace(size)
         && size.Contains("NoSize", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// For Size = NoSize: pick MaintCharges from Discount.BillAmount and Tax from Discount.Taxamount
-    /// for the matching BTNo (prefer BillingType = Maintenance; latest AdjustmentId).
+    /// When Discount has BillAmount and Taxamount set for the BTNo, those values supersede tariff
+    /// MaintCharges/Tax (prefer BillingType = Maintenance; latest AdjustmentId).
     /// </summary>
-    private async Task<(decimal MaintCharges, decimal TaxAmount)?> LookupNoSizeDiscountRatesAsync(
+    private async Task<(decimal MaintCharges, decimal TaxAmount)?> LookupDiscountOverrideRatesAsync(
         string? btNo,
         IEnumerable<string>? alternateBtNos,
         CancellationToken cancellationToken)
@@ -691,7 +681,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
         var rows = await _dbContext.Adjustments
             .AsNoTracking()
-            .Where(a => a.BTNo != null && keys.Contains(a.BTNo))
+            .Where(a => a.BTNo != null
+                        && keys.Contains(a.BTNo)
+                        && a.BillAmount != null
+                        && a.Taxamount != null)
             .OrderByDescending(a => a.AdjustmentId)
             .ToListAsync(cancellationToken);
 
@@ -703,8 +696,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                    ?? rows[0];
 
         return (
-            MaintCharges: row.BillAmount ?? 0,
-            TaxAmount: row.Taxamount ?? 0);
+            MaintCharges: row.BillAmount!.Value,
+            TaxAmount: row.Taxamount!.Value);
     }
 
     /// <summary>
