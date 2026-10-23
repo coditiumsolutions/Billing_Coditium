@@ -109,32 +109,32 @@ public class MdBillingService : IMdBillingService
         decimal maintCharges = 0m;
         decimal taxAmount = 0m;
 
+        // Tariff ignores Block: Project+Category+Size, then fallback All+Category+Size
         var categoryKey = customer.Category ?? customer.PlotType;
-        MaintenanceTarrif? tariff;
-        if (BlockIndicatesApartment(customer.Block))
+        MaintenanceTarrif? tariff = null;
+        if (!string.IsNullOrWhiteSpace(categoryKey) && !string.IsNullOrWhiteSpace(customer.Size))
         {
-            var projectKey = customer.Project?.Trim() ?? string.Empty;
-            tariff = string.IsNullOrEmpty(projectKey)
-                ? null
-                : await _db.MaintenanceTarrifs
-                    .Where(t => t.Project != null && t.Category != null)
-                    .Where(t => t.Project!.Trim() == projectKey && t.Category!.Trim().ToLower() == "apartment")
-                    .OrderBy(t => t.Uid)
-                    .FirstOrDefaultAsync(ct);
-        }
-        else
-        {
-            tariff = await _db.MaintenanceTarrifs
-                .FirstOrDefaultAsync(t => t.Project == customer.Project
-                                       && t.Category == categoryKey
-                                       && t.Size == customer.Size, ct);
+            var cat = categoryKey.Trim();
+            var sz = customer.Size.Trim();
+            var project = customer.Project?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(project))
+            {
+                tariff = await _db.MaintenanceTarrifs
+                    .FirstOrDefaultAsync(t => t.Project == project
+                                           && t.Category == cat
+                                           && t.Size == sz, ct);
+            }
+
+            tariff ??= await _db.MaintenanceTarrifs
+                .FirstOrDefaultAsync(t => t.Project == "All"
+                                       && t.Category == cat
+                                       && t.Size == sz, ct);
         }
 
         if (tariff == null)
         {
-            var msg = BlockIndicatesApartment(customer.Block)
-                ? $"Tariff not found for {customer.Project} Apartment (block indicates apartment)"
-                : $"Tariff not found for {customer.Project} {categoryKey} {customer.Size}";
+            var msg = $"Tariff not found for {customer.Project} {categoryKey} {customer.Size}";
             return await UpdateAndSkip(customer, customerUid, msg, ct);
         }
 
@@ -383,10 +383,6 @@ public class MdBillingService : IMdBillingService
         int prevYear = idx == 0 ? year - 1 : year;
         return (Months[prevIdx], prevYear.ToString());
     }
-
-    private static bool BlockIndicatesApartment(string? block) =>
-        !string.IsNullOrWhiteSpace(block)
-        && block.Contains("apartment", StringComparison.OrdinalIgnoreCase);
 
     private static decimal ParseTaxValue(string? taxString)
     {

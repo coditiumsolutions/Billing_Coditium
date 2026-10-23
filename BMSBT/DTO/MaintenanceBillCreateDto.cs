@@ -33,7 +33,7 @@ public class MaintenanceBillCreateDto
     public string? PlotType { get; set; }
     public string? Size { get; set; }
 
-    /// <summary>When Block contains "apartment", tariff uses Category Apartment and ignores Size.</summary>
+    /// <summary>Optional customer block; not used for tariff matching.</summary>
     public string? Block { get; set; }
 
     public string? PlazaFloor { get; set; }

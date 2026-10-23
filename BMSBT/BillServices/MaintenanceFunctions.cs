@@ -143,10 +143,10 @@ namespace BMSBT.BillServices
 
 
 
-        private static bool BlockIndicatesApartment(string? block) =>
-            !string.IsNullOrWhiteSpace(block)
-            && block.Contains("apartment", StringComparison.OrdinalIgnoreCase);
-
+        /// <summary>
+        /// Tariff by Project + Category + Size; fallback Project = "All".
+        /// Block is not used for tariff matching.
+        /// </summary>
         private MaintenanceTarrif? GetTarrifDetails(CustomersMaintenance customer, string month, string year)
             {
                 // Fetch the customer details based on the BTNo
@@ -154,24 +154,28 @@ namespace BMSBT.BillServices
                 if (customerDetail == null)
                     return null;
 
-                if (BlockIndicatesApartment(customerDetail.Block))
-                {
-                    var projectKey = customerDetail.Project?.Trim() ?? string.Empty;
-                    if (string.IsNullOrEmpty(projectKey))
-                        return null;
+                var categoryKey = customerDetail.Category ?? customerDetail.PlotType;
+                if (string.IsNullOrWhiteSpace(categoryKey) || string.IsNullOrWhiteSpace(customerDetail.Size))
+                    return null;
 
-                    return _dbContext.MaintenanceTarrifs
-                        .Where(t => t.Project != null && t.Category != null)
-                        .Where(t => t.Project!.Trim() == projectKey && t.Category!.Trim().ToLower() == "apartment")
-                        .OrderBy(t => t.Uid)
-                        .FirstOrDefault();
+                var cat = categoryKey.Trim();
+                var sz = customerDetail.Size.Trim();
+                var project = customerDetail.Project?.Trim();
+
+                if (!string.IsNullOrWhiteSpace(project))
+                {
+                    var byProject = _dbContext.MaintenanceTarrifs
+                        .FirstOrDefault(t => t.Project == project
+                                             && t.Category == cat
+                                             && t.Size == sz);
+                    if (byProject != null)
+                        return byProject;
                 }
 
-                var categoryKey = customerDetail.Category ?? customerDetail.PlotType;
                 return _dbContext.MaintenanceTarrifs
-                    .FirstOrDefault(t => t.Category == categoryKey
-                                         && t.Size == customerDetail.Size
-                                         && t.Project == customerDetail.Project);
+                    .FirstOrDefault(t => t.Project == "All"
+                                         && t.Category == cat
+                                         && t.Size == sz);
             }
 
 

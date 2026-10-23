@@ -57,11 +57,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         }
         else
         {
-            // Lookup tariff: apartment blocks use Project + Category Apartment only (ignore Size)
-            // Non-apartment: Project+Category+Size, then fallback All+Category+Size
-            MaintenanceTarrif? tariff = BlockIndicatesApartment(dto.Block)
-                ? LookupTariffApartmentIgnoreSize(dto.Project)
-                : LookupTariff(dto.Project, categoryKey, dto.Size);
+            // Tariff lookup ignores Block: Project+Category+Size, then fallback All+Category+Size
+            MaintenanceTarrif? tariff = LookupTariff(dto.Project, categoryKey, dto.Size);
 
             if (tariff == null)
                 throw new InvalidOperationException(SizeNotDefinedStatus);
@@ -372,38 +369,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         return bill;
     }
 
-    private static bool BlockIndicatesApartment(string? block) =>
-        !string.IsNullOrWhiteSpace(block)
-        && block.Contains("apartment", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Apartment tariff: Project + Category = Apartment; Size is not used.
-    /// Tries the customer Project first, then Project = "All".
-    /// </summary>
-    private MaintenanceTarrif? LookupTariffApartmentIgnoreSize(string? project)
-    {
-        if (!string.IsNullOrWhiteSpace(project))
-        {
-            var p = project.Trim();
-            var byProject = _dbContext.MaintenanceTarrifs
-                .Where(t => t.Project != null && t.Category != null)
-                .Where(t => t.Project!.Trim() == p && t.Category!.Trim().ToLower() == "apartment")
-                .OrderBy(t => t.Uid)
-                .FirstOrDefault();
-            if (byProject != null)
-                return byProject;
-        }
-
-        return _dbContext.MaintenanceTarrifs
-            .Where(t => t.Project != null && t.Category != null)
-            .Where(t => t.Project!.Trim().ToLower() == "all" && t.Category!.Trim().ToLower() == "apartment")
-            .OrderBy(t => t.Uid)
-            .FirstOrDefault();
-    }
-
     /// <summary>
     /// Looks up MaintenanceTarrif by Project + Category + Size.
     /// If not found, retries with Project = "All" + Category + Size.
+    /// Block is not used for tariff matching.
     /// </summary>
     private MaintenanceTarrif? LookupTariff(string? project, string? category, string? size)
     {
