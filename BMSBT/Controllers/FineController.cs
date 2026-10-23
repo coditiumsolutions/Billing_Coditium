@@ -1,5 +1,6 @@
 using BMSBT.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace BMSBT.Controllers
@@ -7,21 +8,54 @@ namespace BMSBT.Controllers
     public class FineController : Controller
     {
         private readonly BmsbtContext _dbContext;
-        //public IActionResult Index()
-        //{
-        //    var fines = _dbContext.Fine.ToList();
-        //    return View(fines); // ✅ This passes the model to the view
-        //}
 
+        public FineController(BmsbtContext context)
+        {
+            _dbContext = context;
+        }
 
+        /// <summary>
+        /// Loads Department options from Configuration (ConfigKey = Departments).
+        /// Values may be stored as one comma-separated ConfigValue row.
+        /// </summary>
+        private void PopulateDepartmentDropdown(string? selectedDepartment = null)
+        {
+            // Prefer Departments; fall back to Fine-specific keys if empty
+            var rawValues = _dbContext.Configurations
+                .AsNoTracking()
+                .Where(c => c.ConfigKey == "Departments")
+                .Select(c => c.ConfigValue)
+                .ToList();
 
-
-        
-           
-            public FineController(BmsbtContext context)
+            if (rawValues.Count == 0 || rawValues.All(string.IsNullOrWhiteSpace))
             {
-                _dbContext = context;
+                rawValues = _dbContext.Configurations
+                    .AsNoTracking()
+                    .Where(c => c.ConfigKey == "EFineDepartments" || c.ConfigKey == "MFineDepartment")
+                    .Select(c => c.ConfigValue)
+                    .ToList();
             }
+
+            var departments = SplitCommaValues(rawValues);
+            ViewBag.Departments = new SelectList(departments, selectedDepartment);
+        }
+
+        private static List<string> SplitCommaValues(IEnumerable<string?> values)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = new List<string>();
+            foreach (var raw in values)
+            {
+                foreach (var part in (raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (part.Length == 0 || !seen.Add(part))
+                        continue;
+                    result.Add(part);
+                }
+            }
+
+            return result;
+        }
 
 
 
@@ -300,6 +334,7 @@ namespace BMSBT.Controllers
                 BTNo = btNo // pre-fill the BTNo field if value exists
             };
 
+            PopulateDepartmentDropdown();
             return View(fine);
         }
 
@@ -328,11 +363,13 @@ namespace BMSBT.Controllers
                 catch (Exception ex)
                 {
                     ModelState.AddModelError("", "An error occurred while saving: " + ex.Message);
+                    PopulateDepartmentDropdown(fine.Department);
                     return View(fine);
                 }
             }
             
             // If validation fails, return view with errors
+            PopulateDepartmentDropdown(fine.Department);
             return View(fine);
         }
 
@@ -370,6 +407,7 @@ namespace BMSBT.Controllers
             if (fine == null)
                 return NotFound();
 
+            PopulateDepartmentDropdown(fine.Department);
             return View(fine);
         }
 
@@ -397,6 +435,7 @@ namespace BMSBT.Controllers
                         throw;
                 }
             }
+            PopulateDepartmentDropdown(fine.Department);
             return View(fine);
         }
 

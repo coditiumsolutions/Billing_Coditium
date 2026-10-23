@@ -333,10 +333,8 @@
                         <div class="form-row">
                             <div class="col-12 col-md-2 cm-col-title"><label asp-for="Department" class="cm-field-label"></label></div>
                             <div class="col-12 col-md-4 cm-col-field">
-                                <select asp-for="Department" class="form-control">
+                                <select asp-for="Department" class="form-control" asp-items="ViewBag.Departments">
                                     <option value="">-- Department --</option>
-                                    <option>Accounts</option><option>Operations</option><option>Security</option>
-                                    <option>Maintenance</option><option>Electricity</option><option>Others</option>
                                 </select>
                                 <span asp-validation-for="Department" class="text-danger"></span>
                             </div>
