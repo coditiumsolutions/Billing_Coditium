@@ -329,8 +329,20 @@ namespace BMSBT.BillServices
 
             if (IsPartiallyPaidStatus(status))
             {
-                var billed = previousBill.BillAmountInDueDate ?? 0;
+                // Arrears < 0 credit path is handled elsewhere; here Arrears >= 0 (or missing).
+                if ((previousBill.Arrears ?? 0) < 0)
+                    return 0m;
+
                 var paid = previousBill.PaidAmount ?? 0;
+                var inDue = previousBill.BillAmountInDueDate ?? 0;
+                var paidAfterDue = previousBill.PaymentDate.HasValue
+                    && previousBill.DueDate.HasValue
+                    && previousBill.PaymentDate.Value > previousBill.DueDate.Value;
+
+                // After due → AmountAfterDueDate - PaidAmount; on/before due → AmountInDueDate - PaidAmount
+                var billed = paidAfterDue
+                    ? (previousBill.BillAmountAfterDueDate ?? inDue)
+                    : inDue;
                 var remaining = billed - paid;
                 return remaining < 0 ? 0m : remaining;
             }

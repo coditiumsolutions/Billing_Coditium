@@ -146,12 +146,13 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         int? paidAmount = null;
         int arrearsInt;
 
-        // Scenario: previous month Partially Paid with Arrears <= 0 and PaidAmount > 0
+        // Scenario: previous month Partially Paid with Arrears < 0 (credit) and PaidAmount > 0
         // CustomerPreviouslyPaid = (-Arrears) + PaidAmount
         // CustomerPreviousRemaining = CustomerPreviouslyPaid - PrevMaintCharges - PrevTaxAmount
+        // Note: Arrears >= 0 Partially Paid uses due-date based remaining (see CalculateArrearsFromPreviousBill).
         if (previousBill != null
             && IsPartiallyPaidStatus(previousBill.PaymentStatus)
-            && previousBill.Arrears <= 0m
+            && previousBill.Arrears < 0m
             && (previousBill.PaidAmount ?? 0) > 0)
         {
             decimal customerPreviouslyPaid =
@@ -266,7 +267,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                     previousBill.PaymentStatus,
                     previousBill.BillAmountInDueDate,
                     previousBill.PaidAmount,
-                    previousBill.BillAmountAfterDueDate);
+                    previousBill.BillAmountAfterDueDate,
+                    previousBill.Arrears,
+                    previousBill.PaymentDate,
+                    previousBill.DueDate);
             }
 
             var billingCalculations = CalculateBillingAmounts(
@@ -439,6 +443,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         public decimal Arrears { get; init; }
         public decimal MaintCharges { get; init; }
         public decimal TaxAmount { get; init; }
+        public DateOnly? PaymentDate { get; init; }
+        public DateOnly? DueDate { get; init; }
     }
 
     private async Task<PreviousBillSnapshot?> GetPreviousBillSnapshotAsync(
@@ -456,7 +462,9 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 PaymentStatus = b.PaymentStatus,
                 Arrears = b.Arrears ?? 0m,
                 MaintCharges = b.MaintCharges ?? 0m,
-                TaxAmount = b.TaxAmount ?? 0
+                TaxAmount = b.TaxAmount ?? 0,
+                PaymentDate = b.PaymentDate,
+                DueDate = b.DueDate
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -475,7 +483,9 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 PaymentStatus = b.PaymentStatus,
                 Arrears = b.Arrears ?? 0,
                 MaintCharges = b.MaintCharges ?? 0,
-                TaxAmount = b.TaxAmount ?? 0
+                TaxAmount = b.TaxAmount ?? 0,
+                PaymentDate = b.PaymentDate,
+                DueDate = b.DueDate
             })
             .FirstOrDefaultAsync(cancellationToken);
     }
@@ -493,8 +503,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     /// Prefers MBill_Comparison, then MaintenanceBills.
     /// Paid / Paid with Surcharge → 0;
     /// Unpaid / empty → BillAmountAfterDueDate (only when AmountInDueDate &gt;= 0);
-    /// Partially Paid → max(BillAmountInDueDate - PaidAmount, 0).
-    /// Negative AmountInDueDate is handled separately in CreateAsync.
+    /// Partially Paid (Arrears &gt;= 0):
+    ///   PaymentDate &gt; DueDate → max(AmountAfterDueDate - PaidAmount, 0);
+    ///   else (paid on/before due, or dates missing) → max(AmountInDueDate - PaidAmount, 0).
+    /// Negative AmountInDueDate / negative Arrears credit paths are handled separately in CreateAsync.
     /// </summary>
     private async Task<decimal> GetArrearsAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
     {
@@ -506,17 +518,23 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             prev.PaymentStatus,
             prev.BillAmountInDueDate,
             prev.PaidAmount,
-            prev.BillAmountAfterDueDate);
+            prev.BillAmountAfterDueDate,
+            prev.Arrears,
+            prev.PaymentDate,
+            prev.DueDate);
     }
 
     /// <summary>
-    /// Same Partially Paid carry-forward rules as MaintenanceFunctions / MdBillingService.
+    /// Carry-forward arrears from previous bill payment status.
     /// </summary>
     private static decimal CalculateArrearsFromPreviousBill(
         string? paymentStatus,
         int? billAmountInDueDate,
         int? paidAmount,
-        int? billAmountAfterDueDate)
+        int? billAmountAfterDueDate,
+        decimal previousArrears = 0m,
+        DateOnly? paymentDate = null,
+        DateOnly? dueDate = null)
     {
         var status = (paymentStatus ?? string.Empty).Trim();
         var inDue = billAmountInDueDate ?? 0;
@@ -530,8 +548,19 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
         if (IsPartiallyPaidStatus(status))
         {
-            var billed = inDue;
+            // Credit / negative-arrears path is handled separately in CreateAsync.
+            if (previousArrears < 0m)
+                return 0m;
+
             var paid = paidAmount ?? 0;
+            var paidAfterDue = paymentDate.HasValue
+                && dueDate.HasValue
+                && paymentDate.Value > dueDate.Value;
+
+            // After due date → remaining of after-due amount; on/before due → remaining of in-due amount.
+            var billed = paidAfterDue
+                ? (billAmountAfterDueDate ?? inDue)
+                : inDue;
             var remaining = billed - paid;
             return remaining < 0 ? 0m : remaining;
         }
