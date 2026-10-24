@@ -198,6 +198,7 @@ namespace BMSBT.BillServices
 
         /// <summary>
         /// AdvanceAmount from previous period: prefers MBill_Comparison, then MaintenanceBills.
+        /// Falls back to PaidAmount - BillAmountInDueDate when overpaid but AdvanceAmount was not stored.
         /// </summary>
         private int GetPreviousAdvanceAmount(
             CustomersMaintenance customer,
@@ -211,20 +212,60 @@ namespace BMSBT.BillServices
 
             if (btKeys.Count > 0 && monthVariants.Count > 0 && yearVariants.Count > 0)
             {
-                var comparisonAdvance = _dbContext.MBillComparisons
+                var comparison = _dbContext.MBillComparisons
                     .AsNoTracking()
                     .Where(b => b.Btno != null && btKeys.Contains(b.Btno))
                     .Where(b => b.BillingMonth != null && monthVariants.Contains(b.BillingMonth))
                     .Where(b => b.BillingYear != null && yearVariants.Contains(b.BillingYear))
                     .OrderByDescending(b => b.Uid)
-                    .Select(b => b.AdvanceAmount)
+                    .Select(b => new { b.AdvanceAmount, b.PaidAmount, b.BillAmountInDueDate, b.PaymentStatus })
                     .FirstOrDefault();
 
-                if (comparisonAdvance.HasValue && comparisonAdvance.Value > 0)
-                    return comparisonAdvance.Value;
+                if (comparison != null)
+                {
+                    var fromComparison = ResolveCarryForwardAdvance(
+                        comparison.AdvanceAmount,
+                        comparison.PaidAmount,
+                        comparison.BillAmountInDueDate,
+                        comparison.PaymentStatus);
+                    if (fromComparison > 0)
+                        return fromComparison;
+                }
             }
 
-            return previousMaintenanceBill?.AdvanceAmount ?? 0;
+            if (previousMaintenanceBill == null)
+                return 0;
+
+            return ResolveCarryForwardAdvance(
+                previousMaintenanceBill.AdvanceAmount,
+                previousMaintenanceBill.PaidAmount,
+                previousMaintenanceBill.BillAmountInDueDate,
+                previousMaintenanceBill.PaymentStatus);
+        }
+
+        private static int ResolveCarryForwardAdvance(
+            int? advanceAmount,
+            int? paidAmount,
+            int? billAmountInDueDate,
+            string? paymentStatus)
+        {
+            if (advanceAmount.HasValue && advanceAmount.Value > 0)
+                return advanceAmount.Value;
+
+            var paid = paidAmount ?? 0;
+            var due = billAmountInDueDate ?? 0;
+            if (due <= 0 || paid <= due)
+                return 0;
+
+            if (string.IsNullOrWhiteSpace(paymentStatus))
+                return 0;
+
+            var status = paymentStatus.Trim();
+            var isPaid = status.Equals("Paid", StringComparison.OrdinalIgnoreCase)
+                || status.Contains("Paid with", StringComparison.OrdinalIgnoreCase);
+            var isPartial = status.Contains("Partial", StringComparison.OrdinalIgnoreCase)
+                || status.Contains("Parital", StringComparison.OrdinalIgnoreCase);
+            return isPaid || isPartial ? paid - due : 0;
         }
 
         /// <summary>

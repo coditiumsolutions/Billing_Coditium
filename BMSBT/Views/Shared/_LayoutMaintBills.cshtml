@@ -139,6 +139,13 @@
                                         Correction 2
                                     </a>
                                 </li>
+                                <li>
+                                    <a asp-controller="MaintenanceNew" asp-action="Correction3"
+                                       onclick="return confirm('Run Correction 3?\n\nThis will update August 2026 Partially Paid MaintenanceBills where PaidAmount &gt; BillAmountInDueDate: set AdvanceAmount = PaidAmount - BillAmountInDueDate and PaymentStatus = Paid.');">
+                                        <i class="fas fa-wrench" style="color: yellowgreen;"></i>
+                                        Correction 3
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                     </li>

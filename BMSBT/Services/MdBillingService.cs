@@ -302,17 +302,57 @@ public class MdBillingService : IMdBillingService
         MaintenanceBill? previousBill,
         CancellationToken ct)
     {
-        var comparisonAdvance = await _db.MBillComparisons
+        var comparison = await _db.MBillComparisons
             .AsNoTracking()
             .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
             .OrderByDescending(b => b.Uid)
-            .Select(b => b.AdvanceAmount)
+            .Select(b => new { b.AdvanceAmount, b.PaidAmount, b.BillAmountInDueDate, b.PaymentStatus })
             .FirstOrDefaultAsync(ct);
 
-        if (comparisonAdvance.HasValue && comparisonAdvance.Value > 0)
-            return comparisonAdvance.Value;
+        if (comparison != null)
+        {
+            var fromComparison = ResolveCarryForwardAdvance(
+                comparison.AdvanceAmount,
+                comparison.PaidAmount,
+                comparison.BillAmountInDueDate,
+                comparison.PaymentStatus);
+            if (fromComparison > 0)
+                return fromComparison;
+        }
 
-        return previousBill?.AdvanceAmount ?? 0;
+        if (previousBill == null)
+            return 0;
+
+        return ResolveCarryForwardAdvance(
+            previousBill.AdvanceAmount,
+            previousBill.PaidAmount,
+            previousBill.BillAmountInDueDate,
+            previousBill.PaymentStatus);
+    }
+
+    private static int ResolveCarryForwardAdvance(
+        int? advanceAmount,
+        int? paidAmount,
+        int? billAmountInDueDate,
+        string? paymentStatus)
+    {
+        if (advanceAmount.HasValue && advanceAmount.Value > 0)
+            return advanceAmount.Value;
+
+        var paid = paidAmount ?? 0;
+        var due = billAmountInDueDate ?? 0;
+        if (due <= 0 || paid <= due)
+            return 0;
+
+        if (string.IsNullOrWhiteSpace(paymentStatus))
+            return 0;
+
+        var status = paymentStatus.Trim();
+        var isPaid = status.Equals("Paid", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Paid with", StringComparison.OrdinalIgnoreCase);
+        var isPartial = status.Contains("Partial", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Parital", StringComparison.OrdinalIgnoreCase);
+        return isPaid || isPartial ? paid - due : 0;
     }
 
     private async Task ClearPreviousAdvanceAmountAsync(

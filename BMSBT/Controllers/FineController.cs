@@ -96,6 +96,7 @@ namespace BMSBT.Controllers
         // GET: Fine/Summary
         public IActionResult Summary(string FineMonth, string FineYear, string FineService)
         {
+            ViewBag.ActiveReport = "FineSummary";
             ViewBag.FineMonth = FineMonth;
             ViewBag.FineYear = FineYear;
             ViewBag.FineService = FineService;

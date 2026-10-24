@@ -49,7 +49,8 @@
         var mReportsOpen = activeReport == "Summary"
             || activeReport == "Collections"
             || activeReport == "Recovery"
-            || activeReport == "MSummary";
+            || activeReport == "MSummary"
+            || activeReport == "FineSummary";
     }
     @await Html.PartialAsync("_TopBars", "Reports")
 
@@ -98,6 +99,13 @@
                                        asp-controller="MaintenanceBillingReports" asp-action="Summary">
                                         <i class="fas fa-chart-pie" style="color: yellowgreen; font-size: 14px;"></i>
                                         Summary
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="@(activeReport == "FineSummary" ? "active" : null)"
+                                       asp-controller="Fine" asp-action="Summary">
+                                        <i class="fas fa-list" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Fine Summary
                                     </a>
                                 </li>
                                 <li>

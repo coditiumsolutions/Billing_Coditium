@@ -5,6 +5,7 @@
     Layout = "~/Views/Shared/_LayoutFine.cshtml";
     ViewData["Title"] = "Discounts";
     var btNoSearch = ViewBag.BTNoSearch as string;
+    var billingType = ViewBag.BillingType as string;
 }
 
 <style>
@@ -49,6 +50,28 @@
         }
 
         <form method="get" asp-action="Index" class="form-row align-items-end mb-3">
+            <div class="form-group col-md-3 mb-2 mb-md-0">
+                <label class="font-weight-bold text-secondary small text-uppercase mb-1" for="billingType">Billing Type</label>
+                <select name="billingType" id="billingType" class="form-control form-control-sm">
+                    <option value="">-- All --</option>
+                    @if (string.Equals(billingType, "Electricity", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <option value="Electricity" selected="selected">Electricity</option>
+                    }
+                    else
+                    {
+                        <option value="Electricity">Electricity</option>
+                    }
+                    @if (string.Equals(billingType, "Maintenance", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <option value="Maintenance" selected="selected">Maintenance</option>
+                    }
+                    else
+                    {
+                        <option value="Maintenance">Maintenance</option>
+                    }
+                </select>
+            </div>
             <div class="form-group col-md-4 mb-2 mb-md-0">
                 <label class="font-weight-bold text-secondary small text-uppercase mb-1" for="btNoSearch">Search by BTNo</label>
                 <input type="text" name="btNoSearch" id="btNoSearch" class="form-control form-control-sm"
@@ -56,7 +79,7 @@
             </div>
             <div class="form-group col-md-4 mb-0 d-flex align-items-end">
                 <button type="submit" class="btn btn-theme btn-sm mr-2">Search</button>
-                @if (!string.IsNullOrWhiteSpace(btNoSearch))
+                @if (!string.IsNullOrWhiteSpace(btNoSearch) || !string.IsNullOrWhiteSpace(billingType))
                 {
                     <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Clear</a>
                 }
@@ -65,7 +88,9 @@
 
         @if (Model == null || !Model.Any())
         {
-            <p>@(string.IsNullOrWhiteSpace(btNoSearch) ? "No discounts found." : "No discounts found for the entered BTNo.")</p>
+            <p>@(string.IsNullOrWhiteSpace(btNoSearch) && string.IsNullOrWhiteSpace(billingType)
+                ? "No discounts found."
+                : "No discounts found for the selected filters.")</p>
         }
         else
         {
@@ -94,7 +119,7 @@
             </table>
 
             <div class="d-flex justify-content-center">
-                @Html.PagedListPager(Model, page => Url.Action("Index", new { btNoSearch, page }), new PagedListRenderOptions
+                @Html.PagedListPager(Model, page => Url.Action("Index", new { btNoSearch, billingType, page }), new PagedListRenderOptions
                 {
                     LiElementClasses = new string[] { "page-item" },
                     PageClasses = new string[] { "page-link" },

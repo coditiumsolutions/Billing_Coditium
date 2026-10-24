@@ -61,16 +61,22 @@ namespace BMSBT.Controllers
         }
 
         // GET: Discount
-        public IActionResult Index(string? btNoSearch, int? page)
+        public IActionResult Index(string? btNoSearch, string? billingType, int? page)
         {
             int pageSize = 20;
             int pageNumber = page ?? 1;
             btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
+            billingType = string.IsNullOrWhiteSpace(billingType) ? null : billingType.Trim();
 
             var query = _dbContext.Adjustments.AsNoTracking().AsQueryable();
             if (!string.IsNullOrEmpty(btNoSearch))
             {
                 query = query.Where(a => a.BTNo != null && a.BTNo.Contains(btNoSearch));
+            }
+
+            if (!string.IsNullOrEmpty(billingType))
+            {
+                query = query.Where(a => a.BillingType != null && a.BillingType == billingType);
             }
 
             var items = query
@@ -80,6 +86,7 @@ namespace BMSBT.Controllers
                 .ToPagedList(pageNumber, pageSize);
 
             ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.BillingType = billingType;
             return View(items);
         }
 

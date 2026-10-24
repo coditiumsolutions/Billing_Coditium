@@ -1821,6 +1821,36 @@ WHERE BillingMonth = 'August'
             return RedirectToAction(nameof(Index));
         }
 
+        /// <summary>
+        /// Correction 3: August 2026 Partially Paid bills where PaidAmount &gt; BillAmountInDueDate.
+        /// Sets AdvanceAmount = PaidAmount - BillAmountInDueDate and marks Paid.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> Correction3()
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+            {
+                return RedirectToAction("Index", "Login");
+            }
+
+            const string sql = @"
+UPDATE dbo.MaintenanceBills
+SET
+    AdvanceAmount = PaidAmount - BillAmountInDueDate,
+    PaymentStatus = 'Paid'
+WHERE PaymentStatus = 'Partially Paid'
+  AND PaidAmount > BillAmountInDueDate
+  AND BillAmountInDueDate > 0
+  AND BillingMonth = 'August'
+  AND BillingYear = '2026';";
+
+            var rowsAffected = await _dbContext.Database.ExecuteSqlRawAsync(sql);
+            TempData["SuccessMessage"] =
+                $"Correction 3 completed. Updated {rowsAffected} MaintenanceBills record(s) for August 2026.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
         private IActionResult BuildAllBillsPage(
             bool useComparisonTable,
             string viewName,

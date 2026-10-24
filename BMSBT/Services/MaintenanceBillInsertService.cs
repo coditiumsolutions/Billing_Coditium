@@ -592,24 +592,79 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
     private async Task<int> GetPreviousAdvanceAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
     {
-        var comparisonAdvance = await _dbContext.MBillComparisons
+        // Prefer MBill_Comparison, then MaintenanceBills.
+        // Use AdvanceAmount when set; otherwise derive surplus from PaidAmount - BillAmountInDueDate
+        // (e.g. BTLC-22509 August Paid with overpayment but AdvanceAmount left at 0).
+        var comparison = await _dbContext.MBillComparisons
             .AsNoTracking()
             .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
             .OrderByDescending(b => b.Uid)
-            .Select(b => b.AdvanceAmount)
+            .Select(b => new
+            {
+                b.AdvanceAmount,
+                b.PaidAmount,
+                b.BillAmountInDueDate,
+                b.PaymentStatus
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (comparisonAdvance.HasValue && comparisonAdvance.Value > 0)
-            return comparisonAdvance.Value;
+        if (comparison != null)
+        {
+            var fromComparison = ResolveCarryForwardAdvance(
+                comparison.AdvanceAmount,
+                comparison.PaidAmount,
+                comparison.BillAmountInDueDate,
+                comparison.PaymentStatus);
+            if (fromComparison > 0)
+                return fromComparison;
+        }
 
-        var maintAdvance = await _dbContext.MaintenanceBills
+        var maint = await _dbContext.MaintenanceBills
             .AsNoTracking()
             .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
             .OrderByDescending(b => b.Uid)
-            .Select(b => b.AdvanceAmount)
+            .Select(b => new
+            {
+                b.AdvanceAmount,
+                b.PaidAmount,
+                b.BillAmountInDueDate,
+                b.PaymentStatus
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return maintAdvance ?? 0;
+        if (maint == null)
+            return 0;
+
+        return ResolveCarryForwardAdvance(
+            maint.AdvanceAmount,
+            maint.PaidAmount,
+            maint.BillAmountInDueDate,
+            maint.PaymentStatus);
+    }
+
+    /// <summary>
+    /// Carry-forward advance for next month:
+    /// 1) stored AdvanceAmount when &gt; 0
+    /// 2) else PaidAmount - BillAmountInDueDate when Paid/Partially Paid and overpaid
+    /// </summary>
+    private static int ResolveCarryForwardAdvance(
+        int? advanceAmount,
+        int? paidAmount,
+        int? billAmountInDueDate,
+        string? paymentStatus)
+    {
+        if (advanceAmount.HasValue && advanceAmount.Value > 0)
+            return advanceAmount.Value;
+
+        var paid = paidAmount ?? 0;
+        var due = billAmountInDueDate ?? 0;
+        if (due <= 0 || paid <= due)
+            return 0;
+
+        if (IsPaidStatus(paymentStatus) || IsPartiallyPaidStatus(paymentStatus))
+            return paid - due;
+
+        return 0;
     }
 
     private async Task ClearPreviousAdvanceAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
