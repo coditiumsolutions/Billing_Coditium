@@ -1,6 +1,6 @@
 @model BMSBT.Models.Adjustment
 @{
-    Layout = "~/Views/Shared/_LayoutFine.cshtml";
+    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
     ViewData["Title"] = "Discount Details";
 }
 
@@ -29,7 +29,7 @@
     }
 
     .adj-detail-page .adj-text-value:empty::before {
-        content: "â€”";
+        content: "—";
         color: #94a3b8;
         font-weight: 400;
     }
@@ -37,8 +37,10 @@
     .adj-detail-page .form-row {
         margin-left: -0.4rem;
         margin-right: -0.4rem;
-        margin-bottom: 0.55rem !important;
+        margin-bottom: 0 !important;
+        padding: 0.45rem 0.4rem;
         align-items: center;
+        border-bottom: 1px solid #ced4da;
     }
 
     .adj-detail-page .form-row > [class*="col-"] {
@@ -161,7 +163,7 @@
                 <span class="adj-field-label">Bill Amount</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@(Model.BillAmount?.ToString() ?? "â€”")</span>
+                <span class="adj-text-value">@(Model.BillAmount?.ToString() ?? "—")</span>
             </div>
             <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Tax Amount</span>

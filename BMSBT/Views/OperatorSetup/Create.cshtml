@@ -79,8 +79,8 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label asp-for="FPARate1" class="form-label"></label>
-                            <input asp-for="FPARate1" class="form-control" type="number" step="0.01" />
-                            <span asp-validation-for="FPARate1" class="text-danger"></span>
+                            <input name="FPARate1" value="@(Model?.FPARate1?.ToString(System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="text" inputmode="decimal" autocomplete="off" />
+                            <span class="text-danger field-validation-valid" data-valmsg-for="FPARate1" data-valmsg-replace="true"></span>
                         </div>
                     </div>
                 </div>
@@ -110,8 +110,8 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label asp-for="FPARate2" class="form-label"></label>
-                            <input asp-for="FPARate2" class="form-control" type="number" step="0.01" />
-                            <span asp-validation-for="FPARate2" class="text-danger"></span>
+                            <input name="FPARate2" value="@(Model?.FPARate2?.ToString(System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="text" inputmode="decimal" autocomplete="off" />
+                            <span class="text-danger field-validation-valid" data-valmsg-for="FPARate2" data-valmsg-replace="true"></span>
                         </div>
                     </div>
                     <div class="col-md-6">

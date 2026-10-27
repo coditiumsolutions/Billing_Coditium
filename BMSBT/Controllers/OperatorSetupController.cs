@@ -95,6 +95,13 @@ namespace BMSBT.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(OperatorsSetup model)
         {
+            ModelState.Remove(nameof(OperatorsSetup.FPARate1));
+            ModelState.Remove(nameof(OperatorsSetup.FPARate2));
+            if (string.IsNullOrWhiteSpace(Request.Form[nameof(OperatorsSetup.FPARate1)]))
+                model.FPARate1 = null;
+            if (string.IsNullOrWhiteSpace(Request.Form[nameof(OperatorsSetup.FPARate2)]))
+                model.FPARate2 = null;
+
             if (ModelState.IsValid)
             {
                 _context.Add(model);
@@ -125,6 +132,14 @@ namespace BMSBT.Controllers
         {
             if (id != model.Uid) return NotFound();
 
+            // FPA rates are optional — ignore client/server binding noise for empty values.
+            ModelState.Remove(nameof(OperatorsSetup.FPARate1));
+            ModelState.Remove(nameof(OperatorsSetup.FPARate2));
+            if (string.IsNullOrWhiteSpace(Request.Form[nameof(OperatorsSetup.FPARate1)]))
+                model.FPARate1 = null;
+            if (string.IsNullOrWhiteSpace(Request.Form[nameof(OperatorsSetup.FPARate2)]))
+                model.FPARate2 = null;
+
             if (ModelState.IsValid)
             {
                 try
@@ -145,8 +160,12 @@ namespace BMSBT.Controllers
                     existing.BillingMonth = model.BillingMonth;
                     existing.BillingYear = model.BillingYear;
                     existing.BankName = model.BankName;
+                    existing.ReadingDate = model.ReadingDate;
                     existing.IssueDate = model.IssueDate;
                     existing.DueDate = model.DueDate;
+                    existing.PaidDate = model.PaidDate;
+                    existing.ValidDate = model.ValidDate;
+                    existing.History = model.History;
                     existing.FPARate1 = model.FPARate1;
                     existing.FPAMonth1 = model.FPAMonth1;
                     existing.FPAYEAR1 = model.FPAYEAR1;

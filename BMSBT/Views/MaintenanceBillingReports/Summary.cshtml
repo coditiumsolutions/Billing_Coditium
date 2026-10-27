@@ -1,75 +1,157 @@
 ﻿@model BMSBT.ViewModels.MaintenanceBillingReportViewModel
 @{
-    ViewData["Title"] = "Summary Report";
+    ViewData["Title"] = "Maintenance Billing Summary";
     Layout = "~/Views/Shared/_LayoutMaintenanceBillingReports.cshtml";
     ViewBag.ReportAction = "Summary";
 }
-@functions {
-    static string Amt(double v) => v.ToString("N0");
-}
 
-<h4 class="mb-3 text-secondary">Summary report</h4>
-<p class="text-muted">Overview of maintenance billing for the selected period.</p>
+<style>
+    .summary-page h4.summary-title {
+        color: #000;
+        font-size: 1.75rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+    }
 
-@await Html.PartialAsync("_MaintenanceBillingReportFilters", Model)
+    .summary-page .summary-filters .form-control {
+        min-width: 100%;
+        font-size: 0.95rem;
+        height: calc(1.5em + 0.75rem + 2px);
+    }
 
-@if (Model.HasResults)
-{
-    @await Html.PartialAsync("_MaintenanceBillingReportKpis", Model)
+    .summary-page .summary-filters label {
+        color: #000;
+        font-weight: 600;
+    }
 
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-white border-bottom font-weight-bold">Report sections</div>
-        <div class="card-body p-0">
-            <table class="table table-hover mb-0">
-                <thead class="thead-light">
-                    <tr>
-                        <th>Section</th>
-                        <th>Summary</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><i class="fas fa-money-bill text-muted mr-1"></i> Collections</td>
-                        <td>@Amt(Model.TotalCollected) PKR collected</td>
-                        <td class="text-right">
-                            <a asp-action="Collections" asp-route-billingYear="@Model.BillingYear" asp-route-billingMonth="@Model.BillingMonth" asp-route-load="true" class="btn btn-sm btn-outline-primary">View</a>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-sync text-muted mr-1"></i> Recovery</td>
-                        <td>@Model.RecoveryPercent% recovery (@Amt(Model.TotalCollected) of @Amt(Model.TotalBilledAmount) PKR)</td>
-                        <td class="text-right">
-                            <a asp-action="Recovery" asp-route-billingYear="@Model.BillingYear" asp-route-billingMonth="@Model.BillingMonth" asp-route-load="true" class="btn btn-sm btn-outline-primary">View</a>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-users text-muted mr-1"></i> Customers</td>
-                        <td>@Model.TotalCustomers.ToString("N0") maintenance customers registered</td>
-                        <td class="text-right">
-                            <a asp-action="Customers" asp-route-billingYear="@Model.BillingYear" asp-route-billingMonth="@Model.BillingMonth" asp-route-load="true" class="btn btn-sm btn-outline-primary">View</a>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-file text-muted mr-1"></i> Billing</td>
-                        <td>@Model.TotalBills.ToString("N0") bills â€” @Model.PaidBillsCount paid, @Model.UnpaidBillsCount unpaid</td>
-                        <td class="text-right">
-                            <a asp-action="Billing" asp-route-billingYear="@Model.BillingYear" asp-route-billingMonth="@Model.BillingMonth" asp-route-load="true" class="btn btn-sm btn-outline-primary">View</a>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-user text-muted mr-1"></i> Users</td>
-                        <td>@Model.TotalUsers.ToString("N0") application users</td>
-                        <td class="text-right">
-                            <a asp-action="Users" asp-route-billingYear="@Model.BillingYear" asp-route-billingMonth="@Model.BillingMonth" asp-route-load="true" class="btn btn-sm btn-outline-primary">View</a>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+    .summary-page .summary-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem 2.5rem;
+        max-width: 960px;
+        padding: 0.65rem 0;
+        margin-bottom: 0;
+        border-bottom: 1px solid #adb5bd;
+    }
+
+    .summary-page .summary-meta-item .summary-caption {
+        color: #000;
+        font-weight: 600;
+        font-size: 0.95rem;
+        display: block;
+    }
+
+    .summary-page .summary-meta-item .summary-value {
+        color: #0056b3;
+        font-weight: 700;
+        font-size: 1.15rem;
+    }
+
+    .summary-page .summary-status-block {
+        max-width: 960px;
+        background-color: #f0f4f8;
+        border: 1px solid #dde3ea;
+        border-radius: 6px;
+        padding: 0.75rem 1rem 0.5rem;
+        margin-top: 0.85rem;
+    }
+
+    .summary-page .summary-section-title {
+        color: #0056b3;
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin: 0 0 0.65rem;
+        padding-bottom: 0.45rem;
+        border-bottom: 1px solid #adb5bd;
+    }
+
+    .summary-page .status-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.85rem 1rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #adb5bd;
+    }
+
+    .summary-page .status-cell .summary-caption {
+        color: #000;
+        font-weight: 600;
+        font-size: 0.95rem;
+        display: block;
+        margin-bottom: 0.15rem;
+    }
+
+    .summary-page .status-cell .summary-value {
+        color: #0056b3;
+        font-weight: 700;
+        font-size: 1.2rem;
+    }
+
+    .summary-page .status-cell.status-total {
+        grid-column: 1 / -1;
+        max-width: 220px;
+        margin-top: 0.35rem;
+        padding-top: 0.65rem;
+        border-top: 1px solid #adb5bd;
+        border-bottom: 1px solid #adb5bd;
+        padding-bottom: 0.65rem;
+    }
+
+    @@media (max-width: 767.98px) {
+        .summary-page .status-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+</style>
+
+<div class="summary-page">
+    <h4 class="summary-title">Maintenance Billing Summary</h4>
+
+    <div class="summary-filters">
+        @await Html.PartialAsync("_MaintenanceBillingReportFilters", Model)
     </div>
-}
-else
-{
-    @await Html.PartialAsync("_MaintenanceBillingReportPrompt")
-}
+
+    @if (Model.HasResults)
+    {
+        <div class="summary-meta-row">
+            <div class="summary-meta-item">
+                <span class="summary-caption">Customers</span>
+                <span class="summary-value">@Model.TotalCustomers.ToString("N0")</span>
+            </div>
+            <div class="summary-meta-item">
+                <span class="summary-caption">Bills generated</span>
+                <span class="summary-value">@Model.TotalBills.ToString("N0")</span>
+            </div>
+        </div>
+
+        <div class="summary-status-block">
+            <div class="summary-section-title">Bills by payment status</div>
+            <div class="status-grid">
+                <div class="status-cell">
+                    <span class="summary-caption">Paid</span>
+                    <span class="summary-value">@Model.PaidBillsCount.ToString("N0")</span>
+                </div>
+                <div class="status-cell">
+                    <span class="summary-caption">Paid with surcharge</span>
+                    <span class="summary-value">@Model.PaidWithSurchargeBillsCount.ToString("N0")</span>
+                </div>
+                <div class="status-cell">
+                    <span class="summary-caption">Partially Paid</span>
+                    <span class="summary-value">@Model.PartiallyPaidBillsCount.ToString("N0")</span>
+                </div>
+                <div class="status-cell">
+                    <span class="summary-caption">Unpaid</span>
+                    <span class="summary-value">@Model.UnpaidBillsCount.ToString("N0")</span>
+                </div>
+                <div class="status-cell status-total">
+                    <span class="summary-caption">Total bills</span>
+                    <span class="summary-value">@Model.TotalBills.ToString("N0")</span>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        @await Html.PartialAsync("_MaintenanceBillingReportPrompt")
+    }
+</div>

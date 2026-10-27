@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BMSBT.Services;
 
 /// <summary>
-/// Isolated service for generating maintenance bills into MBill_Comparison only
-/// (not MaintenanceBills). Does not depend on MaintenanceNew controllers or views.
+/// Isolated service for generating maintenance bills into dbo.MaintenanceBills.
+/// Does not depend on MaintenanceNew controllers or views.
 /// </summary>
 public interface IMaintenanceBillInsertService
 {
@@ -365,8 +365,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 : null
         };
 
-        // Generation writes only to MBill_Comparison (not MaintenanceBills).
-        _dbContext.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
+        // Generation writes to MaintenanceBills.
+        _dbContext.MaintenanceBills.Add(bill);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

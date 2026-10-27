@@ -1,6 +1,6 @@
 @model BMSBT.Models.Adjustment
 @{
-    Layout = "~/Views/Shared/_LayoutFine.cshtml";
+    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
     ViewData["Title"] = "Create Discount";
 }
 
@@ -137,7 +137,7 @@
     }
 
     .adj-form-page .adj-text-value:empty::before {
-        content: "â€”";
+        content: "—";
         color: #94a3b8;
         font-weight: 400;
     }
@@ -334,14 +334,14 @@
                 </div>
                 <div class="col-12 col-md-4 adj-col-field">
                     <input type="hidden" asp-for="DiscountEnteredBy" />
-                    <span class="adj-text-value">@(string.IsNullOrWhiteSpace(Model?.DiscountEnteredBy) ? "â€”" : Model.DiscountEnteredBy)</span>
+                    <span class="adj-text-value">@(string.IsNullOrWhiteSpace(Model?.DiscountEnteredBy) ? "—" : Model.DiscountEnteredBy)</span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                     <label class="adj-field-label">Discount Entered Date</label>
                 </div>
                 <div class="col-12 col-md-4 adj-col-field">
                     <input type="hidden" asp-for="DiscountEnteredDate" />
-                    <span class="adj-text-value">@(Model?.DiscountEnteredDate.HasValue == true ? Model.DiscountEnteredDate.Value.ToString("dd-MMM-yyyy") : "â€”")</span>
+                    <span class="adj-text-value">@(Model?.DiscountEnteredDate.HasValue == true ? Model.DiscountEnteredDate.Value.ToString("dd-MMM-yyyy") : "—")</span>
                 </div>
             </div>
 

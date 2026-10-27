@@ -15,7 +15,13 @@
 <nav class="navbar navbar-expand-lg navbar2-top">
     <div class="container-fluid">
         <div class="left-section">
-            <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-topbar btn-topbar-home">Home</a>
+            <a asp-controller="Home" asp-action="Index" class="topbar-nav-link">Home</a>
+            <span class="topbar-nav-sep">|</span>
+            <a asp-controller="EBillU" asp-action="Index" class="topbar-nav-link">E-Billing</a>
+            <span class="topbar-nav-sep">|</span>
+            <a asp-controller="MaintenanceNew" asp-action="Index" class="topbar-nav-link">M-Billing</a>
+            <span class="topbar-nav-sep">|</span>
+            <a asp-controller="AllModules" asp-action="Index" class="topbar-nav-link">All Modules</a>
         </div>
         @if (!string.IsNullOrWhiteSpace(moduleTitle))
         {

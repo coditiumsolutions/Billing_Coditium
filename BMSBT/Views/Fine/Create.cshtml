@@ -2,7 +2,7 @@
 
 @{
     ViewData["Title"] = "Create Fine";
-    Layout = "~/Views/Shared/_LayoutFine.cshtml";
+    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
 }
 
 <style>
@@ -55,7 +55,7 @@
     }
 
     .cm-detail-page .cm-text-value:empty::before {
-        content: "—";
+        content: "�";
         color: #94a3b8;
         font-weight: 400;
     }
@@ -372,7 +372,7 @@
                             <div class="col-12 col-md-4 cm-col-field">
                                 <input asp-for="FineToCharge" id="FineToCharge" type="number" step="1" class="form-control" value="0" readonly />
                                 <span asp-validation-for="FineToCharge" class="text-danger"></span>
-                                <small class="text-muted">Auto: Fine − Waived + Adj</small>
+                                <small class="text-muted">Auto: Fine - Waived + Adj</small>
                             </div>
                         </div>
 

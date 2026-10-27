@@ -541,10 +541,6 @@ namespace BMSBT.BillServices
             _dbContext.MaintenanceBills.Add(newBill);
             _dbContext.SaveChanges();
 
-            // Keep MBill_Comparison in sync (used for Generated / Not Generated checks)
-            _dbContext.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(newBill));
-            _dbContext.SaveChanges();
-
             return newBill;
         }
 

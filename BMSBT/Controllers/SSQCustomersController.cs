@@ -8,6 +8,7 @@ using BMSBT.ViewModels;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using X.PagedList;
 using X.PagedList.Extensions;
 
 namespace BMSBT.Controllers
@@ -533,6 +534,190 @@ namespace BMSBT.Controllers
                 .ToPagedList(pageNumber, CustomerPageSize);
 
             return PartialView("_MCustomersGrid", customers);
+        }
+
+        // GET: SSQCustomers/ECustomerHistory
+        public async Task<IActionResult> ECustomerHistory(string? btNo)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+            {
+                return redirect;
+            }
+
+            return View("CustomerBillHistory", await BuildElectricityBillHistoryAsync(btNo));
+        }
+
+        // GET: SSQCustomers/MCustomerHistory
+        public async Task<IActionResult> MCustomerHistory(string? btNo)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+            {
+                return redirect;
+            }
+
+            return View("CustomerBillHistory", await BuildMaintenanceBillHistoryAsync(btNo));
+        }
+
+        private async Task<CustomerBillHistoryViewModel> BuildElectricityBillHistoryAsync(string? btNo)
+        {
+            var model = new CustomerBillHistoryViewModel
+            {
+                Mode = "E",
+                Title = "E-Customer History",
+                BtNo = btNo?.Trim()
+            };
+
+            if (string.IsNullOrWhiteSpace(model.BtNo))
+            {
+                return model;
+            }
+
+            model.Searched = true;
+            var key = model.BtNo;
+
+            var customer = await _context.CustomersDetails.AsNoTracking()
+                .FirstOrDefaultAsync(c =>
+                    (c.Btno != null && c.Btno == key) ||
+                    (c.BtnoMaintenance != null && c.BtnoMaintenance == key));
+
+            if (customer == null)
+            {
+                model.IsError = true;
+                model.Message = $"No electricity customer found for BT No \"{key}\".";
+                return model;
+            }
+
+            model.CustomerName = customer.CustomerName;
+            model.CustomerNo = customer.CustomerNo;
+            model.Project = customer.Project;
+            model.Sector = customer.Sector;
+            model.Block = customer.Block;
+
+            var btKeys = new[] { customer.Btno, customer.BtnoMaintenance }
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var bills = await _context.ElectricityBills.AsNoTracking()
+                .Where(b => b.Btno != null && btKeys.Contains(b.Btno))
+                .OrderByDescending(b => b.BillingYear)
+                .ThenByDescending(b => b.BillingMonth)
+                .ThenByDescending(b => b.Uid)
+                .ToListAsync();
+
+            model.Bills = bills.Select(b => new CustomerBillHistoryRow
+            {
+                Uid = b.Uid,
+                InvoiceNo = b.InvoiceNo,
+                BillingMonth = b.BillingMonth,
+                BillingYear = b.BillingYear,
+                PaymentStatus = b.PaymentStatus,
+                AmountInDue = b.BillAmountInDueDate ?? b.BillAmount ?? 0,
+                AmountPaid = b.AmountPaid ?? 0,
+                Surcharge = b.BillSurcharge ?? 0,
+                DueDate = b.DueDate,
+                PaymentDate = b.PaymentDate,
+                IssueDate = b.IssueDate
+            }).OrderByDescending(r => ParseBillingYear(r.BillingYear))
+              .ThenByDescending(r => MonthSortIndex(r.BillingMonth))
+              .ToList();
+
+            if (model.Bills.Count == 0)
+            {
+                model.Message = $"Customer found, but no electricity bills exist for BT No \"{key}\".";
+            }
+
+            return model;
+        }
+
+        private async Task<CustomerBillHistoryViewModel> BuildMaintenanceBillHistoryAsync(string? btNo)
+        {
+            var model = new CustomerBillHistoryViewModel
+            {
+                Mode = "M",
+                Title = "M-Customer History",
+                BtNo = btNo?.Trim()
+            };
+
+            if (string.IsNullOrWhiteSpace(model.BtNo))
+            {
+                return model;
+            }
+
+            model.Searched = true;
+            var key = model.BtNo;
+
+            var customer = await _context.CustomersMaintenance.AsNoTracking()
+                .FirstOrDefaultAsync(c =>
+                    (c.BTNo != null && c.BTNo == key) ||
+                    (c.BTNoMaintenance != null && c.BTNoMaintenance == key));
+
+            if (customer == null)
+            {
+                model.IsError = true;
+                model.Message = $"No maintenance customer found for BT No \"{key}\".";
+                return model;
+            }
+
+            model.CustomerName = customer.CustomerName;
+            model.CustomerNo = customer.CustomerNo;
+            model.Project = customer.Project;
+            model.Sector = customer.Sector;
+            model.Block = customer.Block;
+
+            var btKeys = new[] { customer.BTNo, customer.BTNoMaintenance }
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var bills = await _context.MaintenanceBills.AsNoTracking()
+                .Where(b => b.Btno != null && btKeys.Contains(b.Btno))
+                .OrderByDescending(b => b.BillingYear)
+                .ThenByDescending(b => b.Uid)
+                .ToListAsync();
+
+            model.Bills = bills.Select(b => new CustomerBillHistoryRow
+            {
+                Uid = b.Uid,
+                InvoiceNo = b.InvoiceNo,
+                BillingMonth = b.BillingMonth,
+                BillingYear = b.BillingYear,
+                PaymentStatus = b.PaymentStatus,
+                AmountInDue = b.BillAmountInDueDate ?? 0,
+                AmountPaid = b.PaidAmount ?? 0,
+                Surcharge = b.BillSurcharge ?? 0,
+                DueDate = b.DueDate,
+                PaymentDate = b.PaymentDate,
+                IssueDate = b.IssueDate
+            }).OrderByDescending(r => ParseBillingYear(r.BillingYear))
+              .ThenByDescending(r => MonthSortIndex(r.BillingMonth))
+              .ToList();
+
+            if (model.Bills.Count == 0)
+            {
+                model.Message = $"Customer found, but no maintenance bills exist for BT No \"{key}\".";
+            }
+
+            return model;
+        }
+
+        private static int ParseBillingYear(string? year) =>
+            int.TryParse(year?.Trim(), out var y) ? y : 0;
+
+        private static int MonthSortIndex(string? month)
+        {
+            if (string.IsNullOrWhiteSpace(month)) return 0;
+            var names = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
+            for (var i = 0; i < 12; i++)
+            {
+                if (string.Equals(names[i], month.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return i + 1;
+            }
+            return 0;
         }
 
         public async Task<IActionResult> MDetails(int? id)

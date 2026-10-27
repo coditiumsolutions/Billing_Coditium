@@ -53,13 +53,14 @@
 
 <div class="cm-grid-pager d-flex justify-content-center">
     @Html.PagedListPager(Model, page => Url.Action("FilterECustomers", new { page }),
-        new PagedListRenderOptions {
+        new PagedListRenderOptions
+        {
             DisplayLinkToFirstPage = PagedListDisplayMode.Always,
             DisplayLinkToLastPage = PagedListDisplayMode.Always,
             DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
             DisplayLinkToNextPage = PagedListDisplayMode.Always,
-            DisplayPageCountAndCurrentLocation = true,
-            UlElementClasses = new[] { "pagination" },
+            MaximumPageNumbersToDisplay = 5,
+            UlElementClasses = new[] { "pagination", "mb-0" },
             LiElementClasses = new[] { "page-item" },
             PageClasses = new[] { "page-link" }
         })

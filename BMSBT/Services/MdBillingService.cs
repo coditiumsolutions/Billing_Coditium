@@ -271,8 +271,8 @@ public class MdBillingService : IMdBillingService
             InvoiceNo = invoiceNo
         };
 
-        // Generation writes only to MBill_Comparison (not MaintenanceBills).
-        _db.MBillComparisons.Add(MaintenanceBillDuplicateChecker.ToComparisonRow(bill));
+        // Generation writes to MaintenanceBills.
+        _db.MaintenanceBills.Add(bill);
 
         if (previousAdvance > 0)
             await ClearPreviousAdvanceAmountAsync(btNo, prevMonth, prevYear, ct);

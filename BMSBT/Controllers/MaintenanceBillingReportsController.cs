@@ -18,6 +18,13 @@ public class MaintenanceBillingReportsController : Controller
         "July", "August", "September", "October", "November", "December"
     };
 
+    private static readonly string[] ProjectOptionsFixed = { "Mohlanwal", "Orchards" };
+
+    private static readonly string[] BillingYearOptionsFixed =
+    {
+        "2026", "2025", "2024", "2023", "2022"
+    };
+
     public MaintenanceBillingReportsController(BmsbtContext context)
     {
         _dbContext = context;
@@ -32,58 +39,62 @@ public class MaintenanceBillingReportsController : Controller
 
     public IActionResult Index() => RedirectToAction(nameof(Summary));
 
-    public IActionResult Summary(string? billingYear, string? billingMonth, bool load = false)
+    public IActionResult Summary(string? billingYear, string? billingMonth, string? project, bool load = false)
     {
         ViewBag.ActiveReport = "Summary";
-        return View(ResolveReport(billingYear, billingMonth, load, null));
+        if (!load)
+            return View(CreateFilterShell(billingYear, billingMonth, project));
+
+        // Summary UI only needs customer + status counts (skip amount aggregates).
+        return View(BuildSummaryReport(billingYear, billingMonth, project, includeAmounts: false));
     }
 
-    public IActionResult Collections(string? billingYear, string? billingMonth, bool load = false)
+    public IActionResult Collections(string? billingYear, string? billingMonth, string? project, bool load = false)
     {
         ViewBag.ActiveReport = "Collections";
-        return View(ResolveReport(billingYear, billingMonth, load, PopulateCollectionCharts));
+        return View(ResolveReport(billingYear, billingMonth, project, load, PopulateCollectionCharts));
     }
 
-    public IActionResult Recovery(string? billingYear, string? billingMonth, bool load = false)
+    public IActionResult Recovery(string? billingYear, string? billingMonth, string? project, bool load = false)
     {
         ViewBag.ActiveReport = "Recovery";
-        return View(ResolveReport(billingYear, billingMonth, load, PopulateRecoveryCharts));
+        return View(ResolveReport(billingYear, billingMonth, project, load, PopulateRecoveryCharts));
     }
 
-    public IActionResult Customers(string? billingYear, string? billingMonth, bool load = false)
+    public IActionResult Customers(string? billingYear, string? billingMonth, string? project, bool load = false)
     {
         ViewBag.ActiveReport = "Customers";
-        return View(ResolveReport(billingYear, billingMonth, load, (vm, _, _) => PopulateCustomerCharts(vm)));
+        return View(ResolveReport(billingYear, billingMonth, project, load, (vm, _, _, _) => PopulateCustomerCharts(vm)));
     }
 
-    public IActionResult Billing(string? billingYear, string? billingMonth, bool load = false)
+    public IActionResult Billing(string? billingYear, string? billingMonth, string? project, bool load = false)
     {
         ViewBag.ActiveReport = "Billing";
-        return View(ResolveReport(billingYear, billingMonth, load, PopulateBillingCharts));
+        return View(ResolveReport(billingYear, billingMonth, project, load, PopulateBillingCharts));
     }
 
-    public IActionResult Users(string? billingYear, string? billingMonth, bool load = false)
+    public IActionResult Users(string? billingYear, string? billingMonth, string? project, bool load = false)
     {
         ViewBag.ActiveReport = "Users";
-        return View(ResolveReport(billingYear, billingMonth, load, (vm, _, _) => PopulateUserCharts(vm)));
+        return View(ResolveReport(billingYear, billingMonth, project, load, (vm, _, _, _) => PopulateUserCharts(vm)));
     }
 
     private MaintenanceBillingReportViewModel ResolveReport(
         string? billingYear,
         string? billingMonth,
+        string? project,
         bool load,
-        Action<MaintenanceBillingReportViewModel, string?, string?>? populateCharts)
+        Action<MaintenanceBillingReportViewModel, string?, string?, string?>? populateCharts)
     {
         if (!load)
-            return CreateFilterShell(billingYear, billingMonth);
+            return CreateFilterShell(billingYear, billingMonth, project);
 
-        var vm = BuildReportContext(billingYear, billingMonth);
-        vm.HasResults = true;
-        populateCharts?.Invoke(vm, billingYear, billingMonth);
+        var vm = BuildSummaryReport(billingYear, billingMonth, project, includeAmounts: true);
+        populateCharts?.Invoke(vm, billingYear, billingMonth, project);
         return vm;
     }
 
-    private MaintenanceBillingReportViewModel CreateFilterShell(string? billingYear, string? billingMonth)
+    private MaintenanceBillingReportViewModel CreateFilterShell(string? billingYear, string? billingMonth, string? project)
     {
         var yearOptions = GetBillingYearOptions();
         var year = string.IsNullOrWhiteSpace(billingYear)
@@ -91,25 +102,30 @@ public class MaintenanceBillingReportsController : Controller
             : billingYear.Trim();
         if (!yearOptions.Contains(year))
         {
+            yearOptions = yearOptions.ToList();
             yearOptions.Insert(0, year);
             yearOptions = yearOptions.Distinct()
                 .OrderByDescending(y => int.TryParse(y, out var n) ? n : 0).ToList();
         }
-
-        var monthNormalized = NormalizeBillingMonth(billingMonth);
 
         return new MaintenanceBillingReportViewModel
         {
             HasResults = false,
             BillingYear = year,
-            BillingMonth = monthNormalized,
+            BillingMonth = NormalizeBillingMonth(billingMonth),
+            Project = NormalizeProject(project),
             ScopeLabel = "Select filters and click Load Report",
             YearOptions = yearOptions,
-            MonthOptions = MonthNames.ToList()
+            MonthOptions = MonthNames.ToList(),
+            ProjectOptions = ProjectOptionsFixed.ToList()
         };
     }
 
-    private MaintenanceBillingReportViewModel BuildReportContext(string? billingYear, string? billingMonth)
+    /// <summary>
+    /// Fast path: aggregates status counts in SQL instead of loading all bill rows.
+    /// </summary>
+    private MaintenanceBillingReportViewModel BuildSummaryReport(
+        string? billingYear, string? billingMonth, string? project, bool includeAmounts)
     {
         var yearOptions = GetBillingYearOptions();
         var year = string.IsNullOrWhiteSpace(billingYear)
@@ -117,66 +133,137 @@ public class MaintenanceBillingReportsController : Controller
             : billingYear.Trim();
         if (!yearOptions.Contains(year))
         {
+            yearOptions = yearOptions.ToList();
             yearOptions.Insert(0, year);
             yearOptions = yearOptions.Distinct()
                 .OrderByDescending(y => int.TryParse(y, out var n) ? n : 0).ToList();
         }
 
         var monthNormalized = NormalizeBillingMonth(billingMonth);
+        var projectNormalized = NormalizeProject(project);
 
-        var billsYear = _dbContext.MaintenanceBills
-            .AsNoTracking()
-            .Where(b => b.BillingYear == year)
+        var customerQuery = _dbContext.CustomersMaintenance.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrEmpty(projectNormalized))
+        {
+            customerQuery = customerQuery.Where(c => c.Project == projectNormalized);
+        }
+
+        var billsQuery = BuildBillsQuery(year, monthNormalized, projectNormalized);
+
+        // Aggregate count + billed/collected amounts per PaymentStatus in SQL (~few rows).
+        var statusGroups = billsQuery
+            .GroupBy(b => b.PaymentStatus)
+            .Select(g => new
+            {
+                Status = g.Key,
+                Count = g.Count(),
+                Billed = g.Sum(b => (double)(b.BillAmountInDueDate ?? 0)),
+                Collected = g.Sum(b => (double)(b.PaidAmount ?? 0))
+            })
             .ToList();
 
-        var billsScoped = string.IsNullOrEmpty(monthNormalized)
-            ? billsYear
-            : billsYear.Where(b => MonthEquals(b.BillingMonth, monthNormalized)).ToList();
+        var totalBills = statusGroups.Sum(x => x.Count);
+        var paid = statusGroups.Where(x => IsPaidStatus(x.Status)).Sum(x => x.Count);
+        var surcharge = statusGroups.Where(x => IsSurchargeStatus(x.Status)).Sum(x => x.Count);
+        var partial = statusGroups.Where(x => IsPartialStatus(x.Status)).Sum(x => x.Count);
+        var unpaid = statusGroups.Where(x => IsUnpaidStatus(x.Status)).Sum(x => x.Count);
+        var generated = statusGroups.Where(x => IsGeneratedStatus(x.Status)).Sum(x => x.Count);
 
-        var totalBilled = billsScoped.Sum(b => (double)(b.BillAmountInDueDate ?? 0));
-        var totalCollected = billsScoped
-            .Where(HasCollectedPayment)
-            .Sum(b => (double)(b.PaidAmount ?? b.BillAmountInDueDate ?? 0));
-        var totalOutstanding = billsScoped
-            .Where(b => IsUnpaidStatus(b.PaymentStatus))
-            .Sum(b => (double)(b.BillAmountInDueDate ?? 0));
+        var paidBilled = statusGroups.Where(x => IsPaidStatus(x.Status)).Sum(x => x.Billed);
+        var surchargeBilled = statusGroups.Where(x => IsSurchargeStatus(x.Status)).Sum(x => x.Billed);
+        var partialBilled = statusGroups.Where(x => IsPartialStatus(x.Status)).Sum(x => x.Billed);
+        var unpaidBilled = statusGroups.Where(x => IsUnpaidStatus(x.Status)).Sum(x => x.Billed);
 
-        var recovery = totalBilled > 0
-            ? Math.Round(totalCollected / totalBilled * 100, 1)
-            : 0;
+        var paidCollected = statusGroups.Where(x => IsPaidStatus(x.Status)).Sum(x => x.Collected);
+        var surchargeCollected = statusGroups.Where(x => IsSurchargeStatus(x.Status)).Sum(x => x.Collected);
+        var partialCollected = statusGroups.Where(x => IsPartialStatus(x.Status)).Sum(x => x.Collected);
+        var unpaidCollected = statusGroups.Where(x => IsUnpaidStatus(x.Status)).Sum(x => x.Collected);
+
+        double totalBilled = 0, totalCollected = 0, totalOutstanding = 0, recovery = 0;
+        if (includeAmounts)
+        {
+            totalBilled = statusGroups.Sum(x => x.Billed);
+            totalCollected = paidCollected + surchargeCollected + partialCollected;
+            totalOutstanding = unpaidBilled;
+            recovery = totalBilled > 0
+                ? Math.Round(totalCollected / totalBilled * 100, 1)
+                : 0;
+        }
+
+        var scopeParts = new List<string>();
+        if (!string.IsNullOrEmpty(projectNormalized))
+            scopeParts.Add(projectNormalized);
+        scopeParts.Add(string.IsNullOrEmpty(monthNormalized)
+            ? $"All months in {year}"
+            : $"{monthNormalized} {year}");
 
         return new MaintenanceBillingReportViewModel
         {
             HasResults = true,
             BillingYear = year,
             BillingMonth = monthNormalized,
-            ScopeLabel = string.IsNullOrEmpty(monthNormalized)
-                ? $"All months in {year}"
-                : $"{monthNormalized} {year}",
+            Project = projectNormalized,
+            ScopeLabel = string.Join(" · ", scopeParts),
             YearOptions = yearOptions,
             MonthOptions = MonthNames.ToList(),
-            TotalCustomers = _dbContext.CustomersMaintenance.AsNoTracking().Count(),
-            TotalBills = billsScoped.Count,
+            ProjectOptions = ProjectOptionsFixed.ToList(),
+            TotalCustomers = customerQuery.Count(),
+            TotalBills = totalBills,
+            GeneratedBillsCount = generated,
+            PaidBillsCount = paid,
+            PaidWithSurchargeBillsCount = surcharge,
+            PartiallyPaidBillsCount = partial,
+            UnpaidBillsCount = unpaid,
             TotalBilledAmount = totalBilled,
             TotalCollected = totalCollected,
             TotalOutstanding = totalOutstanding,
             RecoveryPercent = recovery,
-            TotalUsers = _dbContext.Users.AsNoTracking().Count(),
-            PaidBillsCount = billsScoped.Count(b => HasCollectedPayment(b)),
-            UnpaidBillsCount = billsScoped.Count(b => IsUnpaidStatus(b.PaymentStatus))
+            TotalUsers = 0,
+            PaidBilledAmount = paidBilled,
+            PaidWithSurchargeBilledAmount = surchargeBilled,
+            PartiallyPaidBilledAmount = partialBilled,
+            UnpaidBilledAmount = unpaidBilled,
+            PaidCollectedAmount = paidCollected,
+            PaidWithSurchargeCollectedAmount = surchargeCollected,
+            PartiallyPaidCollectedAmount = partialCollected,
+            UnpaidCollectedAmount = unpaidCollected
         };
     }
 
-    private void PopulateCollectionCharts(MaintenanceBillingReportViewModel vm, string? billingYear, string? billingMonth)
+    private IQueryable<MaintenanceBill> BuildBillsQuery(string year, string? monthNormalized, string? projectNormalized)
+    {
+        var bills = _dbContext.MaintenanceBills.AsNoTracking()
+            .Where(b => b.BillingYear == year);
+
+        if (!string.IsNullOrEmpty(monthNormalized))
+            bills = bills.Where(b => b.BillingMonth == monthNormalized);
+
+        if (!string.IsNullOrEmpty(projectNormalized))
+        {
+            // Server-side join — avoids loading tens of thousands of BTNos into memory.
+            bills =
+                from b in bills
+                join c in _dbContext.CustomersMaintenance.AsNoTracking()
+                    on b.Btno equals c.BTNo
+                where c.Project == projectNormalized
+                select b;
+        }
+
+        return bills;
+    }
+
+    private void PopulateCollectionCharts(
+        MaintenanceBillingReportViewModel vm, string? billingYear, string? billingMonth, string? project)
     {
         var year = vm.BillingYear;
-        var billsYear = _dbContext.MaintenanceBills.AsNoTracking()
-            .Where(b => b.BillingYear == year).ToList();
+        var rows = BuildBillsQuery(year, null, vm.Project)
+            .Select(b => new { b.BillingMonth, b.PaymentStatus, Due = b.BillAmountInDueDate ?? 0, Paid = b.PaidAmount ?? b.BillAmountInDueDate ?? 0 })
+            .ToList();
 
         ViewBag.Chart1Labels = MonthNames.ToList();
         ViewBag.Chart1Values = MonthNames.Select(m =>
-            billsYear.Where(b => b.BillingMonth == m && HasCollectedPayment(b))
-                .Sum(b => (double)(b.PaidAmount ?? b.BillAmountInDueDate ?? 0))).ToList();
+            rows.Where(b => MonthEquals(b.BillingMonth, m) && HasCollectedPaymentStatus(b.PaymentStatus))
+                .Sum(b => (double)b.Paid)).ToList();
         ViewBag.Chart1DatasetLabel = "Amount (PKR)";
 
         ViewBag.Chart2Labels = new List<string> { "Collected", "Outstanding" };
@@ -184,19 +271,21 @@ public class MaintenanceBillingReportsController : Controller
         ViewBag.Chart2DatasetLabel = "Amount (PKR)";
     }
 
-    private void PopulateRecoveryCharts(MaintenanceBillingReportViewModel vm, string? billingYear, string? billingMonth)
+    private void PopulateRecoveryCharts(
+        MaintenanceBillingReportViewModel vm, string? billingYear, string? billingMonth, string? project)
     {
         var year = vm.BillingYear;
-        var billsYear = _dbContext.MaintenanceBills.AsNoTracking()
-            .Where(b => b.BillingYear == year).ToList();
+        var rows = BuildBillsQuery(year, null, vm.Project)
+            .Select(b => new { b.BillingMonth, b.PaymentStatus, Due = b.BillAmountInDueDate ?? 0, Paid = b.PaidAmount ?? b.BillAmountInDueDate ?? 0 })
+            .ToList();
 
         ViewBag.Chart1Labels = MonthNames.ToList();
         ViewBag.Chart1Values = MonthNames.Select(m =>
         {
-            var inMonth = billsYear.Where(b => b.BillingMonth == m).ToList();
-            var billed = inMonth.Sum(b => (double)(b.BillAmountInDueDate ?? 0));
-            var collected = inMonth.Where(HasCollectedPayment)
-                .Sum(b => (double)(b.PaidAmount ?? b.BillAmountInDueDate ?? 0));
+            var inMonth = rows.Where(b => MonthEquals(b.BillingMonth, m)).ToList();
+            var billed = inMonth.Sum(b => (double)b.Due);
+            var collected = inMonth.Where(b => HasCollectedPaymentStatus(b.PaymentStatus))
+                .Sum(b => (double)b.Paid);
             return billed > 0 ? Math.Round(collected / billed * 100, 1) : 0;
         }).ToList();
         ViewBag.Chart1DatasetLabel = "Recovery %";
@@ -208,9 +297,13 @@ public class MaintenanceBillingReportsController : Controller
 
     private void PopulateCustomerCharts(MaintenanceBillingReportViewModel vm)
     {
-        var byProject = _dbContext.CustomersMaintenance.AsNoTracking()
-            .Where(c => !string.IsNullOrWhiteSpace(c.Project))
-            .GroupBy(c => c.Project.Trim())
+        var query = _dbContext.CustomersMaintenance.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrEmpty(vm.Project))
+            query = query.Where(c => c.Project == vm.Project);
+
+        var byProject = query
+            .Where(c => c.Project != null && c.Project != "")
+            .GroupBy(c => c.Project!)
             .Select(g => new { Label = g.Key, Count = g.Count() })
             .OrderBy(x => x.Label)
             .Take(12)
@@ -220,7 +313,7 @@ public class MaintenanceBillingReportsController : Controller
         ViewBag.Chart1Values = byProject.Select(x => (double)x.Count).ToList();
         ViewBag.Chart1DatasetLabel = "Customers";
 
-        var byBlock = _dbContext.CustomersMaintenance.AsNoTracking()
+        var byBlock = query
             .GroupBy(c => c.Block)
             .Select(g => new { Label = g.Key, Count = g.Count() })
             .OrderByDescending(x => x.Count)
@@ -232,30 +325,29 @@ public class MaintenanceBillingReportsController : Controller
         ViewBag.Chart2DatasetLabel = "Customers";
     }
 
-    private void PopulateBillingCharts(MaintenanceBillingReportViewModel vm, string? billingYear, string? billingMonth)
+    private void PopulateBillingCharts(
+        MaintenanceBillingReportViewModel vm, string? billingYear, string? billingMonth, string? project)
     {
         var year = vm.BillingYear;
-        var monthNormalized = vm.BillingMonth;
-        var billsYear = _dbContext.MaintenanceBills.AsNoTracking()
-            .Where(b => b.BillingYear == year).ToList();
+        var monthCounts = BuildBillsQuery(year, null, vm.Project)
+            .GroupBy(b => b.BillingMonth)
+            .Select(g => new { Month = g.Key, Count = g.Count() })
+            .ToList();
 
         ViewBag.Chart1Labels = MonthNames.ToList();
         ViewBag.Chart1Values = MonthNames
-            .Select(m => (double)billsYear.Count(b => b.BillingMonth == m)).ToList();
+            .Select(m => (double)(monthCounts.FirstOrDefault(x => MonthEquals(x.Month, m))?.Count ?? 0))
+            .ToList();
         ViewBag.Chart1DatasetLabel = "Bill count";
-
-        var billsScoped = string.IsNullOrEmpty(monthNormalized)
-            ? billsYear
-            : billsYear.Where(b => MonthEquals(b.BillingMonth, monthNormalized)).ToList();
 
         ViewBag.Chart2Labels = new List<string>
             { "Paid", "Paid w/ surcharge", "Partially paid", "Unpaid" };
         ViewBag.Chart2Values = new List<double>
         {
-            billsScoped.Count(b => IsPaidStatus(b.PaymentStatus)),
-            billsScoped.Count(b => IsSurchargeStatus(b.PaymentStatus)),
-            billsScoped.Count(b => IsPartialStatus(b.PaymentStatus)),
-            billsScoped.Count(b => IsUnpaidStatus(b.PaymentStatus))
+            vm.PaidBillsCount,
+            vm.PaidWithSurchargeBillsCount,
+            vm.PartiallyPaidBillsCount,
+            vm.UnpaidBillsCount
         };
         ViewBag.Chart2DatasetLabel = "Bill count";
     }
@@ -267,6 +359,8 @@ public class MaintenanceBillingReportsController : Controller
             .Select(g => new { Role = g.Key, Count = g.Count() })
             .OrderByDescending(x => x.Count)
             .ToList();
+
+        vm.TotalUsers = roleGroups.Sum(x => x.Count);
 
         ViewBag.Chart1Labels = roleGroups.Select(x => x.Role).ToList();
         ViewBag.Chart1Values = roleGroups.Select(x => (double)x.Count).ToList();
@@ -280,8 +374,14 @@ public class MaintenanceBillingReportsController : Controller
         ViewBag.Chart2DatasetLabel = "Users";
     }
 
-    private static bool HasCollectedPayment(MaintenanceBill b) =>
-        IsPaidStatus(b.PaymentStatus) || IsSurchargeStatus(b.PaymentStatus) || IsPartialStatus(b.PaymentStatus);
+    private static bool HasCollectedPaymentStatus(string? s) =>
+        IsPaidStatus(s) || IsSurchargeStatus(s) || IsPartialStatus(s);
+
+    private static bool IsGeneratedStatus(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return false;
+        return string.Equals(s.Trim(), "generated", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool IsPaidStatus(string? s)
     {
@@ -294,7 +394,6 @@ public class MaintenanceBillingReportsController : Controller
         if (string.IsNullOrEmpty(s)) return false;
         var t = s.Trim();
         return t.Equals("paid with surcharge", StringComparison.OrdinalIgnoreCase)
-               || t.Equals("Paid with Surcharge", StringComparison.OrdinalIgnoreCase)
                || t.Equals("PaidWithSurcharge", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -311,37 +410,24 @@ public class MaintenanceBillingReportsController : Controller
     {
         if (string.IsNullOrEmpty(s)) return true;
         var t = s.Trim();
-        return t.Equals("unpaid", StringComparison.OrdinalIgnoreCase)
-               || t.Equals("Unpaid", StringComparison.OrdinalIgnoreCase);
+        return t.Equals("unpaid", StringComparison.OrdinalIgnoreCase);
     }
 
-    private List<string> GetBillingYearOptions()
-    {
-        var raw = _dbContext.MaintenanceBills.AsNoTracking()
-            .Where(b => !string.IsNullOrWhiteSpace(b.BillingYear))
-            .Select(b => b.BillingYear!.Trim())
-            .Distinct()
-            .ToList();
-
-        var ordered = raw
-            .Select(y => new { Y = y, N = int.TryParse(y, out var n) ? n : int.MinValue })
-            .Where(x => x.N != int.MinValue)
-            .OrderByDescending(x => x.N)
-            .Select(x => x.Y)
-            .ToList();
-
-        var cy = DateTime.Now.Year.ToString();
-        if (!ordered.Contains(cy))
-            ordered.Insert(0, cy);
-
-        return ordered.Count > 0 ? ordered : new List<string> { cy };
-    }
+    private static List<string> GetBillingYearOptions() =>
+        BillingYearOptionsFixed.ToList();
 
     private static string? NormalizeBillingMonth(string? billingMonth)
     {
         if (string.IsNullOrWhiteSpace(billingMonth)) return null;
         return MonthNames.FirstOrDefault(m =>
             string.Equals(m, billingMonth.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? NormalizeProject(string? project)
+    {
+        if (string.IsNullOrWhiteSpace(project)) return null;
+        return ProjectOptionsFixed.FirstOrDefault(p =>
+            string.Equals(p, project.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool MonthEquals(string? dbMonth, string canonicalMonth)

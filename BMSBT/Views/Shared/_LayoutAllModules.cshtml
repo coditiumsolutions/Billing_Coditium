@@ -15,7 +15,10 @@
 
     <style>
         .sidebar {
-            position: absolute; /* Allow normal scrolling behavior */
+            position: absolute;
+            min-height: 100vh;
+            height: auto !important;
+            background-color: #00203FFF;
         }
 
         .sidebar-home-logo {
@@ -25,10 +28,36 @@
             height: auto;
             margin: 0 auto 12px auto;
         }
-a {
+
+        .sidebar h4 {
+            color: #DAA03D !important;
+            font-size: 1.15rem !important;
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar ul li a,
+        .sidebar > ul > li > a,
+        .sidebar > ul > li > .nav-link {
+            font-size: 14px !important;
+            padding: 7px 10px;
+            color: #fff !important;
+        }
+
+        .sidebar ul li a:hover,
+        .sidebar > ul > li > a:hover,
+        .sidebar > ul > li > .nav-link:hover {
+            color: #fff !important;
+        }
+
+        .sidebar ul li a i {
+            font-size: 13px !important;
+            /* Keep icon color from inline styles (yellowgreen) */
+        }
+
+        a {
             text-decoration: none !important;
         }
-</style>
+    </style>
 </head>
 <body>
 
@@ -39,48 +68,49 @@ a {
 
             <div class="col-md-3 col-lg-2 p-3 sidebar">
                 <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
+                <h4>Modules</h4>
 
                 <ul class="nav flex-column">
                     <li>
-                        <a asp-controller="AllModules" asp-action="Index">
-                            <i class="fas fa-home" style="color: yellowgreen; font-size: 14px;"></i>
-                            Home
-                        </a>
-                    </li>
-                    <li>
                         <a asp-controller="Fine" asp-action="Index">
-                            <i class="fas fa-gavel" style="color: yellowgreen; font-size: 14px;"></i>
-                            All Charges
+                            <i class="fas fa-gavel" style="color: yellowgreen;"></i>
+                            Fines
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Logs" asp-action="Index">
-                            <i class="fas fa-clipboard-list" style="color: yellowgreen; font-size: 14px;"></i>
-                            Logs
+                        <a asp-controller="Discount" asp-action="Index">
+                            <i class="fas fa-sliders-h" style="color: yellowgreen;"></i>
+                            Discounts
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="UsersManagement" asp-action="Index">
-                            <i class="fas fa-edit" style="color: yellowgreen; font-size: 14px;"></i>
-                            All Users
+                        <a asp-controller="AdditionalCharges" asp-action="Index">
+                            <i class="fas fa-plus-circle" style="color: yellowgreen;"></i>
+                            Additionals
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Configs" asp-action="AllConfigs">
-                            <i class="fas fa-table" style="color: yellowgreen; font-size: 14px;"></i>
-                            Configurations
+                        <a asp-controller="MaintenanceBill" asp-action="MaintTariff">
+                            <i class="fas fa-tags" style="color: yellowgreen;"></i>
+                            Tariff
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Setup" asp-action="Index">
-                            <i class="fas fa-cog" style="color: yellowgreen; font-size: 14px;"></i>
-                            Setup
+                        <a asp-controller="Configs" asp-action="Index">
+                            <i class="fas fa-cog" style="color: yellowgreen;"></i>
+                            All Setups
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="HistoryLogs" asp-action="Index">
-                            <i class="fas fa-history" style="color: yellowgreen; font-size: 14px;"></i>
-                            History/Logs
+                        <a asp-controller="Audit" asp-action="AuditLogs">
+                            <i class="fas fa-clipboard-list" style="color: yellowgreen;"></i>
+                            Audit Logs
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="MaintenanceBillingReports" asp-action="Summary">
+                            <i class="fas fa-chart-pie" style="color: yellowgreen;"></i>
+                            Reports
                         </a>
                     </li>
                 </ul>

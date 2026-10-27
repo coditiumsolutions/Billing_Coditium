@@ -2,14 +2,15 @@
 @{
     var reportAction = ViewBag.ReportAction as string ?? "Summary";
     var selMonth = Model.BillingMonth ?? "";
+    var selProject = Model.Project ?? "";
 }
 <form method="get" asp-controller="MaintenanceBillingReports" asp-action="@reportAction" class="card mb-3 border-0 shadow-sm">
     <input type="hidden" name="load" value="true" />
     <div class="card-body py-3">
         <div class="form-row align-items-end">
-            <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+            <div class="col-lg-3 col-md-4 col-sm-6 mb-2 mb-md-0">
                 <label for="billingYearReport" class="small text-muted d-block mb-1">Billing year</label>
-                <select id="billingYearReport" name="billingYear" class="form-control form-control-sm">
+                <select id="billingYearReport" name="billingYear" class="form-control">
                     @foreach (var y in Model.YearOptions)
                     {
                         if (y == Model.BillingYear)
@@ -23,9 +24,9 @@
                     }
                 </select>
             </div>
-            <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+            <div class="col-lg-3 col-md-4 col-sm-6 mb-2 mb-md-0">
                 <label for="billingMonthReport" class="small text-muted d-block mb-1">Billing month</label>
-                <select id="billingMonthReport" name="billingMonth" class="form-control form-control-sm">
+                <select id="billingMonthReport" name="billingMonth" class="form-control">
                     @if (string.IsNullOrEmpty(selMonth))
                     {
                         <option value="" selected>All months</option>
@@ -47,8 +48,32 @@
                     }
                 </select>
             </div>
-            <div class="col-md-auto col-sm-12">
-                <button type="submit" class="btn btn-primary btn-sm">Load Report</button>
+            <div class="col-lg-3 col-md-4 col-sm-6 mb-2 mb-md-0">
+                <label for="projectReport" class="small text-muted d-block mb-1">Project</label>
+                <select id="projectReport" name="project" class="form-control">
+                    @if (string.IsNullOrEmpty(selProject))
+                    {
+                        <option value="" selected>-- Select Project --</option>
+                    }
+                    else
+                    {
+                        <option value="">-- Select Project --</option>
+                    }
+                    @foreach (var p in Model.ProjectOptions)
+                    {
+                        if (string.Equals(p, selProject, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <option value="@p" selected>@p</option>
+                        }
+                        else
+                        {
+                            <option value="@p">@p</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-lg-auto col-md-12 col-sm-12 mt-2 mt-lg-0">
+                <button type="submit" class="btn btn-primary">Load Report</button>
             </div>
         </div>
         @if (Model.HasResults)
@@ -57,6 +82,3 @@
         }
     </div>
 </form>
-
-
-

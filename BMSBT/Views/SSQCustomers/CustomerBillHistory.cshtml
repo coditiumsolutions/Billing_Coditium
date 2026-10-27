@@ -1,0 +1,215 @@
+@model BMSBT.ViewModels.CustomerBillHistoryViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    Layout = "_LayoutSSQCustomers";
+    var isElectricity = string.Equals(Model.Mode, "E", StringComparison.OrdinalIgnoreCase);
+    var formAction = isElectricity ? "ECustomerHistory" : "MCustomerHistory";
+}
+
+<style>
+    .hist-page .hist-title {
+        color: #000;
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+    }
+
+    .hist-page .hist-search-card {
+        border: 1px solid #dde3ea;
+        border-radius: 8px;
+        background: #f8fafc;
+        padding: 1rem 1.15rem;
+        margin-bottom: 1rem;
+    }
+
+    .hist-page .hist-search-card label {
+        color: #000;
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+
+    .hist-page .hist-table-wrap {
+        border: 1px solid #dde3ea;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #fff;
+    }
+
+    .hist-page .hist-table {
+        margin-bottom: 0;
+        font-size: 0.9rem;
+    }
+
+    .hist-page .hist-table thead th {
+        background: #00203F;
+        color: #fff;
+        border: none;
+        font-weight: 600;
+        white-space: nowrap;
+        padding: 0.65rem 0.75rem;
+    }
+
+    .hist-page .hist-table tbody td {
+        border-top: none;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0.55rem 0.75rem;
+        vertical-align: middle;
+        color: #1e293b;
+    }
+
+    .hist-page .hist-table tbody tr:hover {
+        background: #f1f5f9;
+    }
+
+    .hist-page .amt {
+        text-align: right;
+        font-weight: 600;
+        color: #0056b3;
+        white-space: nowrap;
+    }
+
+    .hist-page .status-pill {
+        display: inline-block;
+        padding: 0.15rem 0.55rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .hist-page .status-paid { background: #dcfce7; color: #166534; }
+    .hist-page .status-unpaid { background: #fee2e2; color: #991b1b; }
+    .hist-page .status-partial { background: #fef3c7; color: #92400e; }
+    .hist-page .status-surcharge { background: #e0e7ff; color: #3730a3; }
+    .hist-page .status-other { background: #e2e8f0; color: #334155; }
+
+    .hist-page .hist-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 1.75rem;
+        padding: 0.75rem 1rem;
+        background: #f0f4f8;
+        border-bottom: 1px solid #dde3ea;
+    }
+
+    .hist-page .hist-summary .caption {
+        color: #000;
+        font-size: 0.8rem;
+        font-weight: 600;
+        display: block;
+    }
+
+    .hist-page .hist-summary .value {
+        color: #0056b3;
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+    }
+
+    .btn-theme:hover {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+</style>
+
+@{
+    string StatusClass(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return "status-other";
+        var s = status.Trim().ToLowerInvariant();
+        if (s == "paid") return "status-paid";
+        if (s.Contains("surcharge")) return "status-surcharge";
+        if (s.Contains("partial")) return "status-partial";
+        if (s == "unpaid") return "status-unpaid";
+        return "status-other";
+    }
+}
+
+<div class="hist-page">
+    <h4 class="hist-title">@Model.Title</h4>
+
+    <div class="hist-search-card">
+        <form method="get" asp-action="@formAction" asp-controller="SSQCustomers" class="form-row align-items-end">
+            <div class="col-md-4 col-sm-8 mb-2 mb-md-0">
+                <label for="btNo">BT No</label>
+                <input type="text"
+                       id="btNo"
+                       name="btNo"
+                       value="@Model.BtNo"
+                       class="form-control"
+                       placeholder="Enter BT No"
+                       autofocus
+                       required />
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-theme">
+                    <i class="fas fa-search mr-1"></i> Search Bills
+                </button>
+            </div>
+        </form>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Message))
+    {
+        <div class="alert @(Model.IsError ? "alert-danger" : "alert-info")">@Model.Message</div>
+    }
+
+    @if (Model.Bills.Count > 0)
+    {
+        var totalDue = Model.Bills.Sum(b => b.AmountInDue);
+        var customerName = Model.CustomerName ?? "—";
+        var displayBtNo = Model.BtNo ?? "—";
+
+        <div class="hist-table-wrap">
+            <div class="hist-summary">
+                <div>
+                    <span class="caption">Total bills</span>
+                    <span class="value">@Model.Bills.Count.ToString("N0")</span>
+                </div>
+                <div>
+                    <span class="caption">Total amount in due (PKR)</span>
+                    <span class="value">@totalDue.ToString("N0")</span>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table hist-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Customer Name</th>
+                            <th>BTNo</th>
+                            <th>Month Year</th>
+                            <th>Due Date</th>
+                            <th class="text-right">Amount In Due</th>
+                            <th>Payment Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var bill in Model.Bills)
+                        {
+                            var monthYear = $"{bill.BillingMonth ?? ""} {bill.BillingYear ?? ""}".Trim();
+                            <tr>
+                                <td>@customerName</td>
+                                <td>@displayBtNo</td>
+                                <td>@(string.IsNullOrWhiteSpace(monthYear) ? "—" : monthYear)</td>
+                                <td>@(bill.DueDate?.ToString("dd-MMM-yyyy") ?? "—")</td>
+                                <td class="amt">@bill.AmountInDue.ToString("N0")</td>
+                                <td>
+                                    <span class="status-pill @StatusClass(bill.PaymentStatus)">
+                                        @(string.IsNullOrWhiteSpace(bill.PaymentStatus) ? "—" : bill.PaymentStatus)
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

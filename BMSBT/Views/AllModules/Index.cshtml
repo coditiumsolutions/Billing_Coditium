@@ -46,13 +46,13 @@
         font-size: 1.35rem;
     }
 
-    .module-icon.adjustments { background: linear-gradient(135deg, #1f6feb, #0d47a1); }
-    .module-icon.fine { background: linear-gradient(135deg, #dc3545, #a71d2a); }
-    .module-icon.activities { background: linear-gradient(135deg, #17a2b8, #117a8b); }
-    .module-icon.users { background: linear-gradient(135deg, #f0ad4e, #d48806); }
-    .module-icon.configs { background: linear-gradient(135deg, #3d5a80, #1b3a57); }
-    .module-icon.setup { background: linear-gradient(135deg, #142141, #0d1733); }
-    .module-icon.history { background: linear-gradient(135deg, #28a745, #1e7e34); }
+    .module-icon.fines { background: linear-gradient(135deg, #dc3545, #a71d2a); }
+    .module-icon.discounts { background: linear-gradient(135deg, #1f6feb, #0d47a1); }
+    .module-icon.additionals { background: linear-gradient(135deg, #f0ad4e, #d48806); }
+    .module-icon.tariff { background: linear-gradient(135deg, #6f42c1, #4a2c8a); }
+    .module-icon.setups { background: linear-gradient(135deg, #142141, #0d1733); }
+    .module-icon.audit { background: linear-gradient(135deg, #17a2b8, #117a8b); }
+    .module-icon.reports { background: linear-gradient(135deg, #28a745, #1e7e34); }
 
     .module-title {
         color: #142141;
@@ -96,7 +96,20 @@
     <div class="row">
         <div class="col-md-4 mb-4">
             <div class="module-card">
-                <div class="module-icon adjustments">
+                <div class="module-icon fines">
+                    <i class="fas fa-gavel"></i>
+                </div>
+                <h5 class="module-title">Fines</h5>
+                <p class="module-desc">Create and track fines by BT number, service type, month, and year.</p>
+                <a asp-controller="Fine" asp-action="Index" class="module-btn">
+                    Open Module <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-4">
+            <div class="module-card">
+                <div class="module-icon discounts">
                     <i class="fas fa-sliders-h"></i>
                 </div>
                 <h5 class="module-title">Discounts</h5>
@@ -109,12 +122,12 @@
 
         <div class="col-md-4 mb-4">
             <div class="module-card">
-                <div class="module-icon fine">
-                    <i class="fas fa-gavel"></i>
+                <div class="module-icon additionals">
+                    <i class="fas fa-plus-circle"></i>
                 </div>
-                <h5 class="module-title">Fine</h5>
-                <p class="module-desc">Create and track fines by BT number, service type, month, and year.</p>
-                <a asp-controller="Fine" asp-action="Index" class="module-btn">
+                <h5 class="module-title">Additionals</h5>
+                <p class="module-desc">Manage additional charges applied to customer bills.</p>
+                <a asp-controller="AdditionalCharges" asp-action="Index" class="module-btn">
                     Open Module <i class="fas fa-arrow-right"></i>
                 </a>
             </div>
@@ -122,12 +135,12 @@
 
         <div class="col-md-4 mb-4">
             <div class="module-card">
-                <div class="module-icon activities">
-                    <i class="fas fa-clipboard-list"></i>
+                <div class="module-icon tariff">
+                    <i class="fas fa-tags"></i>
                 </div>
-                <h5 class="module-title">Logs</h5>
-                <p class="module-desc">View and manage system logs and related operational records.</p>
-                <a asp-controller="Logs" asp-action="Index" class="module-btn">
+                <h5 class="module-title">Tariff</h5>
+                <p class="module-desc">Maintenance tariff rates by project, category, and size.</p>
+                <a asp-controller="MaintenanceBill" asp-action="MaintTariff" class="module-btn">
                     Open Module <i class="fas fa-arrow-right"></i>
                 </a>
             </div>
@@ -135,38 +148,12 @@
 
         <div class="col-md-4 mb-4">
             <div class="module-card">
-                <div class="module-icon users">
-                    <i class="fas fa-edit"></i>
-                </div>
-                <h5 class="module-title">All Users</h5>
-                <p class="module-desc">Create and manage user accounts, roles, and access permissions.</p>
-                <a asp-controller="UsersManagement" asp-action="Index" class="module-btn">
-                    Open Module <i class="fas fa-arrow-right"></i>
-                </a>
-            </div>
-        </div>
-
-        <div class="col-md-4 mb-4">
-            <div class="module-card">
-                <div class="module-icon configs">
-                    <i class="fas fa-table"></i>
-                </div>
-                <h5 class="module-title">Configurations</h5>
-                <p class="module-desc">Manage system configuration settings used across billing modules.</p>
-                <a asp-controller="Configs" asp-action="AllConfigs" class="module-btn">
-                    Open Module <i class="fas fa-arrow-right"></i>
-                </a>
-            </div>
-        </div>
-
-        <div class="col-md-4 mb-4">
-            <div class="module-card">
-                <div class="module-icon setup">
+                <div class="module-icon setups">
                     <i class="fas fa-cog"></i>
                 </div>
-                <h5 class="module-title">Setup</h5>
-                <p class="module-desc">Access setup options and related system configuration modules.</p>
-                <a asp-controller="Setup" asp-action="Index" class="module-btn">
+                <h5 class="module-title">All Setups</h5>
+                <p class="module-desc">System setups and configuration modules.</p>
+                <a asp-controller="Configs" asp-action="Index" class="module-btn">
                     Open Module <i class="fas fa-arrow-right"></i>
                 </a>
             </div>
@@ -174,12 +161,25 @@
 
         <div class="col-md-4 mb-4">
             <div class="module-card">
-                <div class="module-icon history">
-                    <i class="fas fa-history"></i>
+                <div class="module-icon audit">
+                    <i class="fas fa-clipboard-list"></i>
                 </div>
-                <h5 class="module-title">History/Logs</h5>
-                <p class="module-desc">View billing history and system logs across functionalities.</p>
-                <a asp-controller="HistoryLogs" asp-action="Index" class="module-btn">
+                <h5 class="module-title">Audit Logs</h5>
+                <p class="module-desc">Review audit trails and change history.</p>
+                <a asp-controller="Audit" asp-action="AuditLogs" class="module-btn">
+                    Open Module <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-4">
+            <div class="module-card">
+                <div class="module-icon reports">
+                    <i class="fas fa-chart-pie"></i>
+                </div>
+                <h5 class="module-title">Reports</h5>
+                <p class="module-desc">Billing reports and summary views.</p>
+                <a asp-controller="MaintenanceBillingReports" asp-action="Summary" class="module-btn">
                     Open Module <i class="fas fa-arrow-right"></i>
                 </a>
             </div>

@@ -526,13 +526,13 @@ namespace BMSBT.Controllers
                     }
                 }
 
-                // Status = Generated / Not Generated from MBill_Comparison (BillingMonth + BillingYear + BTNo)
+                // Status = Generated / Not Generated from MaintenanceBills (BillingMonth + BillingYear + BTNo)
                 // BillGenerationStatus is only used for Generation Remark column (not here)
                 if (canApplyStatusFilter)
                 {
                     var month = billingMonth!;
                     var year = billingYear!;
-                    var billedBtNosQuery = _dbContext.MBillComparisons
+                    var billedBtNosQuery = _dbContext.MaintenanceBills
                         .AsNoTracking()
                         .Where(b => b.BillingMonth == month
                                     && b.BillingYear == year
@@ -587,7 +587,7 @@ namespace BMSBT.Controllers
                     {
                         var month = billingMonth!;
                         var year = billingYear!;
-                        var billedOnPage = _dbContext.MBillComparisons
+                        var billedOnPage = _dbContext.MaintenanceBills
                             .AsNoTracking()
                             .Where(b => b.BillingMonth == month
                                         && b.BillingYear == year
@@ -1723,7 +1723,7 @@ namespace BMSBT.Controllers
         }
 
         /// <summary>
-        /// Correction 1: August 2026 Unpaid bills with Arrears credit covering MaintCharges + TaxAmount.
+        /// Correction 1: September 2026 Unpaid bills with Arrears credit covering MaintCharges + TaxAmount.
         /// Sets AdvanceAmount, resets AmountInDue/Surcharge/AfterDue, marks Paid, clears Arrears.
         /// </summary>
         [HttpGet]
@@ -1757,7 +1757,7 @@ SET
 
     Arrears = 0
 
-WHERE BillingMonth = 'August'
+WHERE BillingMonth = 'September'
   AND BillingYear = '2026'
   AND PaymentStatus = 'Unpaid'
   AND Arrears < 0
@@ -1766,13 +1766,13 @@ WHERE BillingMonth = 'August'
 
             var rowsAffected = await _dbContext.Database.ExecuteSqlRawAsync(sql);
             TempData["SuccessMessage"] =
-                $"Correction 1 completed. Updated {rowsAffected} MaintenanceBills record(s) for August 2026.";
+                $"Correction 1 completed. Updated {rowsAffected} MaintenanceBills record(s) for September 2026.";
 
             return RedirectToAction(nameof(Index));
         }
 
         /// <summary>
-        /// Correction 2: August 2026 Partially Paid bills with Arrears credit covering MaintCharges + TaxAmount.
+        /// Correction 2: September 2026 Partially Paid bills with Arrears credit covering MaintCharges + TaxAmount.
         /// Sets AdvanceAmount from ABS(Arrears)+PaidAmount, resets due amounts, marks Paid, clears Arrears.
         /// </summary>
         [HttpGet]
@@ -1807,7 +1807,7 @@ SET
 
     Arrears = 0
 
-WHERE BillingMonth = 'August'
+WHERE BillingMonth = 'September'
   AND BillingYear = '2026'
   AND PaymentStatus = 'Partially Paid'
   AND Arrears < 0
@@ -1816,13 +1816,13 @@ WHERE BillingMonth = 'August'
 
             var rowsAffected = await _dbContext.Database.ExecuteSqlRawAsync(sql);
             TempData["SuccessMessage"] =
-                $"Correction 2 completed. Updated {rowsAffected} MaintenanceBills record(s) for August 2026.";
+                $"Correction 2 completed. Updated {rowsAffected} MaintenanceBills record(s) for September 2026.";
 
             return RedirectToAction(nameof(Index));
         }
 
         /// <summary>
-        /// Correction 3: August 2026 Partially Paid bills where PaidAmount &gt; BillAmountInDueDate.
+        /// Correction 3: September 2026 Partially Paid bills where PaidAmount &gt; BillAmountInDueDate.
         /// Sets AdvanceAmount = PaidAmount - BillAmountInDueDate and marks Paid.
         /// </summary>
         [HttpGet]
@@ -1841,12 +1841,12 @@ SET
 WHERE PaymentStatus = 'Partially Paid'
   AND PaidAmount > BillAmountInDueDate
   AND BillAmountInDueDate > 0
-  AND BillingMonth = 'August'
+  AND BillingMonth = 'September'
   AND BillingYear = '2026';";
 
             var rowsAffected = await _dbContext.Database.ExecuteSqlRawAsync(sql);
             TempData["SuccessMessage"] =
-                $"Correction 3 completed. Updated {rowsAffected} MaintenanceBills record(s) for August 2026.";
+                $"Correction 3 completed. Updated {rowsAffected} MaintenanceBills record(s) for September 2026.";
 
             return RedirectToAction(nameof(Index));
         }

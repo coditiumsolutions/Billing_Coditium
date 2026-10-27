@@ -3,29 +3,174 @@
     ViewData["Title"] = "Collections Report";
     Layout = "~/Views/Shared/_LayoutMaintenanceBillingReports.cshtml";
     ViewBag.ReportAction = "Collections";
-    if (Model.HasResults)
-    {
-        ViewBag.Chart1Title = "Collected amount by month (" + Model.BillingYear + ")";
-        ViewBag.Chart2Title = "Collected vs outstanding (" + Model.ScopeLabel + ")";
+}
+@functions {
+    static string Amt(double v) => v.ToString("N0");
+}
+
+<style>
+    .collections-page h4.collections-title {
+        color: #000;
+        font-size: 1.75rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
     }
-}
 
-<h4 class="mb-3 text-secondary">Collections report</h4>
-@await Html.PartialAsync("_MaintenanceBillingReportFilters", Model)
+    .collections-page .summary-filters label {
+        color: #000;
+        font-weight: 600;
+    }
 
-@if (Model.HasResults)
-{
-    @await Html.PartialAsync("_MaintenanceBillingReportKpis", Model)
-    @await Html.PartialAsync("_ReportCharts")
-}
-else
-{
-    @await Html.PartialAsync("_MaintenanceBillingReportPrompt")
-}
+    .collections-page .collections-block {
+        max-width: 1100px;
+        background-color: #f0f4f8;
+        border: 1px solid #dde3ea;
+        border-radius: 6px;
+        padding: 0.75rem 1rem 0.85rem;
+        margin-top: 0.85rem;
+    }
 
-@section Scripts {
+    .collections-page .collections-section-title {
+        color: #0056b3;
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin: 0 0 0.65rem;
+        padding-bottom: 0.45rem;
+        border-bottom: 1px solid #adb5bd;
+    }
+
+    .collections-page .collections-totals {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem 2.5rem;
+        padding: 0.55rem 0;
+        margin-bottom: 0.5rem;
+        border-bottom: 1px solid #adb5bd;
+    }
+
+    .collections-page .collections-totals .caption {
+        color: #000;
+        font-weight: 600;
+        font-size: 0.95rem;
+        display: block;
+    }
+
+    .collections-page .collections-totals .value {
+        color: #0056b3;
+        font-weight: 700;
+        font-size: 1.15rem;
+    }
+
+    .collections-page .status-amount-table {
+        width: 100%;
+        margin-bottom: 0;
+        font-size: 0.95rem;
+    }
+
+    .collections-page .status-amount-table th {
+        color: #000;
+        font-weight: 700;
+        border-top: none;
+        border-bottom: 1px solid #adb5bd;
+        padding: 0.45rem 0.5rem;
+        white-space: nowrap;
+    }
+
+    .collections-page .status-amount-table td {
+        border-top: none;
+        border-bottom: 1px solid #ced4da;
+        padding: 0.45rem 0.5rem;
+        vertical-align: middle;
+    }
+
+    .collections-page .status-amount-table td.status-name {
+        color: #000;
+        font-weight: 600;
+    }
+
+    .collections-page .status-amount-table td.amount {
+        color: #0056b3;
+        font-weight: 700;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .collections-page .status-amount-table tfoot td {
+        border-bottom: 1px solid #adb5bd;
+        font-weight: 700;
+        padding-top: 0.55rem;
+    }
+</style>
+
+<div class="collections-page">
+    <h4 class="collections-title">Collections report</h4>
+
+    <div class="summary-filters">
+        @await Html.PartialAsync("_MaintenanceBillingReportFilters", Model)
+    </div>
+
     @if (Model.HasResults)
     {
-        @await Html.PartialAsync("_MaintenanceDashboardBarChartsScript")
+        <div class="collections-block">
+            <div class="collections-section-title">Billed &amp; collected by payment status</div>
+
+            <div class="collections-totals">
+                <div>
+                    <span class="caption">Total bills generated (PKR)</span>
+                    <span class="value">@Amt(Model.TotalBilledAmount)</span>
+                </div>
+                <div>
+                    <span class="caption">Total collected (PKR)</span>
+                    <span class="value">@Amt(Model.TotalCollected)</span>
+                </div>
+                <div>
+                    <span class="caption">Total unpaid / outstanding (PKR)</span>
+                    <span class="value">@Amt(Model.TotalOutstanding)</span>
+                </div>
+            </div>
+
+            <table class="table status-amount-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th class="text-right">Bills generated (PKR)</th>
+                        <th class="text-right">Collected (PKR)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="status-name">Paid</td>
+                        <td class="amount">@Amt(Model.PaidBilledAmount)</td>
+                        <td class="amount">@Amt(Model.PaidCollectedAmount)</td>
+                    </tr>
+                    <tr>
+                        <td class="status-name">Paid with surcharge</td>
+                        <td class="amount">@Amt(Model.PaidWithSurchargeBilledAmount)</td>
+                        <td class="amount">@Amt(Model.PaidWithSurchargeCollectedAmount)</td>
+                    </tr>
+                    <tr>
+                        <td class="status-name">Partially Paid</td>
+                        <td class="amount">@Amt(Model.PartiallyPaidBilledAmount)</td>
+                        <td class="amount">@Amt(Model.PartiallyPaidCollectedAmount)</td>
+                    </tr>
+                    <tr>
+                        <td class="status-name">Unpaid</td>
+                        <td class="amount">@Amt(Model.UnpaidBilledAmount)</td>
+                        <td class="amount">@Amt(Model.UnpaidCollectedAmount)</td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td class="status-name">Total</td>
+                        <td class="amount">@Amt(Model.TotalBilledAmount)</td>
+                        <td class="amount">@Amt(Model.PaidCollectedAmount + Model.PaidWithSurchargeCollectedAmount + Model.PartiallyPaidCollectedAmount + Model.UnpaidCollectedAmount)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
     }
-}
+    else
+    {
+        @await Html.PartialAsync("_MaintenanceBillingReportPrompt")
+    }
+</div>

@@ -157,7 +157,7 @@ public static class MaintenanceBillDuplicateChecker
     }
 
     /// <summary>
-    /// True when a row already exists in <c>MBill_Comparison</c> for the same BT number(s),
+    /// True when a row already exists in <c>MaintenanceBills</c> for the same BT number(s),
     /// billing month, and billing year (month/year format variants allowed).
     /// </summary>
     public static bool BillExists(
@@ -178,7 +178,7 @@ public static class MaintenanceBillDuplicateChecker
         var yearArray = years.ToArray();
 
         // Filter by year in SQL (translates to IN). Month + BT matched in memory for format variants.
-        var rows = db.MBillComparisons.AsNoTracking()
+        var rows = db.MaintenanceBills.AsNoTracking()
             .Where(b => b.BillingYear != null && yearArray.Contains(b.BillingYear))
             .Select(b => new { b.Btno, b.BillingMonth })
             .ToList();
@@ -207,7 +207,7 @@ public static class MaintenanceBillDuplicateChecker
         var monthSet = months.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var yearArray = years.ToArray();
 
-        var rows = await db.MBillComparisons.AsNoTracking()
+        var rows = await db.MaintenanceBills.AsNoTracking()
             .Where(b => b.BillingYear != null && yearArray.Contains(b.BillingYear))
             .Select(b => new { b.Btno, b.BillingMonth })
             .ToListAsync(cancellationToken);

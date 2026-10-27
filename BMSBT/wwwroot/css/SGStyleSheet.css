@@ -120,6 +120,25 @@
     color: #000 !important;
 }
 
+.navbar2-top .left-section a.topbar-nav-link {
+    color: #00203F !important;
+    font-weight: 400;
+    font-size: 0.95rem;
+    text-decoration: none !important;
+    padding: 0 2px;
+}
+
+.navbar2-top .left-section a.topbar-nav-link:hover {
+    color: #DAA03D !important;
+    text-decoration: underline !important;
+}
+
+.navbar2-top .left-section .topbar-nav-sep {
+    color: #6c757d;
+    margin: 0 8px;
+    font-weight: 400;
+}
+
 .navbar2-top .left-section a.btn-topbar,
 .navbar2-top .right-section a.btn-topbar {
     padding: 2px 12px;
@@ -130,20 +149,6 @@
     background-color: #00203F;
     color: #fff !important;
     text-decoration: none !important;
-}
-
-/* Home button — strong contrast against light (#f8f9fa) second navbar */
-.navbar2-top .left-section a.btn-topbar-home {
-    background-color: #00203F !important;
-    border-color: #00203F !important;
-    color: #fff !important;
-    font-weight: 600;
-}
-
-.navbar2-top .left-section a.btn-topbar-home:hover {
-    background-color: #DAA03D !important;
-    border-color: #DAA03D !important;
-    color: #00203F !important;
 }
 
 .navbar2-top .left-section a.btn-topbar:hover,
