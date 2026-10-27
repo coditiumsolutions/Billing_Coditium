@@ -159,18 +159,21 @@
             </div>
         </div>
 
-        <div class="col-md-4 mb-4">
-            <div class="module-card">
-                <div class="module-icon audit">
-                    <i class="fas fa-clipboard-list"></i>
+        @if (RoleHelper.CanAccessAuditLogs(RoleHelper.GetRolesFromHttpContext(Context)))
+        {
+            <div class="col-md-4 mb-4">
+                <div class="module-card">
+                    <div class="module-icon audit">
+                        <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <h5 class="module-title">Audit Logs</h5>
+                    <p class="module-desc">Review audit trails and change history.</p>
+                    <a asp-controller="Audit" asp-action="AuditLogs" class="module-btn">
+                        Open Module <i class="fas fa-arrow-right"></i>
+                    </a>
                 </div>
-                <h5 class="module-title">Audit Logs</h5>
-                <p class="module-desc">Review audit trails and change history.</p>
-                <a asp-controller="Audit" asp-action="AuditLogs" class="module-btn">
-                    Open Module <i class="fas fa-arrow-right"></i>
-                </a>
             </div>
-        </div>
+        }
 
         <div class="col-md-4 mb-4">
             <div class="module-card">

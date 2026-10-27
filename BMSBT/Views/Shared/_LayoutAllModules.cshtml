@@ -101,12 +101,15 @@
                             All Setups
                         </a>
                     </li>
-                    <li>
-                        <a asp-controller="Audit" asp-action="AuditLogs">
-                            <i class="fas fa-clipboard-list" style="color: yellowgreen;"></i>
-                            Audit Logs
-                        </a>
-                    </li>
+                    @if (RoleHelper.CanAccessAuditLogs(RoleHelper.GetRolesFromHttpContext(Context)))
+                    {
+                        <li>
+                            <a asp-controller="Audit" asp-action="AuditLogs">
+                                <i class="fas fa-clipboard-list" style="color: yellowgreen;"></i>
+                                Audit Logs
+                            </a>
+                        </li>
+                    }
                     <li>
                         <a asp-controller="MaintenanceBillingReports" asp-action="Summary">
                             <i class="fas fa-chart-pie" style="color: yellowgreen;"></i>

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 
 namespace BMSBT.Roles
 {
@@ -31,5 +32,18 @@ namespace BMSBT.Roles
 
         public static bool CanAccessAuditModule(IEnumerable<string> userRoles)
             => HasAnyRole(userRoles, "Audit");
+
+        /// <summary>All Modules sidebar "Audit Logs" link and Audit/AuditLogs page.</summary>
+        public static bool CanAccessAuditLogs(IEnumerable<string> userRoles)
+            => HasAnyRole(userRoles, "Admin", "AuditLogs");
+
+        public static IReadOnlyList<string> GetRolesFromHttpContext(HttpContext httpContext)
+        {
+            var fromClaims = GetRolesFromClaims(httpContext.User);
+            if (fromClaims.Count > 0)
+                return fromClaims;
+
+            return ParseRoles(httpContext.Session.GetString("Role"));
+        }
     }
 }

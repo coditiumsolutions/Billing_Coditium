@@ -1,4 +1,5 @@
 using BMSBT.Models;
+using BMSBT.Roles;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,6 @@ using X.PagedList.Extensions;
 
 namespace BMSBT.Controllers
 {
-    // Role security temporarily disabled — re-enable [CustomAuthorize("Audit")] later
     public class AuditController : Controller
     {
         private readonly BmsbtContext _context;
@@ -72,6 +72,7 @@ namespace BMSBT.Controllers
             return View(pagedData);
         }
 
+        [CustomAuthorize("Admin,AuditLogs")]
         public IActionResult AuditLogs(string? tableName, string? operation, string? changedBy, string? keywords, int? page)
         {
             if (HttpContext.Session.GetString("UserName") == null)

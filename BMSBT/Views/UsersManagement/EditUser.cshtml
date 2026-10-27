@@ -41,7 +41,7 @@
                     <div class="col-md-3 mb-3">
                         <label asp-for="Role" class="form-label">Roles</label>
                         <select asp-for="Role" class="form-control select2-multiple" multiple="multiple" name="Role">
-                            @foreach (var role in new List<string> { "Admin", "Manager", "E-Bill", "M-Bill", "Audit","COO" })
+                            @foreach (var role in new List<string> { "Admin", "Manager", "E-Bill", "M-Bill", "Audit", "AuditLogs", "COO" })
                             {
                                 <option value="@role" selected="@(selectedRoles != null && Array.Exists(selectedRoles, r => r == role) ? "selected" : null)">@role</option>
                             }
