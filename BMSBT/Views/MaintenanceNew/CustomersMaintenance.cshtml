@@ -142,7 +142,7 @@
 
         <div class="card-body cm-filter-body border-bottom">
             <div class="form-row">
-                <div class="form-group col-md-3 mb-md-0">
+                <div class="form-group col-md-2 mb-md-0">
                     <label for="projectFilter" class="font-weight-bold text-secondary small text-uppercase">Project</label>
                     <select id="projectFilter" class="form-control">
                         <option value="">-- All Projects --</option>
@@ -152,7 +152,7 @@
                         }
                     </select>
                 </div>
-                <div class="form-group col-md-3 mb-md-0">
+                <div class="form-group col-md-2 mb-md-0">
                     <label for="blockFilter" class="font-weight-bold text-secondary small text-uppercase">Block</label>
                     <select id="blockFilter" class="form-control">
                         <option value="">-- All Blocks --</option>
@@ -162,9 +162,13 @@
                         }
                     </select>
                 </div>
-                <div class="form-group col-md-4 mb-md-0">
-                    <label for="btnoSearch" class="font-weight-bold text-secondary small text-uppercase">BT No / Plot No</label>
-                    <input type="text" id="btnoSearch" class="form-control" placeholder="BT No or Plot No (e.g. BTOM-11494, C-12 F-1)" autocomplete="off" />
+                <div class="form-group col-md-3 mb-md-0">
+                    <label for="btnoSearch" class="font-weight-bold text-secondary small text-uppercase">BT No</label>
+                    <input type="text" id="btnoSearch" class="form-control" placeholder="e.g. BTOM-11494" autocomplete="off" />
+                </div>
+                <div class="form-group col-md-3 mb-md-0">
+                    <label for="plotNoSearch" class="font-weight-bold text-secondary small text-uppercase">Plot No</label>
+                    <input type="text" id="plotNoSearch" class="form-control" placeholder="e.g. C-12 F-1" autocomplete="off" />
                 </div>
                 <div class="form-group col-md-2 mb-0 d-flex align-items-end">
                     <button type="button" id="btnSearch" class="btn btn-primary btn-block">
@@ -210,17 +214,19 @@
                 var project = $('#projectFilter').val();
                 var block = $('#blockFilter').val();
                 var btno = $('#btnoSearch').val();
+                var plotNo = $('#plotNoSearch').val();
 
                 var searchState = {
                     project: project,
                     block: block,
                     btno: btno,
+                    plotNo: plotNo,
                     page: page
                 };
                 sessionStorage.setItem('maintCustomerSearchState', JSON.stringify(searchState));
 
                 $.get('@Url.Action("FilterCustomers", "MaintenanceNew")',
-                    { project: project, block: block, btNo: btno, page: page },
+                    { project: project, block: block, btNo: btno, plotNo: plotNo, page: page },
                     function (html) {
                         $('#gridContainer').html(html);
                         syncMaintCustomerTotalFromGrid();
@@ -234,6 +240,10 @@
 
             $('#btnSearch').click(function () {
                 loadCustomers(1);
+            });
+
+            $('#btnoSearch, #plotNoSearch').on('keypress', function (e) {
+                if (e.which === 13) loadCustomers(1);
             });
 
             $(document).on('click', '.pagination a', function (e) {
@@ -258,15 +268,14 @@
                 var state = JSON.parse(savedState);
                 $('#projectFilter').val(state.project);
                 $('#btnoSearch').val(state.btno);
+                $('#plotNoSearch').val(state.plotNo || '');
 
                 if (state.project) {
                     loadBlocks(state.project, state.block).then(function () {
                         loadCustomers(state.page || 1);
                     });
-                } else {
-                    if (state.btno) {
-                        loadCustomers(state.page || 1);
-                    }
+                } else if (state.btno || state.plotNo) {
+                    loadCustomers(state.page || 1);
                 }
             }
         });

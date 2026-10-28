@@ -378,7 +378,7 @@ namespace BMSBT.Controllers
                 .ToList()!;
         }
 
-        private List<string> GetMSectors(string? project)
+        private List<string> GetMBlocks(string? project)
         {
             var query = _context.CustomersMaintenance.AsNoTracking().AsQueryable();
             if (!string.IsNullOrWhiteSpace(project))
@@ -387,10 +387,10 @@ namespace BMSBT.Controllers
             }
 
             return query
-                .Select(c => c.Sector)
-                .Where(s => s != null && s != "")
+                .Select(c => c.Block)
+                .Where(b => b != null && b != "")
                 .Distinct()
-                .OrderBy(s => s)
+                .OrderBy(b => b)
                 .ToList()!;
         }
 
@@ -422,7 +422,7 @@ namespace BMSBT.Controllers
                 .ThenBy(c => c.Btno);
         }
 
-        private IQueryable<CustomersMaintenance> BuildMCustomersQuery(string? project, string? sector, string? btNo)
+        private IQueryable<CustomersMaintenance> BuildMCustomersQuery(string? project, string? block, string? btNo)
         {
             var query = _context.CustomersMaintenance.AsQueryable();
 
@@ -431,9 +431,9 @@ namespace BMSBT.Controllers
                 query = query.Where(c => c.Project == project);
             }
 
-            if (!string.IsNullOrWhiteSpace(sector))
+            if (!string.IsNullOrWhiteSpace(block))
             {
-                query = query.Where(c => c.Sector == sector);
+                query = query.Where(c => c.Block == block);
             }
 
             if (!string.IsNullOrWhiteSpace(btNo))
@@ -446,7 +446,7 @@ namespace BMSBT.Controllers
 
             return query
                 .OrderBy(c => c.Project)
-                .ThenBy(c => c.Sector)
+                .ThenBy(c => c.Block)
                 .ThenBy(c => c.BTNo);
         }
 
@@ -505,13 +505,13 @@ namespace BMSBT.Controllers
             var model = new SSQMCustomerFilterViewModel
             {
                 Projects = GetProjectOptions(),
-                Sectors = GetMSectors(saved.Project),
+                Blocks = GetMBlocks(saved.Project),
                 SelectedProject = saved.Project,
-                SelectedSector = saved.Sector,
+                SelectedBlock = saved.Block,
                 SearchBtNo = saved.BtNo,
                 CurrentPage = saved.Page,
                 Customers = saved.HasFilters
-                    ? BuildMCustomersQuery(saved.Project, saved.Sector, saved.BtNo).ToPagedList(saved.Page, CustomerPageSize)
+                    ? BuildMCustomersQuery(saved.Project, saved.Block, saved.BtNo).ToPagedList(saved.Page, CustomerPageSize)
                     : new List<CustomersMaintenance>().ToPagedList(1, CustomerPageSize)
             };
 
@@ -519,18 +519,18 @@ namespace BMSBT.Controllers
         }
 
         [HttpGet]
-        public JsonResult GetMSectorsByProject(string project)
+        public JsonResult GetMBlocksByProject(string project)
         {
-            return Json(GetMSectors(project));
+            return Json(GetMBlocks(project));
         }
 
         [HttpGet]
-        public PartialViewResult FilterMCustomers(string project, string sector, string btNo, int? page)
+        public PartialViewResult FilterMCustomers(string project, string block, string btNo, int? page)
         {
-            SaveSearchState(MCustomerSearchSessionKey, project, sector, btNo, page);
+            SaveSearchState(MCustomerSearchSessionKey, project, null, btNo, page, block);
 
             var pageNumber = page ?? 1;
-            var customers = BuildMCustomersQuery(project, sector, btNo)
+            var customers = BuildMCustomersQuery(project, block, btNo)
                 .ToPagedList(pageNumber, CustomerPageSize);
 
             return PartialView("_MCustomersGrid", customers);

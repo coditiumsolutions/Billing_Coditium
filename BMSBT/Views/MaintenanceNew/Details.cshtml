@@ -242,6 +242,20 @@
 </style>
 
 <div class="bill-detail-page">
+    @if (TempData["SuccessMessage"] is string successMsg)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @successMsg
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMsg)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @errorMsg
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        </div>
+    }
     <h4>Maintenance Bill Details</h4>
 
     <div class="bill-summary-card">
@@ -375,8 +389,49 @@
         </div>
 
         <div class="bill-detail-actions">
+            @{
+                var canCancelBill = ViewBag.CanCancelBill is true;
+            }
+            @if (canCancelBill)
+            {
+                <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#cancelBillModal">
+                    <i class="fas fa-ban" aria-hidden="true"></i> Cancel Bill
+                </button>
+            }
             <button type="button" class="btn btn-bill btn-bill-primary" onclick="window.print()">Print</button>
             <button type="button" class="btn btn-bill btn-bill-secondary" onclick="history.back()">Back</button>
         </div>
     </div>
 </div>
+
+@if (ViewBag.CanCancelBill is true)
+{
+    <div class="modal fade" id="cancelBillModal" tabindex="-1" role="dialog" aria-labelledby="cancelBillModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="cancelBillModalLabel">Cancel Bill</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Cancel this unpaid bill? It will be <strong>moved to Archived Bills</strong> and removed from live MBills.</p>
+                    <p class="mb-0 text-muted small">
+                        BT @Model.Btno · @Model.BillingMonth @Model.BillingYear · Status @Model.PaymentStatus
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <form asp-action="CancelBill" asp-controller="MaintenanceNew" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Uid" />
+                        <button type="submit" class="btn btn-danger">
+                            <i class="fas fa-ban" aria-hidden="true"></i> Confirm Cancel
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}

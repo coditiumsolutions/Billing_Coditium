@@ -546,6 +546,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         if (IsPaidStatus(status))
             return 0m;
 
+        // Soft-cancelled prior bills must not create arrears on the next bill.
+        if (MaintenanceBillDuplicateChecker.IsCancelledStatus(status))
+            return 0m;
+
         if (IsPartiallyPaidStatus(status))
         {
             // Credit / negative-arrears path is handled separately in CreateAsync.

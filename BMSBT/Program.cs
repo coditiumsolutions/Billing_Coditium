@@ -68,6 +68,7 @@ builder.Services.AddScoped<SessionHelper>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
 builder.Services.AddScoped<IMaintenanceBillInsertService, MaintenanceBillInsertService>();
+builder.Services.AddScoped<IMaintenanceBillArchiveService, MaintenanceBillArchiveService>();
 builder.Services.AddScoped<IBillingLogicReader, BillingLogicReaderService>();
 builder.Services.AddScoped<IMdBillingService, MdBillingService>();
 builder.Services.AddScoped<IOperatorSettingService, OperatorSettingService>();
@@ -84,6 +85,26 @@ catch (Exception ex)
     app.Services.GetRequiredService<ILoggerFactory>()
         .CreateLogger("Startup")
         .LogError(ex, "Could not ensure the {Table} table exists. Persistent sessions will not work until the database is reachable.", PersistentAuthExtensions.SessionCacheTableName);
+}
+
+try
+{
+    using var scope = app.Services.CreateScope();
+    var archiveService = scope.ServiceProvider.GetRequiredService<IMaintenanceBillArchiveService>();
+    await archiveService.EnsureSchemaAsync();
+    var migrated = await archiveService.MigrateExistingCancelledAsync();
+    if (migrated > 0)
+    {
+        app.Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Startup")
+            .LogInformation("Migrated {Count} cancelled maintenance bill(s) into MaintenanceBillsArchived.", migrated);
+    }
+}
+catch (Exception ex)
+{
+    app.Services.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("Startup")
+        .LogError(ex, "Could not ensure/migrate MaintenanceBillsArchived. Cancel-archive will retry on first cancel.");
 }
 
 if (!app.Environment.IsDevelopment())

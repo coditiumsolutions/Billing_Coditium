@@ -1,0 +1,135 @@
+@using X.PagedList
+@using X.PagedList.Mvc.Core
+@model IPagedList<BMSBT.Models.MaintenanceBillArchived>
+@{
+    ViewData["Title"] = "Archived Bills";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+
+    var selectedMonth = ViewBag.SelectedMonth as string;
+    var selectedYear = ViewBag.SelectedYear as string;
+    var btNoSearch = ViewBag.BTNoSearch as string;
+    var months = ViewBag.Months as List<string> ?? new List<string>();
+    var years = ViewBag.Years as List<string> ?? new List<string>();
+}
+
+<style>
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+    }
+    .btn-theme:hover { background-color: #00335f; border-color: #00335f; color: #fff; }
+    .archived-table thead th {
+        font-weight: 600;
+        font-size: 0.8rem;
+        background: #f1f5f9;
+        color: #475569;
+        white-space: nowrap;
+    }
+</style>
+
+<div class="mb-3">
+    <span class="font-weight-bold text-primary">Archived Bills</span>
+    <span class="text-muted">| Source: dbo.MaintenanceBillsArchived (cancelled bills removed from live)</span>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMsg
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+}
+
+<form method="get" asp-action="ArchivedBills" asp-controller="MaintenanceNew" class="mb-3">
+    <div class="form-row align-items-end">
+        <div class="form-group col-md-2 mb-2">
+            <label class="font-weight-bold small" for="selectedMonth">Month</label>
+            <select name="selectedMonth" id="selectedMonth" class="form-control">
+                <option value="">-- All --</option>
+                @foreach (var m in months)
+                {
+                    <option value="@m" selected="@(selectedMonth == m ? "selected" : null)">@m</option>
+                }
+            </select>
+        </div>
+        <div class="form-group col-md-2 mb-2">
+            <label class="font-weight-bold small" for="selectedYear">Year</label>
+            <select name="selectedYear" id="selectedYear" class="form-control">
+                <option value="">-- All --</option>
+                @foreach (var y in years)
+                {
+                    <option value="@y" selected="@(selectedYear == y ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div class="form-group col-md-3 mb-2">
+            <label class="font-weight-bold small" for="btNoSearch">BT No</label>
+            <input type="text" name="btNoSearch" id="btNoSearch" class="form-control" value="@btNoSearch" placeholder="BT No" autocomplete="off" />
+        </div>
+        <div class="form-group col-md-2 mb-2">
+            <button type="submit" class="btn btn-theme btn-block">Search</button>
+        </div>
+    </div>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-sm table-bordered table-hover archived-table bg-white">
+        <thead>
+            <tr>
+                <th>Cancelled At</th>
+                <th>BT No</th>
+                <th>Customer</th>
+                <th>Month</th>
+                <th>Year</th>
+                <th>Amount</th>
+                <th>Cancelled By</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var bill in Model)
+            {
+                <tr>
+                    <td>@bill.CancelledAt.ToString("dd-MMM-yyyy HH:mm")</td>
+                    <td>@bill.Btno</td>
+                    <td>@bill.CustomerName</td>
+                    <td>@bill.BillingMonth</td>
+                    <td>@bill.BillingYear</td>
+                    <td>@(bill.BillAmountInDueDate?.ToString("N0") ?? "—")</td>
+                    <td>@bill.CancelledBy</td>
+                    <td>
+                        <a class="btn btn-sm btn-outline-info"
+                           asp-action="ArchivedBillDetails" asp-route-id="@bill.Uid">View</a>
+                    </td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">No archived bills found.</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="d-flex justify-content-center">
+    @Html.PagedListPager(Model, page => Url.Action("ArchivedBills", new
+    {
+        page,
+        selectedMonth,
+        selectedYear,
+        btNoSearch
+    }),
+    new PagedListRenderOptions
+    {
+        DisplayLinkToFirstPage = PagedListDisplayMode.Always,
+        DisplayLinkToLastPage = PagedListDisplayMode.Always,
+        UlElementClasses = new[] { "pagination" },
+        LiElementClasses = new[] { "page-item" },
+        PageClasses = new[] { "page-link" }
+    })
+</div>

@@ -2,20 +2,32 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using BMSBT.Models;
+using BMSBT.Services;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Text.Json;
 
 namespace BMSBT.Controllers
 {
     public class CustomersMaintenanceController : Controller
     {
-        private readonly BmsbtContext _context; // Replace with your actual DbContext
+        private readonly BmsbtContext _context;
+        private readonly ICurrentOperatorService _operatorService;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IMaintenanceBillArchiveService _archiveService;
 
-        public CustomersMaintenanceController(BmsbtContext context)
+        public CustomersMaintenanceController(
+            BmsbtContext context,
+            ICurrentOperatorService operatorService,
+            IAuditLogService auditLogService,
+            IMaintenanceBillArchiveService archiveService)
         {
             _context = context;
+            _operatorService = operatorService;
+            _auditLogService = auditLogService;
+            _archiveService = archiveService;
         }
 
         // GET: CustomersMaintenance
@@ -120,7 +132,117 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            await PopulateCancelBillViewBagAsync(customer);
             return View(customer);
+        }
+
+        /// <summary>
+        /// Cancels an unpaid maintenance bill: archives to MaintenanceBillsArchived and deletes from live tables.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelBill(int id)
+        {
+            var customer = await _context.CustomersMaintenance.FindAsync(id);
+            if (customer == null)
+            {
+                return NotFound();
+            }
+
+            var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer);
+            if (btKeys.Count == 0)
+            {
+                TempData["ErrorMessage"] = "Customer has no BT number. Cannot cancel bill.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            // AsNoTracking: archive service deletes via ExecuteDelete (avoids concurrency on tracked Remove)
+            var target = await ResolveCancelBillTargetAsync(btKeys, asNoTracking: true);
+            if (target == null)
+            {
+                TempData["ErrorMessage"] = "No unpaid bill found to cancel.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            var (liveBill, comparisonBill, billingMonth, billingYear) = target.Value;
+
+            var statusToCheck = liveBill?.PaymentStatus ?? comparisonBill?.PaymentStatus;
+            if (IsCancelledStatus(statusToCheck))
+            {
+                TempData["ErrorMessage"] = "Bill is already cancelled.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (!IsCancellablePaymentStatus(statusToCheck))
+            {
+                TempData["ErrorMessage"] =
+                    $"Only unpaid bills can be cancelled. Current status: {statusToCheck ?? "(empty)"}.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            var user = HttpContext.Session.GetString("UserName")
+                       ?? HttpContext.Session.GetString("Username")
+                       ?? "System";
+            var timestamp = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
+            var historyLine = $"[{timestamp}] Cancelled & archived by {user}";
+            var displayMonth = MaintenanceBillDuplicateChecker.ToDisplayMonth(billingMonth);
+            var oldStatus = statusToCheck;
+            var oldCustomerStatus = customer.BillStatusMaint;
+            var liveUid = liveBill?.Uid;
+            var comparisonUid = comparisonBill?.Uid;
+            var recordId = liveBill?.Btno
+                           ?? comparisonBill?.Btno
+                           ?? CustomerAuditHelper.GetMaintenanceRecordId(customer);
+
+            MaintenanceBillArchived archived;
+            if (liveBill != null)
+            {
+                archived = await _archiveService.ArchiveAndRemoveAsync(liveBill, user, "Cancelled from customer details");
+            }
+            else
+            {
+                archived = await _archiveService.ArchiveComparisonAndRemoveAsync(
+                    comparisonBill!, user, "Cancelled from customer details (comparison only)");
+            }
+
+            // Archive clears the change tracker — reload customer before updating
+            customer = await _context.CustomersMaintenance.FindAsync(id);
+            if (customer == null)
+            {
+                return NotFound();
+            }
+
+            customer.BillStatusMaint = null;
+            customer.BillGenerationStatus = null;
+            customer.History = AppendHistory(customer.History, historyLine);
+            await _context.SaveChangesAsync();
+
+            await _auditLogService.LogAsync(
+                "MaintenanceBillsArchived",
+                "CANCEL_ARCHIVE",
+                recordId,
+                new Dictionary<string, object?>
+                {
+                    ["PaymentStatus"] = oldStatus,
+                    ["BillingMonth"] = billingMonth,
+                    ["BillingYear"] = billingYear,
+                    ["CustomerBillStatusMaint"] = oldCustomerStatus,
+                    ["MaintenanceBillUid"] = liveUid,
+                    ["ComparisonBillUid"] = comparisonUid
+                },
+                new Dictionary<string, object?>
+                {
+                    ["ArchivedUid"] = archived.Uid,
+                    ["PaymentStatus"] = "Cancelled",
+                    ["BillingMonth"] = billingMonth,
+                    ["BillingYear"] = billingYear,
+                    ["CustomerBillStatusMaint"] = null
+                },
+                "M-Customer Management");
+
+            TempData["SuccessMessage"] =
+                $"Bill for {displayMonth} {billingYear} cancelled and moved to Archived Bills.";
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         // GET: CustomersMaintenance/Create
@@ -286,6 +408,310 @@ namespace BMSBT.Controllers
         private bool CustomerExists(int id)
         {
             return _context.CustomersMaintenance.Any(e => e.Uid == id);
+        }
+
+        private async Task PopulateCancelBillViewBagAsync(CustomersMaintenance customer)
+        {
+            ViewBag.CanCancelBill = false;
+            ViewBag.CancelBillDisabledReason = (string?)null;
+            ViewBag.CancelBillSummary = (string?)null;
+
+            var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer);
+            if (btKeys.Count == 0)
+            {
+                ViewBag.CancelBillDisabledReason = "No BT number on customer.";
+                return;
+            }
+
+            var target = await ResolveCancelBillTargetAsync(btKeys, asNoTracking: true);
+            if (target == null)
+            {
+                ViewBag.CancelBillDisabledReason = "No unpaid bill found to cancel.";
+                return;
+            }
+
+            var (liveBill, comparisonBill, billingMonth, billingYear) = target.Value;
+            var status = liveBill?.PaymentStatus ?? comparisonBill?.PaymentStatus;
+            var amount = liveBill?.BillAmountInDueDate ?? comparisonBill?.BillAmountInDueDate;
+            var btno = liveBill?.Btno ?? comparisonBill?.Btno;
+            var displayMonth = MaintenanceBillDuplicateChecker.ToDisplayMonth(billingMonth);
+            ViewBag.CancelBillSummary =
+                $"BT {btno} · {displayMonth} {billingYear} · Amount {amount?.ToString("N0") ?? "—"} · Status {status ?? "—"}";
+
+            if (IsCancelledStatus(status))
+            {
+                ViewBag.CancelBillDisabledReason = "Bill is already cancelled.";
+                return;
+            }
+
+            if (!IsCancellablePaymentStatus(status))
+            {
+                ViewBag.CancelBillDisabledReason = $"Only unpaid bills can be cancelled (status: {status}).";
+                return;
+            }
+
+            ViewBag.CanCancelBill = true;
+        }
+
+        /// <summary>
+        /// Prefer operator billing period; if unavailable or no bill there, use latest unpaid bill for the BT.
+        /// </summary>
+        private async Task<(MaintenanceBill? Live, MBillComparison? Comparison, string Month, string Year)?> ResolveCancelBillTargetAsync(
+            IReadOnlyList<string> btKeys,
+            bool asNoTracking)
+        {
+            var period = await TryGetOperatorBillingPeriodAsync();
+            if (period != null)
+            {
+                var (billingMonth, billingYear) = period.Value;
+                var liveBill = await FindPeriodMaintenanceBillAsync(btKeys, billingMonth, billingYear, asNoTracking);
+                var comparisonBill = await FindPeriodComparisonBillAsync(btKeys, billingMonth, billingYear, asNoTracking);
+                if (liveBill != null || comparisonBill != null)
+                {
+                    var status = liveBill?.PaymentStatus ?? comparisonBill?.PaymentStatus;
+                    if (IsCancellablePaymentStatus(status) || IsCancelledStatus(status))
+                        return (liveBill, comparisonBill, billingMonth, billingYear);
+                }
+            }
+
+            // Fallback: latest unpaid maintenance bill for this customer (any period).
+            var latestUnpaid = await FindLatestUnpaidMaintenanceBillAsync(btKeys, asNoTracking);
+            if (latestUnpaid == null
+                || string.IsNullOrWhiteSpace(latestUnpaid.BillingMonth)
+                || string.IsNullOrWhiteSpace(latestUnpaid.BillingYear))
+            {
+                return null;
+            }
+
+            var month = latestUnpaid.BillingMonth.Trim();
+            var year = latestUnpaid.BillingYear.Trim();
+            var comparison = await FindPeriodComparisonBillAsync(btKeys, month, year, asNoTracking);
+            return (latestUnpaid, comparison, month, year);
+        }
+
+        private async Task<(string Month, string Year)?> TryGetOperatorBillingPeriodAsync()
+        {
+            // 1) Cached operator context (after login InitializeAsync)
+            try
+            {
+                var operatorId = await ResolveOperatorIdFromSessionAsync();
+                if (!string.IsNullOrWhiteSpace(operatorId))
+                {
+                    await _operatorService.InitializeAsync(operatorId);
+                    var current = _operatorService.GetCurrentOperator();
+                    if (!string.IsNullOrWhiteSpace(current.BillingMonth) && !string.IsNullOrWhiteSpace(current.BillingYear))
+                        return (current.BillingMonth.Trim(), current.BillingYear.Trim());
+                }
+            }
+            catch
+            {
+                // fall through to DB lookup
+            }
+
+            // 2) Direct OperatorsSetups lookup (works even when operator service cache is cold)
+            var setup = await ResolveOperatorSetupAsync();
+            if (setup != null
+                && !string.IsNullOrWhiteSpace(setup.BillingMonth)
+                && !string.IsNullOrWhiteSpace(setup.BillingYear))
+            {
+                return (setup.BillingMonth.Trim(), setup.BillingYear.Trim());
+            }
+
+            return null;
+        }
+
+        private async Task<OperatorsSetup?> ResolveOperatorSetupAsync()
+        {
+            var operatorId = await ResolveOperatorIdFromSessionAsync();
+            if (!string.IsNullOrWhiteSpace(operatorId))
+            {
+                var byId = await _context.OperatorsSetups
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(o => o.OperatorID == operatorId);
+                if (byId != null)
+                    return byId;
+            }
+
+            var userName = HttpContext.Session.GetString("UserName")
+                           ?? HttpContext.Session.GetString("Username");
+            if (!string.IsNullOrWhiteSpace(userName))
+            {
+                var byName = await _context.OperatorsSetups
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(o => o.OperatorName == userName);
+                if (byName != null)
+                    return byName;
+            }
+
+            // Last resort: any setup that has a billing period configured
+            return await _context.OperatorsSetups
+                .AsNoTracking()
+                .Where(o => o.BillingMonth != null && o.BillingMonth != ""
+                            && o.BillingYear != null && o.BillingYear != "")
+                .OrderByDescending(o => o.Uid)
+                .FirstOrDefaultAsync();
+        }
+
+        private async Task<string?> ResolveOperatorIdFromSessionAsync()
+        {
+            var id = HttpContext.Session.GetString("OperatorId");
+            if (!string.IsNullOrWhiteSpace(id))
+                return id;
+
+            var detailJson = HttpContext.Session.GetString("OperatorSetupDetail");
+            if (!string.IsNullOrEmpty(detailJson))
+            {
+                try
+                {
+                    var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(detailJson);
+                    if (dict != null && dict.TryGetValue("OperatorId", out var oid) && !string.IsNullOrWhiteSpace(oid))
+                        return oid;
+                }
+                catch (JsonException)
+                {
+                    // ignore malformed session payload
+                }
+            }
+
+            var userName = HttpContext.Session.GetString("UserName")
+                           ?? HttpContext.Session.GetString("Username");
+            if (!string.IsNullOrWhiteSpace(userName))
+            {
+                var setup = await _context.OperatorsSetups
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(o => o.OperatorName == userName);
+                if (setup != null && !string.IsNullOrWhiteSpace(setup.OperatorID))
+                    return setup.OperatorID;
+            }
+
+            return null;
+        }
+
+        private async Task<MaintenanceBill?> FindLatestUnpaidMaintenanceBillAsync(
+            IReadOnlyList<string> btKeys,
+            bool asNoTracking)
+        {
+            if (btKeys.Count == 0)
+                return null;
+
+            var keySet = btKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var btArray = btKeys.ToArray();
+            var query = asNoTracking
+                ? _context.MaintenanceBills.AsNoTracking()
+                : _context.MaintenanceBills.AsQueryable();
+
+            // Load recent bills for these BT keys, then match unpaid in memory (trim/case-safe).
+            var rows = await query
+                .Where(e => e.Btno != null && btArray.Contains(e.Btno))
+                .OrderByDescending(e => e.Uid)
+                .Take(100)
+                .ToListAsync();
+
+            var match = rows.FirstOrDefault(e =>
+                e.Btno != null &&
+                keySet.Contains(e.Btno.Trim()) &&
+                IsCancellablePaymentStatus(e.PaymentStatus));
+
+            if (match != null)
+                return match;
+
+            // Fallback if DB BT casing/spacing differs from customer keys
+            var loose = await query
+                .OrderByDescending(e => e.Uid)
+                .Take(2000)
+                .ToListAsync();
+
+            return loose.FirstOrDefault(e =>
+                e.Btno != null &&
+                keySet.Contains(e.Btno.Trim()) &&
+                IsCancellablePaymentStatus(e.PaymentStatus));
+        }
+
+        private async Task<MaintenanceBill?> FindPeriodMaintenanceBillAsync(
+            IReadOnlyList<string> btKeys,
+            string billingMonth,
+            string billingYear,
+            bool asNoTracking)
+        {
+            var months = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth);
+            var years = MaintenanceBillDuplicateChecker.YearVariants(billingYear);
+            if (months.Count == 0 || years.Count == 0 || btKeys.Count == 0)
+                return null;
+
+            var monthSet = months.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var yearArray = years.ToArray();
+            var keySet = btKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var query = asNoTracking
+                ? _context.MaintenanceBills.AsNoTracking()
+                : _context.MaintenanceBills.AsQueryable();
+
+            var rows = await query
+                .Where(e => e.BillingYear != null && yearArray.Contains(e.BillingYear))
+                .OrderByDescending(e => e.Uid)
+                .ToListAsync();
+
+            return rows.FirstOrDefault(e =>
+                e.Btno != null &&
+                keySet.Contains(e.Btno.Trim()) &&
+                e.BillingMonth != null &&
+                monthSet.Contains(e.BillingMonth));
+        }
+
+        private async Task<MBillComparison?> FindPeriodComparisonBillAsync(
+            IReadOnlyList<string> btKeys,
+            string billingMonth,
+            string billingYear,
+            bool asNoTracking)
+        {
+            var months = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth);
+            var years = MaintenanceBillDuplicateChecker.YearVariants(billingYear);
+            if (months.Count == 0 || years.Count == 0 || btKeys.Count == 0)
+                return null;
+
+            var monthSet = months.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var yearArray = years.ToArray();
+            var keySet = btKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var query = asNoTracking
+                ? _context.MBillComparisons.AsNoTracking()
+                : _context.MBillComparisons.AsQueryable();
+
+            var rows = await query
+                .Where(e => e.BillingYear != null && yearArray.Contains(e.BillingYear))
+                .OrderByDescending(e => e.Uid)
+                .ToListAsync();
+
+            return rows.FirstOrDefault(e =>
+                e.Btno != null &&
+                keySet.Contains(e.Btno.Trim()) &&
+                e.BillingMonth != null &&
+                monthSet.Contains(e.BillingMonth));
+        }
+
+        private static bool IsCancelledStatus(string? paymentStatus) =>
+            string.Equals(paymentStatus?.Trim(), "Cancelled", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsCancellablePaymentStatus(string? paymentStatus)
+        {
+            if (string.IsNullOrWhiteSpace(paymentStatus))
+                return true;
+
+            var normalized = new string(paymentStatus
+                .Trim()
+                .ToLowerInvariant()
+                .Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_')
+                .ToArray());
+
+            // Exact unpaid only — not partially paid / paid / cancelled
+            return normalized == "unpaid";
+        }
+
+        private static string AppendHistory(string? existing, string line)
+        {
+            if (string.IsNullOrWhiteSpace(existing))
+                return line;
+            return existing.TrimEnd() + Environment.NewLine + line;
         }
 
         private void LoadSizeOptions(string? selectedValue = null)

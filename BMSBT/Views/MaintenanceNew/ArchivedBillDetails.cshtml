@@ -1,0 +1,78 @@
+@model BMSBT.Models.MaintenanceBillArchived
+@{
+    ViewData["Title"] = "Archived Bill Details";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+
+    string Fmt(object? value)
+    {
+        if (value == null) return "—";
+        return value switch
+        {
+            DateOnly d => d.ToString("yyyy-MM-dd"),
+            DateTime dt => dt.ToString("dd-MMM-yyyy HH:mm"),
+            _ => string.IsNullOrWhiteSpace(value.ToString()) ? "—" : value.ToString()!
+        };
+    }
+}
+
+<div class="mb-3">
+    <span class="font-weight-bold text-primary">Archived Bill</span>
+    <span class="badge badge-secondary ml-2">Cancelled</span>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMsg
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+}
+
+<div class="card shadow-sm border-0 mb-3">
+    <div class="card-body">
+        <div class="row mb-2">
+            <div class="col-md-3 font-weight-bold">BT No</div>
+            <div class="col-md-3">@Fmt(Model.Btno)</div>
+            <div class="col-md-3 font-weight-bold">Customer</div>
+            <div class="col-md-3">@Fmt(Model.CustomerName)</div>
+        </div>
+        <div class="row mb-2">
+            <div class="col-md-3 font-weight-bold">Billing Month</div>
+            <div class="col-md-3">@Fmt(Model.BillingMonth)</div>
+            <div class="col-md-3 font-weight-bold">Billing Year</div>
+            <div class="col-md-3">@Fmt(Model.BillingYear)</div>
+        </div>
+        <div class="row mb-2">
+            <div class="col-md-3 font-weight-bold">Amount (Due Date)</div>
+            <div class="col-md-3">@(Model.BillAmountInDueDate?.ToString("N0") ?? "—")</div>
+            <div class="col-md-3 font-weight-bold">After Due Date</div>
+            <div class="col-md-3">@(Model.BillAmountAfterDueDate?.ToString("N0") ?? "—")</div>
+        </div>
+        <div class="row mb-2">
+            <div class="col-md-3 font-weight-bold">Cancelled At</div>
+            <div class="col-md-3">@Fmt(Model.CancelledAt)</div>
+            <div class="col-md-3 font-weight-bold">Cancelled By</div>
+            <div class="col-md-3">@Fmt(Model.CancelledBy)</div>
+        </div>
+        <div class="row mb-2">
+            <div class="col-md-3 font-weight-bold">Original Uid</div>
+            <div class="col-md-3">@Fmt(Model.OriginalUid)</div>
+            <div class="col-md-3 font-weight-bold">Source</div>
+            <div class="col-md-3">@Fmt(Model.SourceTable)</div>
+        </div>
+        <div class="row mb-2">
+            <div class="col-md-3 font-weight-bold">Invoice No</div>
+            <div class="col-md-3">@Fmt(Model.InvoiceNo)</div>
+            <div class="col-md-3 font-weight-bold">Reason</div>
+            <div class="col-md-3">@Fmt(Model.CancelReason)</div>
+        </div>
+        <div class="row">
+            <div class="col-md-3 font-weight-bold">History</div>
+            <div class="col-md-9" style="white-space: pre-wrap;">@Fmt(Model.History)</div>
+        </div>
+    </div>
+    <div class="card-footer bg-white">
+        <a class="btn btn-outline-dark" asp-action="ArchivedBills">Back to Archived Bills</a>
+        <a class="btn btn-outline-secondary" asp-action="MBills">MBills (live)</a>
+    </div>
+</div>

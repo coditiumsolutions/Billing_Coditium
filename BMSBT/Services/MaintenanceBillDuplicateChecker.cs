@@ -178,12 +178,14 @@ public static class MaintenanceBillDuplicateChecker
         var yearArray = years.ToArray();
 
         // Filter by year in SQL (translates to IN). Month + BT matched in memory for format variants.
+        // Cancelled bills do not count as duplicates so the period can be regenerated.
         var rows = db.MaintenanceBills.AsNoTracking()
             .Where(b => b.BillingYear != null && yearArray.Contains(b.BillingYear))
-            .Select(b => new { b.Btno, b.BillingMonth })
+            .Select(b => new { b.Btno, b.BillingMonth, b.PaymentStatus })
             .ToList();
 
         return rows.Any(r =>
+            !IsCancelledStatus(r.PaymentStatus) &&
             r.BillingMonth != null &&
             monthSet.Contains(r.BillingMonth) &&
             BtnoMatchesAnyKey(r.Btno, btKeys));
@@ -209,14 +211,19 @@ public static class MaintenanceBillDuplicateChecker
 
         var rows = await db.MaintenanceBills.AsNoTracking()
             .Where(b => b.BillingYear != null && yearArray.Contains(b.BillingYear))
-            .Select(b => new { b.Btno, b.BillingMonth })
+            .Select(b => new { b.Btno, b.BillingMonth, b.PaymentStatus })
             .ToListAsync(cancellationToken);
 
         return rows.Any(r =>
+            !IsCancelledStatus(r.PaymentStatus) &&
             r.BillingMonth != null &&
             monthSet.Contains(r.BillingMonth) &&
             BtnoMatchesAnyKey(r.Btno, btKeys));
     }
+
+    /// <summary>Soft-cancelled bills are ignored for duplicate / arrears carry-forward.</summary>
+    public static bool IsCancelledStatus(string? paymentStatus) =>
+        string.Equals(paymentStatus?.Trim(), "Cancelled", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Builds an <see cref="MBillComparison"/> row from a newly created <see cref="MaintenanceBill"/>.

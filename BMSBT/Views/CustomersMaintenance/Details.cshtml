@@ -4,12 +4,18 @@
     ViewData["Title"] = "Customer Details";
     Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
     ArgumentNullException.ThrowIfNull(Model);
+    // ViewBag boxes bool as object — do not use `as bool?` (always null).
+    var canCancelBill = ViewBag.CanCancelBill is true;
+    var cancelDisabledReason = ViewBag.CancelBillDisabledReason as string;
+    var cancelBillSummary = ViewBag.CancelBillSummary as string;
 }
 
 <style>
     .cm-detail-page {
         --cm-surface: #ffffff;
         --cm-heading: #0f172a;
+        --cm-title: #000000;
+        --cm-field: #1d4ed8;
         --cm-border: #e2e8f0;
         --cm-row-odd: #fafbfc;
         --cm-row-even: #ffffff;
@@ -34,6 +40,11 @@
         background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
         border-bottom: 1px solid var(--cm-border);
         padding: 0.5rem 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
     }
 
     .cm-detail-card .card-header .cm-header-name {
@@ -41,6 +52,13 @@
         font-weight: 600;
         color: var(--cm-heading);
         margin: 0;
+    }
+
+    .cm-header-actions .btn {
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 0.875rem;
+        padding: 0.4rem 0.85rem;
     }
 
     .cm-badge-soft {
@@ -69,7 +87,7 @@
 
     .cm-detail-table tbody th {
         background: #f8fafc;
-        color: #475569;
+        color: var(--cm-title);
         font-weight: 600;
         font-size: 0.8125rem;
         padding: 0.55rem 0.75rem;
@@ -79,12 +97,19 @@
         text-align: left;
     }
 
+    .cm-detail-table tbody th .fas,
+    .cm-detail-table tbody th .far {
+        color: #64748b;
+    }
+
     .cm-detail-table tbody td {
         padding: 0.55rem 0.75rem;
         border-bottom: 1px solid var(--cm-border);
         vertical-align: middle;
         background: var(--cm-row-even);
         text-align: left;
+        color: var(--cm-field);
+        font-weight: 500;
     }
 
     .cm-detail-table tbody tr:nth-child(even) td {
@@ -141,9 +166,18 @@
             </button>
         </div>
     }
+    @if (TempData["ErrorMessage"] is string errorMsg)
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-2" role="alert">
+            @errorMsg
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    }
     <div class="card cm-detail-card shadow-sm border-0">
         <div class="card-header">
-            <p class="cm-header-name">
+            <p class="cm-header-name mb-0">
                 @(string.IsNullOrWhiteSpace(Model.CustomerName) ? "—" : Model.CustomerName)
                 @if (!string.IsNullOrWhiteSpace(Model.BTNo))
                 {
@@ -158,6 +192,33 @@
                     <span class="cm-badge-soft ml-2">ID @Model.Uid</span>
                 }
             </p>
+            <div class="cm-header-actions btn-group flex-wrap" role="group" aria-label="Bill actions">
+                @if (canCancelBill)
+                {
+                    <button type="button"
+                            class="btn btn-danger"
+                            data-toggle="modal"
+                            data-target="#cancelBillModal"
+                            title="Soft-cancel unpaid bill (keeps row, sets status Cancelled)">
+                        <i class="fas fa-ban" aria-hidden="true"></i> Cancel Bill
+                    </button>
+                }
+                else
+                {
+                    <button type="button"
+                            class="btn btn-outline-danger"
+                            data-toggle="modal"
+                            data-target="#cancelBillUnavailableModal"
+                            title="@(cancelDisabledReason ?? "Cancel Bill unavailable")">
+                        <i class="fas fa-ban" aria-hidden="true"></i> Cancel Bill
+                    </button>
+                }
+                <a class="btn btn-outline-dark"
+                   href="@Url.Action("CustomersMaintenance", "MaintenanceNew")"
+                   title="Back to customer grid">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> Grid
+                </a>
+            </div>
         </div>
 
         <div class="card-body p-0">
@@ -246,21 +307,75 @@
         </div>
 
         <div class="cm-card-footer-actions">
-            <small class="text-muted mb-0 d-none d-sm-block pr-2">
-                <i class="far fa-clock mr-1" aria-hidden="true"></i> Read-only detail &mdash; use Edit to change allowed fields.
+            <small class="text-muted mb-0 pr-2">
+                <i class="far fa-clock mr-1" aria-hidden="true"></i>
+                @if (canCancelBill)
+                {
+                    <text>Cancel Bill moves the unpaid bill to Archived Bills and removes it from live tables.</text>
+                }
+                else if (!string.IsNullOrWhiteSpace(cancelDisabledReason))
+                {
+                    <text>@cancelDisabledReason</text>
+                }
+                else
+                {
+                    <text>Read-only customer detail.</text>
+                }
             </small>
-            <div class="btn-group-actions btn-group flex-wrap justify-content-end" role="group" aria-label="Record actions">
-                <a class="btn btn-primary"
-                   href="@Url.Action("Edit", "CustomersMaintenance", new { id = Model.Uid })"
-                   title="Edit customer">
-                    <i class="fas fa-edit" aria-hidden="true"></i><span class="d-none d-sm-inline"> Edit</span>
-                </a>
-                <a class="btn btn-outline-dark"
-                   href="@Url.Action("CustomersMaintenance", "MaintenanceNew")"
-                   title="Back to customer grid">
-                    <i class="fas fa-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> Grid</span>
-                </a>
-            </div>
         </div>
     </div>
 </div>
+
+@if (canCancelBill)
+{
+    <div class="modal fade" id="cancelBillModal" tabindex="-1" role="dialog" aria-labelledby="cancelBillModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="cancelBillModalLabel">Cancel Bill</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Cancel this unpaid bill? It will be <strong>moved to Archived Bills</strong> and removed from live MBills.</p>
+                    @if (!string.IsNullOrWhiteSpace(cancelBillSummary))
+                    {
+                        <p class="mb-0 text-muted small">@cancelBillSummary</p>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <form asp-action="CancelBill" asp-controller="CustomersMaintenance" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Uid" />
+                        <button type="submit" class="btn btn-danger">
+                            <i class="fas fa-ban" aria-hidden="true"></i> Confirm Cancel
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="modal fade" id="cancelBillUnavailableModal" tabindex="-1" role="dialog" aria-labelledby="cancelBillUnavailableLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="cancelBillUnavailableLabel">Cancel Bill unavailable</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">@(cancelDisabledReason ?? "No unpaid bill is available to cancel for this customer.")</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

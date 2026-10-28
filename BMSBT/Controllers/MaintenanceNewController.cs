@@ -24,20 +24,22 @@ namespace BMSBT.Controllers
         private readonly ICurrentOperatorService _operatorService;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IBillingLogicReader _billingLogicReader;
+        private readonly IMaintenanceBillArchiveService _archiveService;
 
        
         public MaintenanceNewController(
             IHttpClientFactory httpClientFactory,
             BmsbtContext context,
             ICurrentOperatorService operatorService,
-            IBillingLogicReader billingLogicReader)
+            IBillingLogicReader billingLogicReader,
+            IMaintenanceBillArchiveService archiveService)
         {
             _dbContext = context;
             MaintenanceFunctions = new MaintenanceFunctions(_dbContext);
             _operatorService = operatorService;
             _httpClientFactory = httpClientFactory;
             _billingLogicReader = billingLogicReader;
-        
+            _archiveService = archiveService;
         }
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -333,7 +335,7 @@ namespace BMSBT.Controllers
         }
 
         [HttpGet]
-        public PartialViewResult FilterCustomers(string project, string block, string btNo, int? page)
+        public PartialViewResult FilterCustomers(string project, string block, string btNo, string plotNo, int? page)
         {
             var query = _dbContext.CustomersMaintenance.AsQueryable();
 
@@ -350,9 +352,13 @@ namespace BMSBT.Controllers
             if (!string.IsNullOrWhiteSpace(btNo))
             {
                 var term = btNo.Trim();
-                query = query.Where(c =>
-                    (c.BTNo != null && c.BTNo.Contains(term)) ||
-                    c.PloNo.Contains(term));
+                query = query.Where(c => c.BTNo != null && c.BTNo.Contains(term));
+            }
+
+            if (!string.IsNullOrWhiteSpace(plotNo))
+            {
+                var plotTerm = plotNo.Trim();
+                query = query.Where(c => c.PloNo != null && c.PloNo.Contains(plotTerm));
             }
 
             int pageSize = 20;
@@ -536,7 +542,9 @@ namespace BMSBT.Controllers
                         .AsNoTracking()
                         .Where(b => b.BillingMonth == month
                                     && b.BillingYear == year
-                                    && b.Btno != null)
+                                    && b.Btno != null
+                                    && (b.PaymentStatus == null
+                                        || b.PaymentStatus.ToLower() != "cancelled"))
                         .Select(b => b.Btno!);
 
                     if (string.Equals(selectedStatus, "Generated", StringComparison.OrdinalIgnoreCase))
@@ -592,7 +600,9 @@ namespace BMSBT.Controllers
                             .Where(b => b.BillingMonth == month
                                         && b.BillingYear == year
                                         && b.Btno != null
-                                        && pageBtNos.Contains(b.Btno))
+                                        && pageBtNos.Contains(b.Btno)
+                                        && (b.PaymentStatus == null
+                                            || b.PaymentStatus.ToLower() != "cancelled"))
                             .Select(b => b.Btno!)
                             .Distinct()
                             .ToList();
@@ -979,6 +989,123 @@ namespace BMSBT.Controllers
             {
                 return NotFound();
             }
+
+            LoadCustomerPlotFieldsForBill(bill.Btno);
+            ViewBag.CanCancelBill = CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus);
+            return View(bill);
+        }
+
+        /// <summary>
+        /// Cancel unpaid bill by Uid: archive to MaintenanceBillsArchived, delete from live tables.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelBill(int id)
+        {
+            var bill = await _dbContext.MaintenanceBills.AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Uid == id);
+            if (bill == null)
+            {
+                return NotFound();
+            }
+
+            if (!CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus))
+            {
+                TempData["ErrorMessage"] =
+                    $"Only unpaid bills can be cancelled. Current status: {bill.PaymentStatus ?? "(empty)"}.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            var user = HttpContext.Session.GetString("UserName")
+                       ?? HttpContext.Session.GetString("Username")
+                       ?? "System";
+            var bt = bill.Btno;
+            var month = bill.BillingMonth;
+            var year = bill.BillingYear;
+
+            var archived = await _archiveService.ArchiveAndRemoveAsync(
+                bill, user, "Cancelled from bill details");
+
+            if (!string.IsNullOrWhiteSpace(bt))
+            {
+                var btTrim = bt.Trim();
+                var customer = await _dbContext.CustomersMaintenance
+                    .FirstOrDefaultAsync(c =>
+                        (c.BTNo != null && c.BTNo == btTrim) ||
+                        (c.BTNoMaintenance != null && c.BTNoMaintenance == btTrim));
+                if (customer != null)
+                {
+                    var historyLine = $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Cancelled & archived by {user}";
+                    customer.BillStatusMaint = null;
+                    customer.BillGenerationStatus = null;
+                    customer.History = string.IsNullOrWhiteSpace(customer.History)
+                        ? historyLine
+                        : customer.History.TrimEnd() + Environment.NewLine + historyLine;
+                    await _dbContext.SaveChangesAsync();
+                }
+            }
+
+            TempData["SuccessMessage"] =
+                $"Bill {bt} ({month} {year}) cancelled and moved to Archived Bills.";
+            return RedirectToAction(nameof(ArchivedBillDetails), new { id = archived.Uid });
+        }
+
+        /// <summary>Cancelled / archived maintenance bills (dbo.MaintenanceBillsArchived).</summary>
+        [HttpGet]
+        public async Task<IActionResult> ArchivedBills(
+            string? selectedMonth,
+            string? selectedYear,
+            string? btNoSearch,
+            int? page)
+        {
+            await _archiveService.EnsureSchemaAsync();
+
+            var query = _dbContext.MaintenanceBillsArchived.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(selectedMonth))
+                query = query.Where(b => b.BillingMonth == selectedMonth);
+
+            if (!string.IsNullOrWhiteSpace(selectedYear))
+                query = query.Where(b => b.BillingYear == selectedYear);
+
+            if (!string.IsNullOrWhiteSpace(btNoSearch))
+            {
+                var term = btNoSearch.Trim();
+                query = query.Where(b => b.Btno != null && b.Btno.Contains(term));
+            }
+
+            var pageNumber = page ?? 1;
+            var pageSize = 50;
+            var list = await query
+                .OrderByDescending(b => b.CancelledAt)
+                .ThenByDescending(b => b.Uid)
+                .ToListAsync();
+            var bills = list.ToPagedList(pageNumber, pageSize);
+
+            ViewBag.SelectedMonth = selectedMonth;
+            ViewBag.SelectedYear = selectedYear;
+            ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.Months = new List<string>
+            {
+                "January","February","March","April","May","June",
+                "July","August","September","October","November","December"
+            };
+            ViewBag.Years = Enumerable.Range(DateTime.Now.Year - 5, 8)
+                .Select(y => y.ToString())
+                .Reverse()
+                .ToList();
+
+            return View(bills);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ArchivedBillDetails(int id)
+        {
+            await _archiveService.EnsureSchemaAsync();
+            var bill = await _dbContext.MaintenanceBillsArchived.AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Uid == id);
+            if (bill == null)
+                return NotFound();
 
             LoadCustomerPlotFieldsForBill(bill.Btno);
             return View(bill);

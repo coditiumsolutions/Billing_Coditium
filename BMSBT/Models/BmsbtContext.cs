@@ -66,6 +66,8 @@ public partial class BmsbtContext : DbContext
 
     public virtual DbSet<MaintenanceBill> MaintenanceBills { get; set; }
 
+    public virtual DbSet<MaintenanceBillArchived> MaintenanceBillsArchived { get; set; }
+
     public virtual DbSet<MaintenanceTarrif> MaintenanceTarrifs { get; set; }
 
     public virtual DbSet<MeterType> MeterTypes { get; set; }
@@ -442,6 +444,28 @@ public partial class BmsbtContext : DbContext
                 .HasConversion(
                     v => v.HasValue ? (decimal)v.Value : (decimal?)null,
                     v => v.HasValue ? (int)Math.Round(v.Value, MidpointRounding.AwayFromZero) : (int?)null);
+        });
+
+        modelBuilder.Entity<MaintenanceBillArchived>(entity =>
+        {
+            entity.ToTable("MaintenanceBillsArchived");
+            entity.HasKey(e => e.Uid);
+            entity.Property(e => e.MaintCharges)
+                .HasColumnType("decimal(18,0)")
+                .HasConversion(
+                    v => v.HasValue ? (decimal)v.Value : (decimal?)null,
+                    v => v.HasValue ? (int)Math.Round(v.Value, MidpointRounding.AwayFromZero) : (int?)null);
+            entity.Property(e => e.Arrears)
+                .HasColumnType("decimal(18,1)")
+                .HasConversion(
+                    v => v.HasValue ? (decimal)v.Value : (decimal?)null,
+                    v => v.HasValue ? (int)Math.Round(v.Value, MidpointRounding.AwayFromZero) : (int?)null);
+            entity.Property(e => e.Btno).HasMaxLength(50);
+            entity.Property(e => e.BillingMonth).HasMaxLength(50);
+            entity.Property(e => e.BillingYear).HasMaxLength(50);
+            entity.Property(e => e.SourceTable).HasMaxLength(40);
+            entity.Property(e => e.CancelledBy).HasMaxLength(100);
+            entity.Property(e => e.CancelReason).HasMaxLength(200);
         });
 
         modelBuilder.Entity<MBillComparison>(entity =>

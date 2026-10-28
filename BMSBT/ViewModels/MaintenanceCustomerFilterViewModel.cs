@@ -10,6 +10,7 @@ namespace BMSBT.ViewModels
         public string? SelectedProject { get; set; }
         public string? SelectedBlock { get; set; }
         public string? SearchBtNo { get; set; }
+        public string? SearchPlotNo { get; set; }
 
         public List<string> Projects { get; set; } = new List<string>();
         public List<string> Blocks { get; set; } = new List<string>();
