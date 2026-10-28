@@ -7,8 +7,10 @@
         public string? BillingYear { get; set; }
         public string? Btno { get; set; }
 
-        // Section 2 — from MBill_Comparison
+        // Section 2 — from Find Bill (MBill_Comparison or MaintenanceBills)
         public int? BillUid { get; set; }
+        /// <summary>Comparison or Maintenance — required because Uids are not shared across tables.</summary>
+        public string? BillSource { get; set; }
         public string? ReferenceNumber { get; set; }
         public string? CustomerName { get; set; }
         public string? BillBillingMonth { get; set; }

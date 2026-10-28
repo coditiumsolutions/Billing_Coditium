@@ -39,6 +39,18 @@
         padding: 0.2rem 0.45rem;
         font-size: 0.8125rem;
     }
+    .pay-now-actions {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-top: 0.75rem;
+    }
+    #btnPayNow {
+        min-width: 220px;
+        padding-left: 2rem;
+        padding-right: 2rem;
+        font-weight: 600;
+    }
 </style>
 
 <div class="card shadow-lg">
@@ -49,6 +61,7 @@
         <form asp-action="OpenBill" asp-controller="MaintenanceBill" method="post" id="paymentForm">
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="BillUid" id="BillUid" />
+            <input type="hidden" asp-for="BillSource" id="BillSource" />
 
             <!-- Section 1: Find Bill -->
             <div class="pay-section">
@@ -165,11 +178,11 @@
                 </div>
             </div>
 
-            <div class="mt-2">
-                <button type="submit" name="submitAction" value="SearchBill" class="btn btn-success btn-sm">Search Bill</button>
-                <button type="submit" name="submitAction" value="MarkPaid" class="btn btn-outline-primary btn-sm">Mark Paid</button>
-                <button type="submit" name="submitAction" value="MarkPaidWithSurcharge" class="btn btn-outline-info btn-sm">Mark Paid With Surcharge</button>
-                <button type="submit" name="submitAction" value="PayNow" class="btn btn-primary btn-sm" id="btnPayNow">Pay Now</button>
+            <div class="pay-now-actions">
+                <button type="submit" name="submitAction" value="SearchBill" class="btn btn-success btn-sm d-none">Search Bill</button>
+                <button type="submit" name="submitAction" value="MarkPaid" class="btn btn-outline-primary btn-sm d-none">Mark Paid</button>
+                <button type="submit" name="submitAction" value="MarkPaidWithSurcharge" class="btn btn-outline-info btn-sm d-none">Mark Paid With Surcharge</button>
+                <button type="submit" name="submitAction" value="PayNow" class="btn btn-primary" id="btnPayNow">Pay Now</button>
             </div>
         </form>
     </div>
@@ -312,6 +325,7 @@
 
         function clearBillDetails() {
             setVal("BillUid", "");
+            setVal("BillSource", "");
             setVal("ReferenceNumber", "");
             setVal("CustomerName", "");
             setVal("BillBillingMonth", "");
@@ -324,6 +338,7 @@
 
         function fillBillDetails(data) {
             setVal("BillUid", data.uid);
+            setVal("BillSource", data.source || "Comparison");
             setVal("ReferenceNumber", data.referenceNumber || "");
             setVal("CustomerName", data.customerName || "");
             setVal("BillBillingMonth", data.billingMonth || "");
@@ -398,6 +413,7 @@
                     }
                     fillBillDetails({
                         uid: data.uid != null ? data.uid : data.Uid,
+                        source: data.source != null ? data.source : data.Source,
                         customerName: data.customerName != null ? data.customerName : data.CustomerName,
                         billingMonth: data.billingMonth != null ? data.billingMonth : data.BillingMonth,
                         billingYear: data.billingYear != null ? data.billingYear : data.BillingYear,

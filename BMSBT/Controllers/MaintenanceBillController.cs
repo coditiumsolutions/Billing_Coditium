@@ -890,8 +890,12 @@ namespace BMSBT.Controllers
             return result;
         }
 
+        private const string BillSourceComparison = "Comparison";
+        private const string BillSourceMaintenance = "Maintenance";
+
         /// <summary>
-        /// AJAX: find a bill in MBill_Comparison by the selected tracking number, billing month, and billing year.
+        /// AJAX: find a bill by tracking number, billing month, and year.
+        /// Prefers MBill_Comparison; falls back to MaintenanceBills when the comparison row is missing.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -926,35 +930,62 @@ namespace BMSBT.Controllers
 
             try
             {
-                var bill = FindComparisonBill(btno, billingMonth, billingYear, asNoTracking: true);
-
-                if (bill == null)
+                var comparison = FindComparisonBill(btno, billingMonth, billingYear, asNoTracking: true);
+                if (comparison != null)
                 {
+                    var amount = comparison.BillAmountInDueDate
+                        ?? (comparison.MaintCharges.HasValue
+                            ? (int)Math.Round(comparison.MaintCharges.Value, MidpointRounding.AwayFromZero)
+                            : (int?)null)
+                        ?? comparison.BillAmountAfterDueDate
+                        ?? 0;
+
                     return Json(new BillLookupResponse
                     {
-                        Found = false,
-                        Message = "No bill found for this Tracking No and Month"
+                        Found = true,
+                        Uid = comparison.Uid,
+                        Source = BillSourceComparison,
+                        Btno = comparison.Btno,
+                        CustomerName = comparison.CustomerName,
+                        BillingMonth = comparison.BillingMonth,
+                        BillingYear = comparison.BillingYear,
+                        Amount = amount,
+                        BillAmountInDueDate = comparison.BillAmountInDueDate ?? amount,
+                        BillAmountAfterDueDate = comparison.BillAmountAfterDueDate,
+                        PaymentStatus = comparison.PaymentStatus,
+                        ReferenceNumber = comparison.CustomerNo
                     });
                 }
 
-                var amount = bill.BillAmountInDueDate
-                    ?? (bill.MaintCharges.HasValue ? (int)Math.Round(bill.MaintCharges.Value, MidpointRounding.AwayFromZero) : (int?)null)
-                    ?? bill.BillAmountAfterDueDate
-                    ?? 0;
+                var liveBill = FindMaintenanceBill(btno, billingMonth, billingYear, asNoTracking: true);
+                if (liveBill != null)
+                {
+                    var amount = liveBill.BillAmountInDueDate
+                        ?? liveBill.MaintCharges
+                        ?? liveBill.BillAmountAfterDueDate
+                        ?? 0;
+
+                    return Json(new BillLookupResponse
+                    {
+                        Found = true,
+                        Uid = liveBill.Uid,
+                        Source = BillSourceMaintenance,
+                        Btno = liveBill.Btno,
+                        CustomerName = liveBill.CustomerName,
+                        BillingMonth = liveBill.BillingMonth,
+                        BillingYear = liveBill.BillingYear,
+                        Amount = amount,
+                        BillAmountInDueDate = liveBill.BillAmountInDueDate ?? amount,
+                        BillAmountAfterDueDate = liveBill.BillAmountAfterDueDate,
+                        PaymentStatus = liveBill.PaymentStatus,
+                        ReferenceNumber = liveBill.CustomerNo
+                    });
+                }
 
                 return Json(new BillLookupResponse
                 {
-                    Found = true,
-                    Uid = bill.Uid,
-                    Btno = bill.Btno,
-                    CustomerName = bill.CustomerName,
-                    BillingMonth = bill.BillingMonth,
-                    BillingYear = bill.BillingYear,
-                    Amount = amount,
-                    BillAmountInDueDate = bill.BillAmountInDueDate ?? amount,
-                    BillAmountAfterDueDate = bill.BillAmountAfterDueDate,
-                    PaymentStatus = bill.PaymentStatus,
-                    ReferenceNumber = bill.CustomerNo
+                    Found = false,
+                    Message = BuildBillNotFoundMessage(btno, billingMonth, billingYear)
                 });
             }
             catch (Exception)
@@ -965,6 +996,36 @@ namespace BMSBT.Controllers
                     Message = "Unable to look up the bill. Please try again."
                 });
             }
+        }
+
+        private string BuildBillNotFoundMessage(string btno, string billingMonth, string billingYear)
+        {
+            var trimmedBt = btno.Trim();
+            var displayMonth = MaintenanceBillDuplicateChecker.ToDisplayMonth(billingMonth);
+            var year = billingYear.Trim();
+
+            var other = _dbContext.MaintenanceBills.AsNoTracking()
+                .Where(e => e.Btno != null && e.Btno.Trim() == trimmedBt)
+                .OrderByDescending(e => e.Uid)
+                .Select(e => new { e.BillingMonth, e.BillingYear })
+                .FirstOrDefault();
+
+            if (other == null)
+            {
+                other = _dbContext.MBillComparisons.AsNoTracking()
+                    .Where(e => e.Btno != null && e.Btno.Trim() == trimmedBt)
+                    .OrderByDescending(e => e.Uid)
+                    .Select(e => new { e.BillingMonth, e.BillingYear })
+                    .FirstOrDefault();
+            }
+
+            if (other != null)
+            {
+                var otherMonth = MaintenanceBillDuplicateChecker.ToDisplayMonth(other.BillingMonth);
+                return $"No bill for {trimmedBt} in {displayMonth} {year}. Latest found: {otherMonth} {other.BillingYear}.";
+            }
+
+            return "No bill found for this Tracking No and Month";
         }
 
         /// <summary>
@@ -1005,15 +1066,46 @@ namespace BMSBT.Controllers
                 .FirstOrDefault();
         }
 
-        /// <summary>AJAX: update payment status on the MBill_Comparison row found by Find Bill, and the matching MaintenanceBills row.</summary>
+        /// <summary>AJAX: update payment status on the bill found by Find Bill (comparison and/or live MaintenanceBills).</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult UpdateBillPaymentStatus(int uid, string paymentStatus, string? bankBranch)
+        public IActionResult UpdateBillPaymentStatus(int uid, string paymentStatus, string? bankBranch, string? billSource = null)
         {
             try
             {
-                var bill = _dbContext.MBillComparisons.FirstOrDefault(b => b.Uid == uid);
-                if (bill == null)
+                if (string.IsNullOrWhiteSpace(paymentStatus))
+                    paymentStatus = "Paid";
+
+                var status = paymentStatus.Trim();
+                var paidOn = DateOnly.FromDateTime(DateTime.Now);
+                var bank = string.IsNullOrWhiteSpace(bankBranch) ? null : bankBranch.Trim();
+                var isPaid = status.Equals("Paid", StringComparison.OrdinalIgnoreCase);
+                var source = NormalizeBillSource(billSource);
+
+                MBillComparison? comparison = null;
+                MaintenanceBill? liveBill = null;
+
+                if (source == BillSourceMaintenance)
+                {
+                    liveBill = _dbContext.MaintenanceBills.FirstOrDefault(b => b.Uid == uid);
+                    if (liveBill != null)
+                        comparison = FindComparisonBill(liveBill.Btno, liveBill.BillingMonth, liveBill.BillingYear);
+                }
+                else
+                {
+                    comparison = _dbContext.MBillComparisons.FirstOrDefault(b => b.Uid == uid);
+                    if (comparison != null)
+                        liveBill = FindMaintenanceBill(comparison.Btno, comparison.BillingMonth, comparison.BillingYear);
+                    else
+                    {
+                        // Legacy callers without BillSource: try live table if comparison Uid miss.
+                        liveBill = _dbContext.MaintenanceBills.FirstOrDefault(b => b.Uid == uid);
+                        if (liveBill != null)
+                            comparison = FindComparisonBill(liveBill.Btno, liveBill.BillingMonth, liveBill.BillingYear);
+                    }
+                }
+
+                if (comparison == null && liveBill == null)
                 {
                     return Json(new BillStatusUpdateResponse
                     {
@@ -1022,21 +1114,15 @@ namespace BMSBT.Controllers
                     });
                 }
 
-                if (string.IsNullOrWhiteSpace(paymentStatus))
-                    paymentStatus = "Paid";
+                if (comparison != null)
+                {
+                    comparison.PaymentStatus = status;
+                    comparison.PaymentDate = isPaid ? paidOn : null;
+                    if (isPaid && bank != null)
+                        comparison.BankDetail = bank;
+                    comparison.LastUpdated = DateTime.UtcNow;
+                }
 
-                var status = paymentStatus.Trim();
-                var paidOn = DateOnly.FromDateTime(DateTime.Now);
-                var bank = string.IsNullOrWhiteSpace(bankBranch) ? null : bankBranch.Trim();
-                var isPaid = status.Equals("Paid", StringComparison.OrdinalIgnoreCase);
-
-                bill.PaymentStatus = status;
-                bill.PaymentDate = isPaid ? paidOn : null;
-                if (isPaid && bank != null)
-                    bill.BankDetail = bank;
-                bill.LastUpdated = DateTime.UtcNow;
-
-                var liveBill = FindMaintenanceBill(bill.Btno, bill.BillingMonth, bill.BillingYear);
                 if (liveBill != null)
                 {
                     liveBill.PaymentStatus = status;
@@ -1052,7 +1138,7 @@ namespace BMSBT.Controllers
                 {
                     Success = true,
                     Message = "Bill status updated successfully",
-                    PaymentStatus = bill.PaymentStatus
+                    PaymentStatus = comparison?.PaymentStatus ?? liveBill?.PaymentStatus
                 });
             }
             catch (Exception)
@@ -1065,7 +1151,14 @@ namespace BMSBT.Controllers
             }
         }
 
-        private MaintenanceBill? FindMaintenanceBill(string? btno, string? billingMonth, string? billingYear)
+        private static string NormalizeBillSource(string? billSource)
+        {
+            if (string.Equals(billSource?.Trim(), BillSourceMaintenance, StringComparison.OrdinalIgnoreCase))
+                return BillSourceMaintenance;
+            return BillSourceComparison;
+        }
+
+        private MaintenanceBill? FindMaintenanceBill(string? btno, string? billingMonth, string? billingYear, bool asNoTracking = false)
         {
             if (string.IsNullOrWhiteSpace(btno) || string.IsNullOrWhiteSpace(billingMonth) || string.IsNullOrWhiteSpace(billingYear))
                 return null;
@@ -1073,8 +1166,14 @@ namespace BMSBT.Controllers
             var trimmedBt = btno.Trim();
             var months = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth);
             var years = MaintenanceBillDuplicateChecker.YearVariants(billingYear);
+            if (months.Count == 0 || years.Count == 0)
+                return null;
 
-            return _dbContext.MaintenanceBills
+            var query = asNoTracking
+                ? _dbContext.MaintenanceBills.AsNoTracking()
+                : _dbContext.MaintenanceBills.AsQueryable();
+
+            return query
                 .Where(e =>
                     e.Btno != null &&
                     e.BillingMonth != null &&
@@ -1101,14 +1200,8 @@ namespace BMSBT.Controllers
                 return PaymentFormView(model);
             }
 
-            var bill = _dbContext.MaintenanceBills
-                .FirstOrDefault(e =>
-                    e.BillingMonth == model.BillingMonth &&
-                    e.BillingYear == model.BillingYear &&
-                    e.PaymentStatus == "Unpaid" &&
-                    e.Btno == model.Btno);
-
-            if (bill == null)
+            var bill = FindMaintenanceBill(model.Btno, model.BillingMonth, model.BillingYear);
+            if (bill == null || !string.Equals(bill.PaymentStatus, "Unpaid", StringComparison.OrdinalIgnoreCase))
             {
                 TempData["ErrorMessage"] = "No unpaid bill found for selected month.";
                 return PaymentFormView(model);
@@ -1116,6 +1209,8 @@ namespace BMSBT.Controllers
             // Update the model with values from the database
             model.ReferenceNumber = bill.CustomerNo;
             model.CustomerName = bill.CustomerName;
+            model.BillUid = bill.Uid;
+            model.BillSource = BillSourceMaintenance;
 
             ModelState.Clear();
             return PaymentFormView(model);
@@ -1132,14 +1227,8 @@ namespace BMSBT.Controllers
         [HttpPost]
         public IActionResult MarkPaid(BillViewModel model)
         {
-            var bill = _dbContext.MaintenanceBills
-               .FirstOrDefault(e => e.BillingMonth == model.BillingMonth &&
-                                    e.BillingYear == model.BillingYear &&
-                                    e.Btno == model.Btno &&
-                                    e.PaymentStatus == "Unpaid"
-
-                                    );
-            if (bill == null)
+            var bill = FindMaintenanceBill(model.Btno, model.BillingMonth, model.BillingYear);
+            if (bill == null || !string.Equals(bill.PaymentStatus, "Unpaid", StringComparison.OrdinalIgnoreCase))
             {
                 TempData["ErrorMessage"] = "No unpaid bill found for selected month.";
                 return PaymentFormView(model);
@@ -1202,18 +1291,37 @@ namespace BMSBT.Controllers
                 return PaymentFormView(model);
             }
 
-            var comparisonBill = _dbContext.MBillComparisons.FirstOrDefault(b => b.Uid == model.BillUid.Value);
-            if (comparisonBill == null)
+            var source = NormalizeBillSource(model.BillSource);
+            MBillComparison? comparisonBill = null;
+            MaintenanceBill? liveBill = null;
+
+            if (source == BillSourceMaintenance)
+            {
+                liveBill = _dbContext.MaintenanceBills.FirstOrDefault(b => b.Uid == model.BillUid.Value);
+                if (liveBill != null)
+                    comparisonBill = FindComparisonBill(liveBill.Btno, liveBill.BillingMonth, liveBill.BillingYear);
+            }
+            else
+            {
+                comparisonBill = _dbContext.MBillComparisons.FirstOrDefault(b => b.Uid == model.BillUid.Value);
+                if (comparisonBill != null)
+                    liveBill = FindMaintenanceBill(comparisonBill.Btno, comparisonBill.BillingMonth, comparisonBill.BillingYear);
+            }
+
+            if (comparisonBill == null && liveBill == null)
             {
                 TempData["ErrorMessage"] = "Bill not found.";
                 return PaymentFormView(model);
             }
 
+            var amountInDue = comparisonBill?.BillAmountInDueDate ?? liveBill?.BillAmountInDueDate;
+            var amountAfterDue = comparisonBill?.BillAmountAfterDueDate ?? liveBill?.BillAmountAfterDueDate;
+
             var paidOn = model.PaidOn.HasValue
                 ? DateOnly.FromDateTime(model.PaidOn.Value)
                 : DateOnly.FromDateTime(DateTime.Now);
 
-            var paidAmount = ResolvePaidAmount(model, comparisonBill);
+            var paidAmount = ResolvePaidAmount(model, amountInDue, amountAfterDue);
 
             if ((IsOtherAmountPayment(paymentType) || IsAdvancePaidPayment(paymentType))
                 && (!paidAmount.HasValue || paidAmount.Value <= 0))
@@ -1226,8 +1334,8 @@ namespace BMSBT.Controllers
 
             if (IsAdvancePaidPayment(paymentType) && paidAmount.HasValue)
             {
-                var inDue = comparisonBill.BillAmountInDueDate ?? 0;
-                var afterDue = comparisonBill.BillAmountAfterDueDate ?? 0;
+                var inDue = amountInDue ?? 0;
+                var afterDue = amountAfterDue ?? 0;
                 if (paidAmount.Value <= inDue || paidAmount.Value <= afterDue)
                 {
                     TempData["ErrorMessage"] =
@@ -1239,17 +1347,23 @@ namespace BMSBT.Controllers
             var advanceAmount = ResolveAdvanceAmount(
                 paymentType,
                 paidAmount,
-                comparisonBill.BillAmountInDueDate,
-                comparisonBill.BillAmountAfterDueDate);
+                amountInDue,
+                amountAfterDue);
 
             // Advance Paid is recorded as Paid status; AdvanceAmount holds the surplus.
             var statusToSave = IsAdvancePaidPayment(paymentType) ? "Paid" : paymentType;
 
-            ApplyPaymentToBill(comparisonBill, statusToSave, paidOn, model.BankBranch, model.PaymentMethod, paidAmount, advanceAmount);
+            if (comparisonBill != null)
+                ApplyPaymentToBill(comparisonBill, statusToSave, paidOn, model.BankBranch, model.PaymentMethod, paidAmount, advanceAmount);
 
-            var liveBill = FindMaintenanceBill(comparisonBill.Btno, comparisonBill.BillingMonth, comparisonBill.BillingYear);
             if (liveBill != null)
                 ApplyPaymentToBill(liveBill, statusToSave, paidOn, model.BankBranch, model.PaymentMethod, paidAmount, advanceAmount);
+            else if (comparisonBill != null)
+            {
+                liveBill = FindMaintenanceBill(comparisonBill.Btno, comparisonBill.BillingMonth, comparisonBill.BillingYear);
+                if (liveBill != null)
+                    ApplyPaymentToBill(liveBill, statusToSave, paidOn, model.BankBranch, model.PaymentMethod, paidAmount, advanceAmount);
+            }
 
             _dbContext.SaveChanges();
 
@@ -1257,6 +1371,11 @@ namespace BMSBT.Controllers
             model.PaidAmount = paidAmount;
             model.PaidOn = paidOn.ToDateTime(TimeOnly.MinValue);
             model.PaymentType = paymentType;
+            model.BillSource = comparisonBill != null ? BillSourceComparison : BillSourceMaintenance;
+            if (comparisonBill != null)
+                model.BillUid = comparisonBill.Uid;
+            else if (liveBill != null)
+                model.BillUid = liveBill.Uid;
 
             TempData["SuccessMessage"] = advanceAmount.HasValue && advanceAmount.Value > 0
                 ? $"Payment saved successfully. Advance Amount: {advanceAmount.Value}"
@@ -1277,13 +1396,16 @@ namespace BMSBT.Controllers
         private static bool IsPaidPayment(string? paymentType) =>
             string.Equals(paymentType?.Trim(), "Paid", StringComparison.OrdinalIgnoreCase);
 
-        private static int? ResolvePaidAmount(BillViewModel model, MBillComparison bill)
+        private static int? ResolvePaidAmount(BillViewModel model, MBillComparison bill) =>
+            ResolvePaidAmount(model, bill.BillAmountInDueDate, bill.BillAmountAfterDueDate);
+
+        private static int? ResolvePaidAmount(BillViewModel model, int? billAmountInDueDate, int? billAmountAfterDueDate)
         {
             var paymentType = model.PaymentType;
             if (IsPaidPayment(paymentType))
-                return model.PaidAmount ?? bill.BillAmountInDueDate;
+                return model.PaidAmount ?? billAmountInDueDate;
             if (IsPaidWithSurcharge(paymentType))
-                return model.PaidAmount ?? bill.BillAmountAfterDueDate;
+                return model.PaidAmount ?? billAmountAfterDueDate;
             return model.PaidAmount;
         }
 
