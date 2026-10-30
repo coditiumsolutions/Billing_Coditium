@@ -1,0 +1,246 @@
+@model BMSBT.ViewModels.ECustomerImportPreviewViewModel?
+@{
+    ViewData["Title"] = "Import E-Customers";
+    Layout = "_LayoutSSQCustomers";
+    var result = ViewBag.ImportResult as BMSBT.ViewModels.CustomerImportResultViewModel;
+    var preview = Model;
+}
+
+<style>
+    .import-card {
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .import-card .card-header {
+        background: #00203F;
+        color: #fff;
+        font-weight: 400;
+    }
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+    }
+    .btn-theme:hover {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+    .field-map th, .field-map td,
+    .preview-table th, .preview-table td {
+        font-size: 0.8rem;
+        font-weight: 400;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+    .field-map .excel-col { color: #5B4FC7; }
+    .preview-table .col-label { color: #000; }
+    .preview-table .col-value { color: #5B4FC7; }
+    .status-ready { color: #1b7a3d; }
+    .status-skip { color: #9a6b00; }
+    .status-fail { color: #b00020; }
+    .preview-wrap {
+        max-height: 480px;
+        overflow: auto;
+        border: 1px solid #dee2e6;
+    }
+</style>
+
+<div class="import-card card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-file-excel mr-1"></i> Import E-Customers</h5>
+    </div>
+    <div class="card-body">
+        @if (TempData["SuccessMessage"] is string ok)
+        {
+            <div class="alert alert-success">@ok</div>
+        }
+        @if (TempData["ErrorMessage"] is string err)
+        {
+            <div class="alert alert-danger">@err</div>
+        }
+
+        <p class="mb-3 text-muted">
+            Use the <strong>Customers Electricity.xlsx</strong> template. Upload the file to <strong>preview</strong> mapped rows,
+            then confirm to insert into <code>CustomersDetail</code>.
+        </p>
+
+        <div class="mb-3">
+            <a asp-action="DownloadECustomerImportTemplate" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-download mr-1"></i> Download Template (Customers Electricity.xlsx)
+            </a>
+            <a asp-action="ECustomers" class="btn btn-link btn-sm">Back to E-Customers</a>
+        </div>
+
+        <form asp-action="PreviewECustomers" method="post" enctype="multipart/form-data" class="mb-3">
+            @Html.AntiForgeryToken()
+            <div class="form-row align-items-end">
+                <div class="form-group col-md-8 mb-2 mb-md-0">
+                    <label for="file">Excel file (.xlsx)</label>
+                    <input type="file" id="file" name="file" class="form-control-file" accept=".xlsx,.xls" required />
+                </div>
+                <div class="form-group col-md-4 mb-0">
+                    <button type="submit" class="btn btn-theme">
+                        <i class="fas fa-eye mr-1"></i> Preview Data
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        @if (result != null)
+        {
+            <div class="alert alert-info mb-0">
+                Inserted: <strong>@result.Inserted</strong> ·
+                Skipped: <strong>@result.Skipped</strong> ·
+                Failed: <strong>@result.Failed</strong>
+            </div>
+            @if (result.Messages.Count > 0)
+            {
+                <ul class="small mt-2 mb-0">
+                    @foreach (var msg in result.Messages.Take(40))
+                    {
+                        <li>@msg</li>
+                    }
+                    @if (result.Messages.Count > 40)
+                    {
+                        <li>…and @(result.Messages.Count - 40) more</li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+</div>
+
+@if (preview != null && preview.Rows.Count > 0)
+{
+    <div class="import-card card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+            <span>
+                Preview@(string.IsNullOrWhiteSpace(preview.FileName) ? "" : $": {preview.FileName}")
+            </span>
+            <span class="small">
+                Total @preview.TotalRows ·
+                <span class="status-ready">Ready @preview.ReadyCount</span> ·
+                <span class="status-skip">Skip @preview.SkipCount</span> ·
+                <span class="status-fail">Fail @preview.FailCount</span>
+            </span>
+        </div>
+        <div class="card-body">
+            @if (preview.ReadyCount > 0)
+            {
+                <form asp-action="ConfirmImportECustomers" method="post" class="mb-3"
+                      onsubmit="return confirm('Import @preview.ReadyCount ready row(s) into CustomersDetail?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check mr-1"></i> Confirm Import (@preview.ReadyCount)
+                    </button>
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-warning">No rows are ready to import. Fix Fail/Skip issues and preview again.</div>
+            }
+
+            <div class="preview-wrap">
+                <table class="table table-sm table-bordered preview-table mb-0">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Row</th>
+                            <th>Status</th>
+                            <th>Sr No</th>
+                            <th>Block</th>
+                            <th>Name</th>
+                            <th>House No</th>
+                            <th>Sector</th>
+                            <th>Category</th>
+                            <th>Project Name</th>
+                            <th>Meter No</th>
+                            <th>Bar Code→BTNo</th>
+                            <th>CustomerNo*</th>
+                            <th>Tariff</th>
+                            <th>Tariff Name</th>
+                            <th>Contact</th>
+                            <th>CNIC</th>
+                            <th>Installed On</th>
+                            <th>Marla→Size</th>
+                            <th>Message</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in preview.Rows)
+                        {
+                            var statusClass = r.Status == "Ready" ? "status-ready"
+                                : r.Status == "Skip" ? "status-skip" : "status-fail";
+                            <tr>
+                                <td class="col-label">@r.ExcelRow</td>
+                                <td class="@statusClass">@r.Status</td>
+                                <td class="col-value">@r.SrNo</td>
+                                <td class="col-value">@r.Block</td>
+                                <td class="col-value">@r.CustomerName</td>
+                                <td class="col-value">@r.PloNo</td>
+                                <td class="col-value">@r.Sector</td>
+                                <td class="col-value">@r.Category</td>
+                                <td class="col-value">@r.Project</td>
+                                <td class="col-value">@r.MeterNo</td>
+                                <td class="col-value">@r.BTNo</td>
+                                <td class="col-value">@r.CustomerNo</td>
+                                <td class="col-value">@r.TariffType</td>
+                                <td class="col-value">@r.TariffName</td>
+                                <td class="col-value">@r.MobileNo</td>
+                                <td class="col-value">@r.CnicNo</td>
+                                <td class="col-value">@r.InstalledOn</td>
+                                <td class="col-value">@r.Size</td>
+                                <td class="col-label">@r.Message</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <small class="text-muted d-block mt-2">* Derived for CustomersDetail when Bar Code is empty (sequential CustomerNo; Meter No used as BTNo).</small>
+        </div>
+    </div>
+}
+
+<div class="import-card card">
+    <div class="card-header">Excel → CustomersDetail mapping</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered field-map mb-0">
+                <thead class="thead-light">
+                    <tr>
+                        <th>Excel column</th>
+                        <th>CustomersDetail field</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td class="excel-col">Sr No</td><td>LocationSeqNo</td></tr>
+                    <tr><td class="excel-col">Block</td><td>Block</td></tr>
+                    <tr><td class="excel-col">Name</td><td>CustomerName</td></tr>
+                    <tr><td class="excel-col">House No.</td><td>PloNo</td></tr>
+                    <tr><td class="excel-col">Status</td><td>History note</td></tr>
+                    <tr><td class="excel-col">Sector</td><td>Sector + SubProject</td></tr>
+                    <tr><td class="excel-col">Category</td><td>Category + PlotType</td></tr>
+                    <tr><td class="excel-col">Bar Code</td><td>BTNo (+ CustomerNo when present)</td></tr>
+                    <tr><td class="excel-col">METER NO</td><td>MeterNo (also BTNo when Bar Code empty)</td></tr>
+                    <tr><td class="excel-col">CONTACT NO</td><td>MobileNo</td></tr>
+                    <tr><td class="excel-col">NIC NUMBER</td><td>CNICNo</td></tr>
+                    <tr><td class="excel-col">INSTALLED ON</td><td>InstalledOn</td></tr>
+                    <tr><td class="excel-col">METER TYRE</td><td>MeterType</td></tr>
+                    <tr><td class="excel-col">ADD FURTHER TEX</td><td>FurtherTax</td></tr>
+                    <tr><td class="excel-col">Sale Tex</td><td>SalesTax</td></tr>
+                    <tr><td class="excel-col">incom tex</td><td>IncomeTax</td></tr>
+                    <tr><td class="excel-col">extra tex</td><td>ExtraTax</td></tr>
+                    <tr><td class="excel-col">Tariff</td><td>TariffType</td></tr>
+                    <tr><td class="excel-col">Tariff Name</td><td>TariffName</td></tr>
+                    <tr><td class="excel-col">Project Name</td><td>Project</td></tr>
+                    <tr><td class="excel-col">MARLA</td><td>Size</td></tr>
+                    <tr><td class="excel-col">MULTI / AMI</td><td>History notes</td></tr>
+                    <tr><td class="excel-col">(auto)</td><td>CustomerNo generated when Bar Code empty</td></tr>
+                    <tr><td class="excel-col">READING</td><td>Not stored on customer</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

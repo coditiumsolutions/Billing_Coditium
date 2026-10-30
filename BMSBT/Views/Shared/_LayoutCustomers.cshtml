@@ -49,8 +49,37 @@
             margin-top: 0.75rem;
             margin-bottom: 0.35rem;
         }
-a {
+
+        .sidebar a {
             text-decoration: none !important;
+            color: #fff;
+        }
+
+        .sidebar .nav-parent {
+            color: #b8df10 !important;
+            font-weight: 600;
+            padding: 0.45rem 0.35rem;
+            cursor: pointer;
+        }
+
+        .sidebar .nav-parent .twistee-caret {
+            font-size: 0.75rem;
+            color: #b8df10;
+            transition: transform 0.2s ease;
+        }
+
+        .sidebar .nav-parent[aria-expanded="true"] .twistee-caret {
+            transform: rotate(180deg);
+        }
+
+        .sidebar .submenu a {
+            display: block;
+            padding: 0.35rem 0.25rem;
+            font-size: 0.9rem;
+        }
+
+        .sidebar .submenu a.active-sublink {
+            color: #b8df10;
         }
 </style>
     
@@ -84,27 +113,91 @@ a {
                     </li>
 
                     <li class="nav-item mt-2">
-                        <p class="sidebar-section-title mb-1 px-1">E-Customers</p>
-                        <ul class="nav flex-column ml-2">
-                            <li>
-                                <a asp-controller="SSQCustomers" asp-action="ECustomers">
-                                    <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
-                                    E-Customers
-                                </a>
-                            </li>
-                        </ul>
+                        <a class="nav-link nav-parent d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#eCustomersSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="eCustomersSubMenu"
+                           data-menu-key="ssq-e-customers">
+                            <span>
+                                <i class="fas fa-bolt" style="color: yellowgreen; font-size: 14px;"></i>
+                                E-Customers
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
+                        </a>
+                        <div class="collapse submenu" id="eCustomersSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="ECustomers">
+                                        <i class="fas fa-list" style="color: yellowgreen; font-size: 14px;"></i>
+                                        E-Customers
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="Create">
+                                        <i class="fas fa-plus" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Add E-Customers
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="ECustomerHistory">
+                                        <i class="fas fa-history" style="color: yellowgreen; font-size: 14px;"></i>
+                                        E-Customer History
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="ImportECustomers">
+                                        <i class="fas fa-file-excel" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Import E-Customers
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
                     <li class="nav-item mt-2">
-                        <p class="sidebar-section-title mb-1 px-1">M-Customers</p>
-                        <ul class="nav flex-column ml-2">
-                            <li>
-                                <a asp-controller="SSQCustomers" asp-action="MCustomers">
-                                    <i class="fas fa-cogs" style="color: yellowgreen; font-size: 14px;"></i>
-                                    M-Customers
-                                </a>
-                            </li>
-                        </ul>
+                        <a class="nav-link nav-parent d-flex justify-content-between align-items-center"
+                           data-toggle="collapse"
+                           href="#mCustomersSubMenu"
+                           role="button"
+                           aria-expanded="false"
+                           aria-controls="mCustomersSubMenu"
+                           data-menu-key="ssq-m-customers">
+                            <span>
+                                <i class="fas fa-cogs" style="color: yellowgreen; font-size: 14px;"></i>
+                                M-Customers
+                            </span>
+                            <i class="fas fa-chevron-down twistee-caret"></i>
+                        </a>
+                        <div class="collapse submenu" id="mCustomersSubMenu">
+                            <ul class="nav flex-column ml-3">
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="MCustomers">
+                                        <i class="fas fa-list" style="color: yellowgreen; font-size: 14px;"></i>
+                                        M-Customers
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="MCreate">
+                                        <i class="fas fa-plus" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Add M-Customers
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="MCustomerHistory">
+                                        <i class="fas fa-history" style="color: yellowgreen; font-size: 14px;"></i>
+                                        M-Customer History
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="SSQCustomers" asp-action="ImportMCustomers">
+                                        <i class="fas fa-file-excel" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Import M-Customers
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
                 </ul>
 
@@ -148,6 +241,78 @@ a {
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+    <script>
+        (function () {
+            var storageKey = 'ssqCustomersSidebarMenus';
+
+            function readState() {
+                try {
+                    return JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
+                } catch (e) {
+                    return {};
+                }
+            }
+
+            function writeState(state) {
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify(state));
+                } catch (e) { }
+            }
+
+            function setExpanded($toggle, $menu, expanded) {
+                $toggle.attr('aria-expanded', expanded ? 'true' : 'false');
+                if (expanded) {
+                    $menu.addClass('show');
+                } else {
+                    $menu.removeClass('show');
+                }
+            }
+
+            $(function () {
+                var state = readState();
+                var path = (window.location.pathname || '').toLowerCase();
+
+                $('.sidebar .submenu a').each(function () {
+                    var href = ($(this).attr('href') || '').toLowerCase();
+                    if (!href || href === '#') return;
+                    if (path === href || path.indexOf(href) === 0) {
+                        $(this).addClass('active-sublink');
+                        var $menu = $(this).closest('.collapse');
+                        var menuId = $menu.attr('id');
+                        var $toggle = $('.sidebar .nav-parent[href="#' + menuId + '"]');
+                        var key = $toggle.data('menu-key');
+                        if (key) state[key] = true;
+                        setExpanded($toggle, $menu, true);
+                    }
+                });
+
+                $('.sidebar .nav-parent[data-menu-key]').each(function () {
+                    var $toggle = $(this);
+                    var key = $toggle.data('menu-key');
+                    var menuId = ($toggle.attr('href') || '').replace('#', '');
+                    var $menu = $('#' + menuId);
+                    if (!$menu.length) return;
+                    setExpanded($toggle, $menu, !!state[key]);
+                });
+
+                writeState(state);
+
+                $('.sidebar .nav-parent[data-menu-key]').on('click', function () {
+                    var $toggle = $(this);
+                    var key = $toggle.data('menu-key');
+                    var menuId = ($toggle.attr('href') || '').replace('#', '');
+                    var $menu = $('#' + menuId);
+                    setTimeout(function () {
+                        var open = $menu.hasClass('show');
+                        $toggle.attr('aria-expanded', open ? 'true' : 'false');
+                        var next = readState();
+                        next[key] = open;
+                        writeState(next);
+                    }, 350);
+                });
+            });
+        })();
+    </script>
     @RenderSection("Scripts", required: false)
 </body>
 </html>

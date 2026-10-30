@@ -450,28 +450,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     private async Task<PreviousBillSnapshot?> GetPreviousBillSnapshotAsync(
         string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
     {
-        var prevComparison = await _dbContext.MBillComparisons
-            .AsNoTracking()
-            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
-            .OrderByDescending(b => b.Uid)
-            .Select(b => new PreviousBillSnapshot
-            {
-                BillAmountInDueDate = b.BillAmountInDueDate ?? 0,
-                BillAmountAfterDueDate = b.BillAmountAfterDueDate,
-                PaidAmount = b.PaidAmount,
-                PaymentStatus = b.PaymentStatus,
-                Arrears = b.Arrears ?? 0m,
-                MaintCharges = b.MaintCharges ?? 0m,
-                TaxAmount = b.TaxAmount ?? 0,
-                PaymentDate = b.PaymentDate,
-                DueDate = b.DueDate
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (prevComparison != null)
-            return prevComparison;
-
-        return await _dbContext.MaintenanceBills
+        // Prefer MaintenanceBills (where payments are saved). MBill_Comparison often stays
+        // unpaid after payment → wrongly carried BillAmountAfterDueDate as next-month arrears
+        // (e.g. BTLC-17527 Sep Paid on live, unpaid on Comparison → Oct Arrears=5775).
+        var prevMaint = await _dbContext.MaintenanceBills
             .AsNoTracking()
             .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
             .OrderByDescending(b => b.Uid)
@@ -483,6 +465,27 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 PaymentStatus = b.PaymentStatus,
                 Arrears = b.Arrears ?? 0,
                 MaintCharges = b.MaintCharges ?? 0,
+                TaxAmount = b.TaxAmount ?? 0,
+                PaymentDate = b.PaymentDate,
+                DueDate = b.DueDate
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (prevMaint != null)
+            return prevMaint;
+
+        return await _dbContext.MBillComparisons
+            .AsNoTracking()
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .Select(b => new PreviousBillSnapshot
+            {
+                BillAmountInDueDate = b.BillAmountInDueDate ?? 0,
+                BillAmountAfterDueDate = b.BillAmountAfterDueDate,
+                PaidAmount = b.PaidAmount,
+                PaymentStatus = b.PaymentStatus,
+                Arrears = b.Arrears ?? 0m,
+                MaintCharges = b.MaintCharges ?? 0m,
                 TaxAmount = b.TaxAmount ?? 0,
                 PaymentDate = b.PaymentDate,
                 DueDate = b.DueDate
@@ -596,33 +599,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
 
     private async Task<int> GetPreviousAdvanceAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
     {
-        // Prefer MBill_Comparison, then MaintenanceBills.
-        // Use AdvanceAmount when set; otherwise derive surplus from PaidAmount - BillAmountInDueDate
-        // (e.g. BTLC-22509 August Paid with overpayment but AdvanceAmount left at 0).
-        var comparison = await _dbContext.MBillComparisons
-            .AsNoTracking()
-            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
-            .OrderByDescending(b => b.Uid)
-            .Select(b => new
-            {
-                b.AdvanceAmount,
-                b.PaidAmount,
-                b.BillAmountInDueDate,
-                b.PaymentStatus
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (comparison != null)
-        {
-            var fromComparison = ResolveCarryForwardAdvance(
-                comparison.AdvanceAmount,
-                comparison.PaidAmount,
-                comparison.BillAmountInDueDate,
-                comparison.PaymentStatus);
-            if (fromComparison > 0)
-                return fromComparison;
-        }
-
+        // Prefer MaintenanceBills (payment source of truth), then MBill_Comparison.
+        // Stored AdvanceAmount or true overpayment only — never surcharge (Paid - InDue when Paid with Surcharge).
         var maint = await _dbContext.MaintenanceBills
             .AsNoTracking()
             .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
@@ -632,43 +610,113 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 b.AdvanceAmount,
                 b.PaidAmount,
                 b.BillAmountInDueDate,
+                b.BillAmountAfterDueDate,
                 b.PaymentStatus
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (maint == null)
+        if (maint != null)
+        {
+            return ResolveCarryForwardAdvance(
+                maint.AdvanceAmount,
+                maint.PaidAmount,
+                maint.BillAmountInDueDate,
+                maint.BillAmountAfterDueDate,
+                maint.PaymentStatus);
+        }
+
+        var comparison = await _dbContext.MBillComparisons
+            .AsNoTracking()
+            .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
+            .OrderByDescending(b => b.Uid)
+            .Select(b => new
+            {
+                b.AdvanceAmount,
+                b.PaidAmount,
+                b.BillAmountInDueDate,
+                b.BillAmountAfterDueDate,
+                b.PaymentStatus
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (comparison == null)
             return 0;
 
         return ResolveCarryForwardAdvance(
-            maint.AdvanceAmount,
-            maint.PaidAmount,
-            maint.BillAmountInDueDate,
-            maint.PaymentStatus);
+            comparison.AdvanceAmount,
+            comparison.PaidAmount,
+            comparison.BillAmountInDueDate,
+            comparison.BillAmountAfterDueDate,
+            comparison.PaymentStatus);
     }
 
     /// <summary>
-    /// Carry-forward advance for next month:
-    /// 1) stored AdvanceAmount when &gt; 0
-    /// 2) else PaidAmount - BillAmountInDueDate when Paid/Partially Paid and overpaid
+    /// Carry-forward advance for next month.
+    /// Paid / Paid with Surcharge must NOT treat (PaidAmount - AmountInDueDate) as advance —
+    /// that gap is the surcharge when paid after due, not customer credit.
+    /// Only true overpayment (or an explicitly stored AdvanceAmount from Advance Paid) carries forward.
     /// </summary>
     private static int ResolveCarryForwardAdvance(
         int? advanceAmount,
         int? paidAmount,
         int? billAmountInDueDate,
+        int? billAmountAfterDueDate,
         string? paymentStatus)
     {
+        var paid = paidAmount ?? 0;
+        var inDue = billAmountInDueDate ?? 0;
+        var afterDue = billAmountAfterDueDate ?? 0;
+
+        // Paid with Surcharge: customer paid the after-due bill. Surcharge is NOT advance.
+        if (IsPaidWithSurchargeStatus(paymentStatus))
+        {
+            var owed = afterDue > 0 ? afterDue : inDue;
+            return paid > owed ? paid - owed : 0;
+        }
+
+        // Explicit Advance Paid leftover (status usually saved as Paid with AdvanceAmount set).
         if (advanceAmount.HasValue && advanceAmount.Value > 0)
             return advanceAmount.Value;
 
-        var paid = paidAmount ?? 0;
-        var due = billAmountInDueDate ?? 0;
-        if (due <= 0 || paid <= due)
+        if (inDue <= 0 || paid <= inDue)
             return 0;
 
-        if (IsPaidStatus(paymentStatus) || IsPartiallyPaidStatus(paymentStatus))
-            return paid - due;
+        // Plain Paid: do not treat payment of the surcharge band as advance.
+        // Only amount above after-due (or above in-due when there is no surcharge) is credit.
+        if (IsExactPaidStatus(paymentStatus))
+        {
+            if (afterDue > inDue && paid <= afterDue)
+                return 0;
+            return paid - inDue;
+        }
+
+        if (IsPartiallyPaidStatus(paymentStatus))
+            return paid - inDue;
 
         return 0;
+    }
+
+    private static bool IsPaidWithSurchargeStatus(string? paymentStatus)
+    {
+        if (string.IsNullOrWhiteSpace(paymentStatus))
+            return false;
+
+        var status = new string(paymentStatus
+            .Trim()
+            .ToLowerInvariant()
+            .Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_')
+            .ToArray());
+
+        return status.Contains("paidwithsurcharge", StringComparison.Ordinal)
+               || status == "paidwithsurcharge";
+    }
+
+    private static bool IsExactPaidStatus(string? paymentStatus)
+    {
+        if (string.IsNullOrWhiteSpace(paymentStatus))
+            return false;
+
+        return paymentStatus.Trim().Equals("paid", StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task ClearPreviousAdvanceAmountAsync(string btNo, string prevMonth, string prevYear, CancellationToken cancellationToken)
@@ -866,14 +914,23 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     private static bool IsPaidStatus(string? paymentStatus)
     {
         if (string.IsNullOrWhiteSpace(paymentStatus))
-        {
             return false;
-        }
 
-        var status = paymentStatus.Trim();
-        return status.Equals("paid", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("paid with surcharge", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("paidwithsurcharge", StringComparison.OrdinalIgnoreCase);
+        // Normalize so "Paid", "Paid with Surcharge", "Paid With Surcharge" all match.
+        var status = new string(paymentStatus
+            .Trim()
+            .ToLowerInvariant()
+            .Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_')
+            .ToArray());
+
+        if (status.Contains("partial", StringComparison.Ordinal)
+            || status.Contains("parital", StringComparison.Ordinal)
+            || status == "unpaid")
+            return false;
+
+        return status == "paid"
+            || status == "paidwithsurcharge"
+            || status.StartsWith("paidwith", StringComparison.Ordinal);
     }
 
     /// <summary>

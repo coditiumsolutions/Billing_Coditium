@@ -302,57 +302,88 @@ public class MdBillingService : IMdBillingService
         MaintenanceBill? previousBill,
         CancellationToken ct)
     {
+        // Prefer MaintenanceBills (payment source of truth); Comparison can stay unpaid after payment.
+        if (previousBill != null)
+        {
+            return ResolveCarryForwardAdvance(
+                previousBill.AdvanceAmount,
+                previousBill.PaidAmount,
+                previousBill.BillAmountInDueDate,
+                previousBill.BillAmountAfterDueDate,
+                previousBill.PaymentStatus);
+        }
+
         var comparison = await _db.MBillComparisons
             .AsNoTracking()
             .Where(b => b.Btno == btNo && b.BillingMonth == prevMonth && b.BillingYear == prevYear)
             .OrderByDescending(b => b.Uid)
-            .Select(b => new { b.AdvanceAmount, b.PaidAmount, b.BillAmountInDueDate, b.PaymentStatus })
+            .Select(b => new
+            {
+                b.AdvanceAmount,
+                b.PaidAmount,
+                b.BillAmountInDueDate,
+                b.BillAmountAfterDueDate,
+                b.PaymentStatus
+            })
             .FirstOrDefaultAsync(ct);
 
-        if (comparison != null)
-        {
-            var fromComparison = ResolveCarryForwardAdvance(
-                comparison.AdvanceAmount,
-                comparison.PaidAmount,
-                comparison.BillAmountInDueDate,
-                comparison.PaymentStatus);
-            if (fromComparison > 0)
-                return fromComparison;
-        }
-
-        if (previousBill == null)
+        if (comparison == null)
             return 0;
 
         return ResolveCarryForwardAdvance(
-            previousBill.AdvanceAmount,
-            previousBill.PaidAmount,
-            previousBill.BillAmountInDueDate,
-            previousBill.PaymentStatus);
+            comparison.AdvanceAmount,
+            comparison.PaidAmount,
+            comparison.BillAmountInDueDate,
+            comparison.BillAmountAfterDueDate,
+            comparison.PaymentStatus);
     }
 
+    /// <summary>
+    /// Paid with Surcharge must not treat (Paid - InDue) as advance — that gap is the surcharge.
+    /// Only true overpayment or an explicitly stored AdvanceAmount carries forward.
+    /// </summary>
     private static int ResolveCarryForwardAdvance(
         int? advanceAmount,
         int? paidAmount,
         int? billAmountInDueDate,
+        int? billAmountAfterDueDate,
         string? paymentStatus)
     {
-        if (advanceAmount.HasValue && advanceAmount.Value > 0)
-            return advanceAmount.Value;
-
-        var paid = paidAmount ?? 0;
-        var due = billAmountInDueDate ?? 0;
-        if (due <= 0 || paid <= due)
-            return 0;
-
         if (string.IsNullOrWhiteSpace(paymentStatus))
             return 0;
 
+        var paid = paidAmount ?? 0;
+        var inDue = billAmountInDueDate ?? 0;
+        var afterDue = billAmountAfterDueDate ?? 0;
         var status = paymentStatus.Trim();
-        var isPaid = status.Equals("Paid", StringComparison.OrdinalIgnoreCase)
-            || status.Contains("Paid with", StringComparison.OrdinalIgnoreCase);
+        var statusKey = new string(status
+            .ToLowerInvariant()
+            .Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_')
+            .ToArray());
+
+        // Paid with Surcharge: customer paid the after-due bill. Surcharge is NOT advance.
+        if (statusKey.Contains("paidwithsurcharge", StringComparison.Ordinal))
+        {
+            var owed = afterDue > 0 ? afterDue : inDue;
+            return paid > owed ? paid - owed : 0;
+        }
+
+        if (advanceAmount.HasValue && advanceAmount.Value > 0)
+            return advanceAmount.Value;
+
+        if (inDue <= 0 || paid <= inDue)
+            return 0;
+
+        if (status.Equals("Paid", StringComparison.OrdinalIgnoreCase))
+        {
+            if (afterDue > inDue && paid <= afterDue)
+                return 0;
+            return paid - inDue;
+        }
+
         var isPartial = status.Contains("Partial", StringComparison.OrdinalIgnoreCase)
             || status.Contains("Parital", StringComparison.OrdinalIgnoreCase);
-        return isPaid || isPartial ? paid - due : 0;
+        return isPartial ? paid - inDue : 0;
     }
 
     private async Task ClearPreviousAdvanceAmountAsync(
@@ -380,9 +411,16 @@ public class MdBillingService : IMdBillingService
 
         string status = (previousBill.PaymentStatus ?? "").Trim();
 
-        if (status.Equals("paid", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("paid with surcharge", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("paidwithsurcharge", StringComparison.OrdinalIgnoreCase))
+        var statusKey = new string(status
+            .ToLowerInvariant()
+            .Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_')
+            .ToArray());
+        var isPaid = statusKey == "paid"
+            || statusKey == "paidwithsurcharge"
+            || (statusKey.StartsWith("paidwith", StringComparison.Ordinal)
+                && !statusKey.Contains("partial", StringComparison.Ordinal)
+                && !statusKey.Contains("parital", StringComparison.Ordinal));
+        if (isPaid)
             return (0m, $"PrevBill status='{status}' → Arrears=0");
 
         if (string.IsNullOrWhiteSpace(status)

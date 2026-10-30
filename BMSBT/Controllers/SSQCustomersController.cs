@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using BMSBT.Models;
 using BMSBT.Services;
 using BMSBT.ViewModels;
+using OfficeOpenXml;
 
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -558,6 +560,1066 @@ namespace BMSBT.Controllers
             }
 
             return View("CustomerBillHistory", await BuildMaintenanceBillHistoryAsync(btNo));
+        }
+
+        private const string ECustomerImportPreviewSessionKey = "SSQ_ECustomerImportPreview";
+        private const string MCustomerImportPreviewSessionKey = "SSQ_MCustomerImportPreview";
+
+        // GET: SSQCustomers/ImportECustomers
+        public IActionResult ImportECustomers()
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            return View();
+        }
+
+        // GET: template = Customers Electricity.xlsx format
+        public IActionResult DownloadECustomerImportTemplate()
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            var path = Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "wwwroot",
+                "templates",
+                "Customers_Electricity.xlsx");
+
+            if (!System.IO.File.Exists(path))
+            {
+                TempData["ErrorMessage"] = "Template file was not found on the server.";
+                return RedirectToAction(nameof(ImportECustomers));
+            }
+
+            return PhysicalFile(
+                path,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Customers_Electricity.xlsx");
+        }
+
+        /// <summary>Parse Electricity Excel and show preview — does not insert yet.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PreviewECustomers(IFormFile file)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            if (file == null || file.Length == 0)
+            {
+                TempData["ErrorMessage"] = "Please select a valid Excel file (.xlsx).";
+                return View("ImportECustomers");
+            }
+
+            var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+            if (ext is not (".xlsx" or ".xls"))
+            {
+                TempData["ErrorMessage"] = "Only Excel files (.xlsx / .xls) are allowed.";
+                return View("ImportECustomers");
+            }
+
+            try
+            {
+                ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
+                using var stream = new MemoryStream();
+                await file.CopyToAsync(stream);
+                using var package = new ExcelPackage(stream);
+                var worksheet = package.Workbook.Worksheets.FirstOrDefault();
+                if (worksheet?.Dimension == null)
+                {
+                    TempData["ErrorMessage"] = "Excel sheet is empty.";
+                    return View("ImportECustomers");
+                }
+
+                var headerRow = FindECustomerHeaderRow(worksheet);
+                if (headerRow <= 0)
+                {
+                    TempData["ErrorMessage"] =
+                        "Could not find header row. Expected columns like Block, Name, House No., Project Name, Meter No (Customers Electricity.xlsx format).";
+                    return View("ImportECustomers");
+                }
+
+                var headerMap = BuildExcelHeaderMap(worksheet, headerRow);
+                if (!headerMap.ContainsKey("block") || !headerMap.ContainsKey("customername") || !headerMap.ContainsKey("plono"))
+                {
+                    TempData["ErrorMessage"] =
+                        "Header row must include Block, Name and House No. Download the Customers Electricity template.";
+                    return View("ImportECustomers");
+                }
+
+                var preview = await BuildECustomerImportPreviewAsync(worksheet, headerMap, headerRow, file.FileName);
+                HttpContext.Session.SetString(
+                    ECustomerImportPreviewSessionKey,
+                    JsonSerializer.Serialize(preview.Rows.Where(r => r.Status == "Ready").ToList()));
+
+                return View("ImportECustomers", preview);
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = $"Preview failed: {ex.Message}";
+                return View("ImportECustomers");
+            }
+        }
+
+        /// <summary>Confirm insert of previously previewed Ready E-Customer rows into CustomersDetail.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmImportECustomers()
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            var json = HttpContext.Session.GetString(ECustomerImportPreviewSessionKey);
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                TempData["ErrorMessage"] = "No preview data found. Upload the Excel file again to preview.";
+                return RedirectToAction(nameof(ImportECustomers));
+            }
+
+            List<ECustomerImportPreviewRow>? rows;
+            try
+            {
+                rows = JsonSerializer.Deserialize<List<ECustomerImportPreviewRow>>(json);
+            }
+            catch
+            {
+                rows = null;
+            }
+
+            if (rows == null || rows.Count == 0)
+            {
+                TempData["ErrorMessage"] = "Preview contained no rows ready to import.";
+                return RedirectToAction(nameof(ImportECustomers));
+            }
+
+            var result = new CustomerImportResultViewModel { Title = "Import E-Customers", Mode = "E" };
+            var user = HttpContext.Session.GetString("UserName") ?? "System";
+            var historyBase = $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Imported from Excel by {user}";
+
+            var existingBtNos = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Where(c => c.Btno != null && c.Btno != "")
+                    .Select(c => c.Btno!)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingCustomerNos = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Select(c => c.CustomerNo)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingMeterNos = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Where(c => c.MeterNo != null && c.MeterNo != "")
+                    .Select(c => c.MeterNo!)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingKeys = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Select(c => ((c.Project ?? "") + "|" + (c.Block ?? "") + "|" + (c.PloNo ?? "")).ToLower())
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var toInsert = new List<CustomersDetail>();
+
+            foreach (var row in rows)
+            {
+                if (string.IsNullOrWhiteSpace(row.CustomerNo)
+                    || string.IsNullOrWhiteSpace(row.Project)
+                    || string.IsNullOrWhiteSpace(row.SubProject)
+                    || string.IsNullOrWhiteSpace(row.Sector)
+                    || string.IsNullOrWhiteSpace(row.Block)
+                    || string.IsNullOrWhiteSpace(row.PloNo)
+                    || string.IsNullOrWhiteSpace(row.Category)
+                    || string.IsNullOrWhiteSpace(row.TariffName))
+                {
+                    result.Failed++;
+                    result.Messages.Add($"Excel row {row.ExcelRow}: missing required mapped fields — skipped.");
+                    continue;
+                }
+
+                if (existingCustomerNos.Contains(row.CustomerNo))
+                {
+                    result.Skipped++;
+                    result.Messages.Add($"Excel row {row.ExcelRow}: CustomerNo '{row.CustomerNo}' already exists — skipped.");
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(row.BTNo) && existingBtNos.Contains(row.BTNo))
+                {
+                    result.Skipped++;
+                    result.Messages.Add($"Excel row {row.ExcelRow}: BTNo '{row.BTNo}' already exists — skipped.");
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(row.MeterNo) && existingMeterNos.Contains(row.MeterNo))
+                {
+                    result.Skipped++;
+                    result.Messages.Add($"Excel row {row.ExcelRow}: Meter No '{row.MeterNo}' already exists — skipped.");
+                    continue;
+                }
+
+                var plotKey = $"{row.Project}|{row.Block}|{row.PloNo}".ToLowerInvariant();
+                if (existingKeys.Contains(plotKey))
+                {
+                    result.Skipped++;
+                    result.Messages.Add(
+                        $"Excel row {row.ExcelRow}: Project/Block/House No already exists ({row.Project} / {row.Block} / {row.PloNo}) — skipped.");
+                    continue;
+                }
+
+                var history = historyBase;
+                if (!string.IsNullOrWhiteSpace(row.OccupancyStatus))
+                    history += $" | Status: {row.OccupancyStatus}";
+                if (!string.IsNullOrWhiteSpace(row.Multi))
+                    history += $" | MULTI: {row.Multi}";
+                if (!string.IsNullOrWhiteSpace(row.Ami))
+                    history += $" | AMI: {row.Ami}";
+
+                var customer = new CustomersDetail
+                {
+                    CustomerNo = Truncate(row.CustomerNo, 20)!,
+                    Btno = Truncate(NullIfEmpty(row.BTNo), 20),
+                    CustomerName = Truncate(NullIfEmpty(row.CustomerName), 70),
+                    Project = Truncate(row.Project, 50)!,
+                    SubProject = Truncate(row.SubProject, 50)!,
+                    Sector = Truncate(row.Sector, 100)!,
+                    Block = Truncate(row.Block, 100)!,
+                    PloNo = Truncate(row.PloNo, 100)!,
+                    Category = Truncate(row.Category, 100)!,
+                    TariffName = Truncate(row.TariffName, 50)!,
+                    TariffType = Truncate(NullIfEmpty(row.TariffType), 100),
+                    PlotType = Truncate(NullIfEmpty(row.PlotType) ?? NullIfEmpty(row.Category), 50),
+                    Size = Truncate(NullIfEmpty(row.Size), 50),
+                    MeterNo = Truncate(NullIfEmpty(row.MeterNo), 50),
+                    MeterType = Truncate(NullIfEmpty(row.MeterType), 50),
+                    MobileNo = Truncate(NullIfEmpty(row.MobileNo), 50),
+                    Cnicno = Truncate(NullIfEmpty(row.CnicNo), 50),
+                    InstalledOn = Truncate(NullIfEmpty(row.InstalledOn), 20),
+                    LocationSeqNo = Truncate(NullIfEmpty(row.SrNo), 50),
+                    FurtherTax = Truncate(NullIfEmpty(row.FurtherTax), 10),
+                    SalesTax = Truncate(NullIfEmpty(row.SalesTax), 10),
+                    IncomeTax = Truncate(NullIfEmpty(row.IncomeTax), 10),
+                    ExtraTax = Truncate(NullIfEmpty(row.ExtraTax), 10),
+                    City = "Lahore",
+                    BillStatusMaint = "Unpaid",
+                    BillStatus = "Unpaid",
+                    History = history
+                };
+
+                toInsert.Add(customer);
+                existingCustomerNos.Add(customer.CustomerNo);
+                existingKeys.Add(plotKey);
+                if (!string.IsNullOrWhiteSpace(customer.Btno))
+                    existingBtNos.Add(customer.Btno);
+                if (!string.IsNullOrWhiteSpace(customer.MeterNo))
+                    existingMeterNos.Add(customer.MeterNo);
+            }
+
+            if (toInsert.Count > 0)
+            {
+                _context.CustomersDetails.AddRange(toInsert);
+                HttpContext.Items["SkipEfAudit"] = true;
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                finally
+                {
+                    HttpContext.Items.Remove("SkipEfAudit");
+                }
+
+                foreach (var customer in toInsert)
+                {
+                    await _auditLogService.LogAsync(
+                        CustomerAuditHelper.ECustomerTable,
+                        "INSERT",
+                        CustomerAuditHelper.GetElectricityRecordId(customer),
+                        null,
+                        CustomerAuditHelper.CreateElectricitySnapshot(customer),
+                        CustomerAuditHelper.ECustomerModule);
+                }
+
+                result.Inserted = toInsert.Count;
+            }
+
+            HttpContext.Session.Remove(ECustomerImportPreviewSessionKey);
+            TempData["SuccessMessage"] =
+                $"Import finished. Inserted {result.Inserted}, skipped {result.Skipped}, failed {result.Failed}.";
+            ViewBag.ImportResult = result;
+            return View("ImportECustomers");
+        }
+
+        private async Task<ECustomerImportPreviewViewModel> BuildECustomerImportPreviewAsync(
+            ExcelWorksheet worksheet,
+            Dictionary<string, int> headerMap,
+            int headerRow,
+            string? fileName)
+        {
+            var preview = new ECustomerImportPreviewViewModel { FileName = fileName };
+            var existingBtNos = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Where(c => c.Btno != null && c.Btno != "")
+                    .Select(c => c.Btno!)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingCustomerNos = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Select(c => c.CustomerNo)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingMeterNos = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Where(c => c.MeterNo != null && c.MeterNo != "")
+                    .Select(c => c.MeterNo!)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingKeys = new HashSet<string>(
+                await _context.CustomersDetails.AsNoTracking()
+                    .Select(c => ((c.Project ?? "") + "|" + (c.Block ?? "") + "|" + (c.PloNo ?? "")).ToLower())
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var nextCustomerNo = await GetNextElectricityCustomerNoAsync();
+            var rowCount = worksheet.Dimension!.End.Row;
+
+            for (var row = headerRow + 1; row <= rowCount; row++)
+            {
+                string Cell(string key) => GetMappedCell(worksheet, row, headerMap, key);
+
+                var block = Cell("block");
+                var name = Cell("customername");
+                var houseNo = Cell("plono");
+                var project = Cell("project");
+                var sector = Cell("sector");
+                var category = Cell("category");
+                var meterNo = Cell("meterno");
+
+                if (string.IsNullOrWhiteSpace(block)
+                    && string.IsNullOrWhiteSpace(name)
+                    && string.IsNullOrWhiteSpace(houseNo)
+                    && string.IsNullOrWhiteSpace(project)
+                    && string.IsNullOrWhiteSpace(meterNo))
+                {
+                    continue;
+                }
+
+                preview.TotalRows++;
+                var barCode = Cell("btno");
+                var btNo = NullIfEmpty(barCode);
+                if (!string.IsNullOrWhiteSpace(btNo) && btNo.All(char.IsDigit))
+                    btNo = "BTL-" + btNo;
+
+                // Electricity sheet often has Meter No but empty Bar Code — use meter as BTNo.
+                if (string.IsNullOrWhiteSpace(btNo) && !string.IsNullOrWhiteSpace(meterNo))
+                    btNo = meterNo.Trim();
+
+                var customerNo = !string.IsNullOrWhiteSpace(btNo)
+                    ? BuildCustomerNoFromBtNo(btNo)
+                    : null;
+
+                if (string.IsNullOrWhiteSpace(customerNo))
+                {
+                    customerNo = nextCustomerNo.ToString(CultureInfo.InvariantCulture);
+                    nextCustomerNo++;
+                }
+
+                var tariffName = NullIfEmpty(Cell("tariffname")) ?? NullIfEmpty(category);
+
+                var item = new ECustomerImportPreviewRow
+                {
+                    ExcelRow = row,
+                    SrNo = NullIfEmpty(Cell("locationseqno")),
+                    Block = NullIfEmpty(block),
+                    CustomerName = NullIfEmpty(name),
+                    PloNo = NullIfEmpty(houseNo),
+                    OccupancyStatus = NullIfEmpty(Cell("occupancystatus")),
+                    Sector = NullIfEmpty(sector),
+                    Category = NullIfEmpty(category),
+                    BarCode = NullIfEmpty(barCode),
+                    MeterNo = NullIfEmpty(meterNo),
+                    MobileNo = NullIfEmpty(Cell("mobileno")),
+                    CnicNo = NullIfEmpty(Cell("cnicno")),
+                    InstalledOn = NullIfEmpty(Cell("installedon")),
+                    MeterType = NullIfEmpty(Cell("metertype")),
+                    FurtherTax = NullIfEmpty(Cell("furthertax")),
+                    SalesTax = NullIfEmpty(Cell("salestax")),
+                    IncomeTax = NullIfEmpty(Cell("incometax")),
+                    ExtraTax = NullIfEmpty(Cell("extratax")),
+                    TariffType = NullIfEmpty(Cell("tarifftype")),
+                    Multi = NullIfEmpty(Cell("multi")),
+                    Project = NullIfEmpty(project),
+                    TariffName = tariffName,
+                    Size = NullIfEmpty(Cell("size")),
+                    Ami = NullIfEmpty(Cell("ami")),
+                    CustomerNo = customerNo,
+                    BTNo = btNo,
+                    SubProject = NullIfEmpty(sector),
+                    PlotType = NullIfEmpty(category)
+                };
+
+                if (string.IsNullOrWhiteSpace(item.Project)
+                    || string.IsNullOrWhiteSpace(item.Sector)
+                    || string.IsNullOrWhiteSpace(item.Block)
+                    || string.IsNullOrWhiteSpace(item.PloNo)
+                    || string.IsNullOrWhiteSpace(item.Category)
+                    || string.IsNullOrWhiteSpace(item.TariffName))
+                {
+                    item.Status = "Fail";
+                    item.Message = "Missing Project Name / Sector / Block / House No. / Category / Tariff Name";
+                    preview.FailCount++;
+                }
+                else if (existingCustomerNos.Contains(item.CustomerNo!))
+                {
+                    item.Status = "Skip";
+                    item.Message = $"CustomerNo {item.CustomerNo} already exists";
+                    preview.SkipCount++;
+                }
+                else if (!string.IsNullOrWhiteSpace(item.BTNo) && existingBtNos.Contains(item.BTNo))
+                {
+                    item.Status = "Skip";
+                    item.Message = $"BTNo {item.BTNo} already exists";
+                    preview.SkipCount++;
+                }
+                else if (!string.IsNullOrWhiteSpace(item.MeterNo) && existingMeterNos.Contains(item.MeterNo))
+                {
+                    item.Status = "Skip";
+                    item.Message = $"Meter No {item.MeterNo} already exists";
+                    preview.SkipCount++;
+                }
+                else if (existingKeys.Contains($"{item.Project}|{item.Block}|{item.PloNo}".ToLowerInvariant()))
+                {
+                    item.Status = "Skip";
+                    item.Message = "Same Project + Block + House No already exists";
+                    preview.SkipCount++;
+                }
+                else
+                {
+                    item.Status = "Ready";
+                    preview.ReadyCount++;
+                    existingCustomerNos.Add(item.CustomerNo!);
+                    existingKeys.Add($"{item.Project}|{item.Block}|{item.PloNo}".ToLowerInvariant());
+                    if (!string.IsNullOrWhiteSpace(item.BTNo))
+                        existingBtNos.Add(item.BTNo);
+                    if (!string.IsNullOrWhiteSpace(item.MeterNo))
+                        existingMeterNos.Add(item.MeterNo);
+                }
+
+                preview.Rows.Add(item);
+            }
+
+            return preview;
+        }
+
+        private async Task<long> GetNextElectricityCustomerNoAsync()
+        {
+            var nos = await _context.CustomersDetails.AsNoTracking()
+                .Select(c => c.CustomerNo)
+                .ToListAsync();
+
+            long max = 100000000000L;
+            foreach (var no in nos)
+            {
+                if (long.TryParse(no, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > max)
+                    max = n;
+            }
+
+            return max + 1;
+        }
+
+        private static int FindECustomerHeaderRow(ExcelWorksheet worksheet)
+        {
+            var rows = Math.Min(worksheet.Dimension!.End.Row, 15);
+            var cols = worksheet.Dimension.End.Column;
+            for (var r = 1; r <= rows; r++)
+            {
+                var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (var c = 1; c <= cols; c++)
+                {
+                    var text = worksheet.Cells[r, c].Text?.Trim();
+                    if (string.IsNullOrWhiteSpace(text))
+                        continue;
+                    keys.Add(NormalizeExcelHeader(text));
+                }
+
+                if (keys.Contains("block") && keys.Contains("customername") && keys.Contains("plono")
+                    && (keys.Contains("meterno") || keys.Contains("project")))
+                    return r;
+            }
+
+            return -1;
+        }
+
+        // GET: SSQCustomers/ImportMCustomers
+        public IActionResult ImportMCustomers()
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            return View();
+        }
+
+        // GET: template = Customers Maintenance.xlsx format
+        public IActionResult DownloadMCustomerImportTemplate()
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            var path = Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "wwwroot",
+                "templates",
+                "Customers_Maintenance.xlsx");
+
+            if (!System.IO.File.Exists(path))
+            {
+                TempData["ErrorMessage"] = "Template file was not found on the server.";
+                return RedirectToAction(nameof(ImportMCustomers));
+            }
+
+            return PhysicalFile(
+                path,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Customers_Maintenance.xlsx");
+        }
+
+        /// <summary>Parse Excel and show preview — does not insert yet.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PreviewMCustomers(IFormFile file)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            if (file == null || file.Length == 0)
+            {
+                TempData["ErrorMessage"] = "Please select a valid Excel file (.xlsx).";
+                return View("ImportMCustomers");
+            }
+
+            var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+            if (ext is not (".xlsx" or ".xls"))
+            {
+                TempData["ErrorMessage"] = "Only Excel files (.xlsx / .xls) are allowed.";
+                return View("ImportMCustomers");
+            }
+
+            try
+            {
+                ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
+                using var stream = new MemoryStream();
+                await file.CopyToAsync(stream);
+                using var package = new ExcelPackage(stream);
+                var worksheet = package.Workbook.Worksheets.FirstOrDefault();
+                if (worksheet?.Dimension == null)
+                {
+                    TempData["ErrorMessage"] = "Excel sheet is empty.";
+                    return View("ImportMCustomers");
+                }
+
+                var headerRow = FindMCustomerHeaderRow(worksheet);
+                if (headerRow <= 0)
+                {
+                    TempData["ErrorMessage"] =
+                        "Could not find header row. Expected columns like Block, Name, House No., Project Name (Customers Maintenance.xlsx format).";
+                    return View("ImportMCustomers");
+                }
+
+                var headerMap = BuildExcelHeaderMap(worksheet, headerRow);
+                if (!headerMap.ContainsKey("block") || !headerMap.ContainsKey("customername") || !headerMap.ContainsKey("plono"))
+                {
+                    TempData["ErrorMessage"] =
+                        "Header row must include Block, Name and House No. Download the Customers Maintenance template.";
+                    return View("ImportMCustomers");
+                }
+
+                var preview = await BuildMCustomerImportPreviewAsync(worksheet, headerMap, headerRow, file.FileName);
+                HttpContext.Session.SetString(
+                    MCustomerImportPreviewSessionKey,
+                    JsonSerializer.Serialize(preview.Rows.Where(r => r.Status == "Ready").ToList()));
+
+                return View("ImportMCustomers", preview);
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = $"Preview failed: {ex.Message}";
+                return View("ImportMCustomers");
+            }
+        }
+
+        /// <summary>Confirm insert of previously previewed Ready rows.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmImportMCustomers()
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            var json = HttpContext.Session.GetString(MCustomerImportPreviewSessionKey);
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                TempData["ErrorMessage"] = "No preview data found. Upload the Excel file again to preview.";
+                return RedirectToAction(nameof(ImportMCustomers));
+            }
+
+            List<MCustomerImportPreviewRow>? rows;
+            try
+            {
+                rows = JsonSerializer.Deserialize<List<MCustomerImportPreviewRow>>(json);
+            }
+            catch
+            {
+                rows = null;
+            }
+
+            if (rows == null || rows.Count == 0)
+            {
+                TempData["ErrorMessage"] = "Preview contained no rows ready to import.";
+                return RedirectToAction(nameof(ImportMCustomers));
+            }
+
+            var result = new CustomerImportResultViewModel { Title = "Import M-Customers", Mode = "M" };
+            var user = HttpContext.Session.GetString("UserName") ?? "System";
+            var historyBase = $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Imported from Excel by {user}";
+
+            var existingBtNos = new HashSet<string>(
+                await _context.CustomersMaintenance.AsNoTracking()
+                    .Where(c => c.BTNo != null && c.BTNo != "")
+                    .Select(c => c.BTNo!)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingCustomerNos = new HashSet<string>(
+                await _context.CustomersMaintenance.AsNoTracking()
+                    .Select(c => c.CustomerNo)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingKeys = new HashSet<string>(
+                await _context.CustomersMaintenance.AsNoTracking()
+                    .Select(c => ((c.Project ?? "") + "|" + (c.Block ?? "") + "|" + (c.PloNo ?? "")).ToLower())
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var toInsert = new List<CustomersMaintenance>();
+
+            foreach (var row in rows)
+            {
+                if (string.IsNullOrWhiteSpace(row.CustomerNo)
+                    || string.IsNullOrWhiteSpace(row.Project)
+                    || string.IsNullOrWhiteSpace(row.SubProject)
+                    || string.IsNullOrWhiteSpace(row.Sector)
+                    || string.IsNullOrWhiteSpace(row.Block)
+                    || string.IsNullOrWhiteSpace(row.PloNo)
+                    || string.IsNullOrWhiteSpace(row.Category)
+                    || string.IsNullOrWhiteSpace(row.TariffName))
+                {
+                    result.Failed++;
+                    result.Messages.Add($"Excel row {row.ExcelRow}: missing required mapped fields — skipped.");
+                    continue;
+                }
+
+                if (existingCustomerNos.Contains(row.CustomerNo))
+                {
+                    result.Skipped++;
+                    result.Messages.Add($"Excel row {row.ExcelRow}: CustomerNo '{row.CustomerNo}' already exists — skipped.");
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(row.BTNo) && existingBtNos.Contains(row.BTNo))
+                {
+                    result.Skipped++;
+                    result.Messages.Add($"Excel row {row.ExcelRow}: BTNo '{row.BTNo}' already exists — skipped.");
+                    continue;
+                }
+
+                var plotKey = $"{row.Project}|{row.Block}|{row.PloNo}".ToLowerInvariant();
+                if (existingKeys.Contains(plotKey))
+                {
+                    result.Skipped++;
+                    result.Messages.Add(
+                        $"Excel row {row.ExcelRow}: Project/Block/House No already exists ({row.Project} / {row.Block} / {row.PloNo}) — skipped.");
+                    continue;
+                }
+
+                var history = historyBase;
+                if (!string.IsNullOrWhiteSpace(row.OccupancyStatus))
+                    history += $" | Status: {row.OccupancyStatus}";
+                if (!string.IsNullOrWhiteSpace(row.BillsStartDate))
+                    history += $" | {row.BillsStartDate}";
+
+                var customer = new CustomersMaintenance
+                {
+                    CustomerNo = Truncate(row.CustomerNo, 20)!,
+                    BTNo = Truncate(NullIfEmpty(row.BTNo), 20),
+                    BTNoMaintenance = Truncate(NullIfEmpty(row.BTNoMaintenance) ?? NullIfEmpty(row.BTNo), 30),
+                    CustomerName = Truncate(NullIfEmpty(row.CustomerName), 70),
+                    Project = Truncate(row.Project, 50)!,
+                    SubProject = Truncate(row.SubProject, 50)!,
+                    Sector = Truncate(row.Sector, 100)!,
+                    Block = Truncate(row.Block, 100)!,
+                    PloNo = Truncate(row.PloNo, 100)!,
+                    Category = Truncate(row.Category, 100)!,
+                    TariffName = Truncate(row.TariffName, 50)!,
+                    PlotType = Truncate(NullIfEmpty(row.PlotType) ?? NullIfEmpty(row.Category), 50),
+                    Size = Truncate(NullIfEmpty(row.Size), 50),
+                    MeterNo = Truncate(NullIfEmpty(row.MeterNo), 50),
+                    PlazaFloor = Truncate(NullIfEmpty(row.PlazaFloor), 50),
+                    LocationSeqNo = Truncate(NullIfEmpty(row.SrNo), 50),
+                    GeneratedMonthYear = Truncate(NullIfEmpty(row.BillsStartDate), 50),
+                    City = "Lahore",
+                    BillStatusMaint = "Unpaid",
+                    BillStatus = "Unpaid",
+                    History = history
+                };
+
+                toInsert.Add(customer);
+                existingCustomerNos.Add(customer.CustomerNo);
+                existingKeys.Add(plotKey);
+                if (!string.IsNullOrWhiteSpace(customer.BTNo))
+                    existingBtNos.Add(customer.BTNo);
+            }
+
+            if (toInsert.Count > 0)
+            {
+                _context.CustomersMaintenance.AddRange(toInsert);
+                HttpContext.Items["SkipEfAudit"] = true;
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                finally
+                {
+                    HttpContext.Items.Remove("SkipEfAudit");
+                }
+
+                foreach (var customer in toInsert)
+                {
+                    await _auditLogService.LogAsync(
+                        CustomerAuditHelper.MCustomerTable,
+                        "INSERT",
+                        CustomerAuditHelper.GetMaintenanceRecordId(customer),
+                        null,
+                        CustomerAuditHelper.CreateMaintenanceSnapshot(customer),
+                        CustomerAuditHelper.MCustomerModule);
+                }
+
+                result.Inserted = toInsert.Count;
+            }
+
+            HttpContext.Session.Remove(MCustomerImportPreviewSessionKey);
+            TempData["SuccessMessage"] =
+                $"Import finished. Inserted {result.Inserted}, skipped {result.Skipped}, failed {result.Failed}.";
+            ViewBag.ImportResult = result;
+            return View("ImportMCustomers");
+        }
+
+        private async Task<MCustomerImportPreviewViewModel> BuildMCustomerImportPreviewAsync(
+            ExcelWorksheet worksheet,
+            Dictionary<string, int> headerMap,
+            int headerRow,
+            string? fileName)
+        {
+            var preview = new MCustomerImportPreviewViewModel { FileName = fileName };
+            var existingBtNos = new HashSet<string>(
+                await _context.CustomersMaintenance.AsNoTracking()
+                    .Where(c => c.BTNo != null && c.BTNo != "")
+                    .Select(c => c.BTNo!)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingCustomerNos = new HashSet<string>(
+                await _context.CustomersMaintenance.AsNoTracking()
+                    .Select(c => c.CustomerNo)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingKeys = new HashSet<string>(
+                await _context.CustomersMaintenance.AsNoTracking()
+                    .Select(c => ((c.Project ?? "") + "|" + (c.Block ?? "") + "|" + (c.PloNo ?? "")).ToLower())
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            var nextCustomerNo = await GetNextMaintenanceCustomerNoAsync();
+            var rowCount = worksheet.Dimension!.End.Row;
+
+            for (var row = headerRow + 1; row <= rowCount; row++)
+            {
+                string Cell(string key) => GetMappedCell(worksheet, row, headerMap, key);
+
+                var block = Cell("block");
+                var name = Cell("customername");
+                var houseNo = Cell("plono");
+                var project = Cell("project");
+                var sector = Cell("sector");
+                var category = Cell("category");
+
+                if (string.IsNullOrWhiteSpace(block)
+                    && string.IsNullOrWhiteSpace(name)
+                    && string.IsNullOrWhiteSpace(houseNo)
+                    && string.IsNullOrWhiteSpace(project))
+                {
+                    continue;
+                }
+
+                preview.TotalRows++;
+                var barCode = Cell("btno");
+                var btNo = NullIfEmpty(barCode);
+                if (!string.IsNullOrWhiteSpace(btNo) && btNo.All(char.IsDigit))
+                    btNo = "BTL-" + btNo;
+
+                var customerNo = !string.IsNullOrWhiteSpace(btNo)
+                    ? BuildCustomerNoFromBtNo(btNo)
+                    : null;
+
+                if (string.IsNullOrWhiteSpace(customerNo))
+                {
+                    customerNo = nextCustomerNo.ToString(CultureInfo.InvariantCulture);
+                    nextCustomerNo++;
+                }
+
+                var item = new MCustomerImportPreviewRow
+                {
+                    ExcelRow = row,
+                    SrNo = NullIfEmpty(Cell("locationseqno")),
+                    Block = NullIfEmpty(block),
+                    CustomerName = NullIfEmpty(name),
+                    PloNo = NullIfEmpty(houseNo),
+                    OccupancyStatus = NullIfEmpty(Cell("occupancystatus")),
+                    Size = NullIfEmpty(Cell("size")),
+                    Sector = NullIfEmpty(sector),
+                    Category = NullIfEmpty(category),
+                    BarCode = NullIfEmpty(barCode),
+                    Project = NullIfEmpty(project),
+                    MeterNo = NullIfEmpty(Cell("meterno")),
+                    BillsStartDate = NullIfEmpty(Cell("billsstartdate")),
+                    PlazaFloor = NullIfEmpty(Cell("plazafloor")),
+                    CustomerNo = customerNo,
+                    BTNo = btNo,
+                    BTNoMaintenance = btNo,
+                    SubProject = NullIfEmpty(sector),
+                    TariffName = NullIfEmpty(category),
+                    PlotType = NullIfEmpty(category)
+                };
+
+                if (string.IsNullOrWhiteSpace(item.Project)
+                    || string.IsNullOrWhiteSpace(item.Sector)
+                    || string.IsNullOrWhiteSpace(item.Block)
+                    || string.IsNullOrWhiteSpace(item.PloNo)
+                    || string.IsNullOrWhiteSpace(item.Category))
+                {
+                    item.Status = "Fail";
+                    item.Message = "Missing Project Name / Sector / Block / House No. / Category";
+                    preview.FailCount++;
+                }
+                else if (existingCustomerNos.Contains(item.CustomerNo!))
+                {
+                    item.Status = "Skip";
+                    item.Message = $"CustomerNo {item.CustomerNo} already exists";
+                    preview.SkipCount++;
+                }
+                else if (!string.IsNullOrWhiteSpace(item.BTNo) && existingBtNos.Contains(item.BTNo))
+                {
+                    item.Status = "Skip";
+                    item.Message = $"BTNo {item.BTNo} already exists";
+                    preview.SkipCount++;
+                }
+                else if (existingKeys.Contains($"{item.Project}|{item.Block}|{item.PloNo}".ToLowerInvariant()))
+                {
+                    item.Status = "Skip";
+                    item.Message = "Same Project + Block + House No already exists";
+                    preview.SkipCount++;
+                }
+                else
+                {
+                    item.Status = "Ready";
+                    preview.ReadyCount++;
+                    existingCustomerNos.Add(item.CustomerNo!);
+                    existingKeys.Add($"{item.Project}|{item.Block}|{item.PloNo}".ToLowerInvariant());
+                    if (!string.IsNullOrWhiteSpace(item.BTNo))
+                        existingBtNos.Add(item.BTNo);
+                }
+
+                preview.Rows.Add(item);
+            }
+
+            return preview;
+        }
+
+        private async Task<long> GetNextMaintenanceCustomerNoAsync()
+        {
+            var nos = await _context.CustomersMaintenance.AsNoTracking()
+                .Select(c => c.CustomerNo)
+                .ToListAsync();
+
+            long max = 500000000000L;
+            foreach (var no in nos)
+            {
+                if (long.TryParse(no, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > max)
+                    max = n;
+            }
+
+            return max + 1;
+        }
+
+        private static string? BuildCustomerNoFromBtNo(string btNo)
+        {
+            var digits = new string(btNo.Where(char.IsDigit).ToArray());
+            if (string.IsNullOrWhiteSpace(digits))
+                return null;
+
+            // Match existing pattern like 500000033384 from BTLC-33384
+            if (digits.Length <= 6)
+                return ("500000" + digits.PadLeft(6, '0'));
+            return digits.Length <= 20 ? digits : digits[^20..];
+        }
+
+        private static int FindMCustomerHeaderRow(ExcelWorksheet worksheet)
+        {
+            var rows = Math.Min(worksheet.Dimension!.End.Row, 15);
+            var cols = worksheet.Dimension.End.Column;
+            for (var r = 1; r <= rows; r++)
+            {
+                var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (var c = 1; c <= cols; c++)
+                {
+                    var text = worksheet.Cells[r, c].Text?.Trim();
+                    if (string.IsNullOrWhiteSpace(text))
+                        continue;
+                    keys.Add(NormalizeExcelHeader(text));
+                }
+
+                if (keys.Contains("block") && keys.Contains("customername") && keys.Contains("plono"))
+                    return r;
+            }
+
+            return -1;
+        }
+
+        private static Dictionary<string, int> BuildExcelHeaderMap(ExcelWorksheet worksheet, int headerRow = 1)
+        {
+            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var colCount = worksheet.Dimension!.End.Column;
+            for (var col = 1; col <= colCount; col++)
+            {
+                var raw = worksheet.Cells[headerRow, col].Text?.Trim();
+                if (string.IsNullOrWhiteSpace(raw))
+                    continue;
+
+                var key = NormalizeExcelHeader(raw);
+                if (string.IsNullOrEmpty(key) || map.ContainsKey(key))
+                    continue;
+
+                map[key] = col;
+            }
+
+            return map;
+        }
+
+        private static string NormalizeExcelHeader(string header)
+        {
+            var compact = new string(header
+                .Trim()
+                .ToLowerInvariant()
+                .Where(c => char.IsLetterOrDigit(c))
+                .ToArray());
+
+            return compact switch
+            {
+                "srno" or "sr" or "sno" or "serialno" => "locationseqno",
+                "customerno" or "customernumber" => "customerno",
+                "btno" or "btnumber" or "bt" or "barcode" => "btno",
+                "customername" or "name" or "customer" => "customername",
+                "subproject" or "subproj" => "subproject",
+                "plono" or "plotno" or "plotnumber" or "houseno" or "housenumber" or "house" => "plono",
+                "tariffname" => "tariffname",
+                "tariff" or "tarifftype" => "tarifftype",
+                "btnomaintenance" or "btnomaint" or "maintenancebtno" => "btnomaintenance",
+                "cnicno" or "cnic" or "cnicnumber" or "nicnumber" or "nic" => "cnicno",
+                "fathername" or "father" or "fname" => "fathername",
+                "mobileno" or "mobile" or "phone" or "contact" or "contactno" or "contactnumber" => "mobileno",
+                "telephoneno" or "telephone" or "tel" or "landline" => "telephoneno",
+                "plottype" => "plottype",
+                "meterno" or "meternumber" => "meterno",
+                "metertype" or "metertyre" => "metertype",
+                "bankno" or "bank" or "bankaccount" or "ref" => "bankno",
+                "ntnnumber" or "ntn" or "ntnno" => "ntnnumber",
+                "locationseqno" or "locationseq" or "locno" or "location" => "locationseqno",
+                "installedon" or "installdate" or "installation" => "installedon",
+                "plazafloor" or "floor" => "plazafloor",
+                "generatedmonthyear" or "monthyear" or "billsstartdate" or "billstartdate" => "billsstartdate",
+                "project" or "projectname" => "project",
+                "sector" => "sector",
+                "block" => "block",
+                "category" => "category",
+                "city" => "city",
+                "size" or "area" or "marla" => "size",
+                "status" or "occupancystatus" => "occupancystatus",
+                "maintcharges" or "maintenancecharges" => "maintcharges",
+                "servicetaxgovt" or "servicetax" => "servicetax",
+                "arears" or "arrears" => "arrears",
+                "ami" => "ami",
+                "furthertax" or "addfurthertex" or "addfurthertax" or "furthertex" => "furthertax",
+                "salestax" or "saletex" or "salestex" => "salestax",
+                "incometax" or "incomtex" or "incometex" => "incometax",
+                "extratax" or "extratex" => "extratax",
+                "multi" => "multi",
+                "reading" => "reading",
+                _ => compact
+            };
+        }
+
+        private static string GetMappedCell(
+            ExcelWorksheet worksheet,
+            int row,
+            Dictionary<string, int> headerMap,
+            string normalizedKey)
+        {
+            if (!headerMap.TryGetValue(normalizedKey, out var col))
+                return string.Empty;
+
+            var cell = worksheet.Cells[row, col];
+            if (cell.Value is DateTime dt)
+                return dt.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+
+            if (cell.Value is double oa && normalizedKey is "installedon" or "billsstartdate")
+            {
+                try
+                {
+                    return DateTime.FromOADate(oa).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+                }
+                catch
+                {
+                    // fall through to text
+                }
+            }
+
+            return cell.Text?.Trim() ?? string.Empty;
+        }
+
+        private static string? NullIfEmpty(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        private static string? Truncate(string? value, int maxLen)
+        {
+            if (value == null)
+                return null;
+            value = value.Trim();
+            return value.Length <= maxLen ? value : value[..maxLen];
         }
 
         private async Task<CustomerBillHistoryViewModel> BuildElectricityBillHistoryAsync(string? btNo)

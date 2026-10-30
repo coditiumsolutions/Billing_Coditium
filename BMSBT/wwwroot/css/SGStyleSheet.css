@@ -115,13 +115,16 @@
 }
 
 .navbar2-top .left-section a:not(.btn-topbar),
-.navbar2-top .right-section a:not(.btn-topbar),
+.navbar2-top .right-section a:not(.btn-topbar) {
+    color: #5B4FC7 !important;
+}
+
 .navbar2-top .user-info {
     color: #000 !important;
 }
 
 .navbar2-top .left-section a.topbar-nav-link {
-    color: #00203F !important;
+    color: #5B4FC7 !important;
     font-weight: 400;
     font-size: 0.95rem;
     text-decoration: none !important;
@@ -129,7 +132,7 @@
 }
 
 .navbar2-top .left-section a.topbar-nav-link:hover {
-    color: #DAA03D !important;
+    color: #4338CA !important;
     text-decoration: underline !important;
 }
 

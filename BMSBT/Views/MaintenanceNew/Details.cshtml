@@ -20,11 +20,41 @@
 <style>
     .bill-detail-page {
         max-width: 1200px;
+        font-size: 0.95rem;
+        font-weight: 400;
     }
 
     .bill-detail-page h4 {
-        margin-bottom: 1rem;
+        margin-bottom: 0.35rem;
         color: #000;
+        font-weight: 400;
+        font-size: 1.35rem;
+    }
+
+    .bill-detail-headline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 1.25rem;
+        margin-bottom: 1rem;
+        font-size: 1.05rem;
+        font-weight: 400;
+        color: #000;
+    }
+
+    .bill-detail-headline .headline-item {
+        font-size: 1.05rem;
+        font-weight: 400;
+    }
+
+    .bill-detail-headline .headline-label {
+        color: #000;
+        margin-right: 0.35rem;
+        font-weight: 400;
+    }
+
+    .bill-detail-headline .headline-value {
+        color: #5B4FC7;
         font-weight: 400;
     }
 
@@ -38,9 +68,9 @@
     }
 
     .bill-summary-card .summary-title {
-        font-size: 0.9rem;
-        font-weight: 700;
-        color: #00203F;
+        font-size: 0.95rem;
+        font-weight: 400;
+        color: #000;
         margin-bottom: 0.65rem;
         letter-spacing: 0.02em;
     }
@@ -60,13 +90,13 @@
         border: 1px solid #c5d4e4;
         padding: 0.55rem 0.7rem;
         vertical-align: middle;
+        font-size: 0.95rem;
+        font-weight: 400;
     }
 
     .bill-summary-card .glance-table th {
         width: 16%;
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: #00203F;
+        color: #000;
         background-color: #e8f0f8;
         text-align: left;
         white-space: nowrap;
@@ -74,9 +104,7 @@
 
     .bill-summary-card .glance-table td {
         width: 34%;
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: #0056b3;
+        color: #5B4FC7;
         background-color: #fff;
         word-break: break-word;
     }
@@ -116,8 +144,8 @@
     .bill-detail-card .form-label-col {
         flex: 0 0 10%;
         max-width: 10%;
-        font-weight: 700;
-        font-size: 0.75rem;
+        font-weight: 400;
+        font-size: 0.95rem;
         color: #000;
         margin-bottom: 0;
         white-space: nowrap;
@@ -127,9 +155,9 @@
     .bill-detail-card .form-field-col {
         flex: 0 0 20%;
         max-width: 20%;
-        color: #0056b3;
+        color: #5B4FC7;
         font-weight: 400;
-        font-size: 0.875rem;
+        font-size: 0.95rem;
         word-break: break-word;
     }
 
@@ -257,17 +285,21 @@
         </div>
     }
     <h4>Maintenance Bill Details</h4>
+    <div class="bill-detail-headline">
+        <div class="headline-item">
+            <span class="headline-label">Payment Status:</span>
+            <span class="headline-value">@Fmt(Model.PaymentStatus)</span>
+        </div>
+        <div class="headline-item">
+            <span class="headline-label">BTNo:</span>
+            <span class="headline-value">@Fmt(Model.Btno)</span>
+        </div>
+    </div>
 
     <div class="bill-summary-card">
         <div class="summary-title">At a Glance</div>
         <table class="glance-table">
             <tbody>
-                <tr>
-                    <th>BT No</th>
-                    <td>@Fmt(Model.Btno)</td>
-                    <th>Pay-Status</th>
-                    <td>@Fmt(Model.PaymentStatus)</td>
-                </tr>
                 <tr>
                     <th>Billing Month</th>
                     <td>@Fmt(Model.BillingMonth)</td>
@@ -398,7 +430,8 @@
                     <i class="fas fa-ban" aria-hidden="true"></i> Cancel Bill
                 </button>
             }
-            <button type="button" class="btn btn-bill btn-bill-primary" onclick="window.print()">Print</button>
+            <button type="button" class="btn btn-bill btn-bill-primary" id="printMBillBtn"
+                    data-uid="@Model.Uid">Print</button>
             <button type="button" class="btn btn-bill btn-bill-secondary" onclick="history.back()">Back</button>
         </div>
     </div>
@@ -434,4 +467,58 @@
             </div>
         </div>
     </div>
+}
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('#printMBillBtn').on('click', function () {
+                var $btn = $(this);
+                var uid = $btn.data('uid');
+                if (!uid) {
+                    alert('Bill id is missing.');
+                    return;
+                }
+
+                // Local proxy: archives unpaid duplicates for same BTNo/month/year, then calls GetMBill.
+                var apiUrl = '@Url.Action("PrintBillPdf", "MaintenanceNew", new { id = Model.Uid })';
+
+                $btn.prop('disabled', true);
+                $.ajax({
+                    url: apiUrl,
+                    method: 'GET',
+                    xhrFields: { responseType: 'blob' }
+                }).done(function (data, status, xhr) {
+                    var contentType = (xhr.getResponseHeader('Content-Type') || '').toLowerCase();
+                    if (contentType.indexOf('application/pdf') === -1) {
+                        var reader = new FileReader();
+                        reader.onload = function () { alert('Print failed: ' + (reader.result || 'Unexpected response')); };
+                        reader.readAsText(data);
+                        return;
+                    }
+                    var blob = new Blob([data], { type: 'application/pdf' });
+                    window.open(URL.createObjectURL(blob), '_blank');
+                }).fail(function (xhr) {
+                    var msg = 'Print failed';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
+                    } else if (xhr.responseText) {
+                        msg = xhr.responseText;
+                    } else if (xhr.statusText) {
+                        msg = xhr.statusText;
+                    }
+                    // Blob error bodies need FileReader
+                    if (xhr.response instanceof Blob) {
+                        var reader = new FileReader();
+                        reader.onload = function () { alert(reader.result || msg); };
+                        reader.readAsText(xhr.response);
+                        return;
+                    }
+                    alert(msg);
+                }).always(function () {
+                    $btn.prop('disabled', false);
+                });
+            });
+        });
+    </script>
 }

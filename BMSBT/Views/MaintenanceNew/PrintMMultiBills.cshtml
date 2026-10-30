@@ -514,12 +514,15 @@
             var blocks = [];
             var remaining = projects.length;
 
+            // Load distinct Block values from CustomersMaintenance (not Configurations),
+            // so all maintenance blocks (e.g. ABUBAKAR BLOCK) appear for the selected project(s).
             projects.forEach(function (project) {
-                $.getJSON('/GetSectorsAndBlocks', { project: project })
+                $.getJSON('@Url.Action("GetBlocksByProject", "MaintenanceNew")', { project: project })
                     .done(function (data) {
                         if (token !== blockLoadToken) return;
-                        (data.blocks || []).forEach(function (raw) {
-                            splitCsv(raw).forEach(function (block) {
+                        (data || []).forEach(function (raw) {
+                            if (!raw) return;
+                            splitCsv(String(raw)).forEach(function (block) {
                                 var key = block.toLowerCase();
                                 if (!seen[key]) {
                                     seen[key] = true;

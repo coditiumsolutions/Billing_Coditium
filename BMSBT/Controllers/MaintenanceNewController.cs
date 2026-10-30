@@ -318,7 +318,7 @@ namespace BMSBT.Controllers
         [HttpGet]
         public JsonResult GetBlocksByProject(string project)
         {
-            var blocksQuery = _dbContext.CustomersMaintenance.AsQueryable();
+            var blocksQuery = _dbContext.CustomersMaintenance.AsNoTracking().AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(project))
             {
@@ -327,6 +327,7 @@ namespace BMSBT.Controllers
 
             var blocks = blocksQuery
                 .Select(c => c.Block)
+                .Where(b => b != null && b != "")
                 .Distinct()
                 .OrderBy(b => b)
                 .ToList();
@@ -423,6 +424,9 @@ namespace BMSBT.Controllers
             int? page,
             int pageSize = GenerateBillDefaultPageSize)
         {
+            // Strip spaces from BTNo search (e.g. "BTL - 15131" → "BTL-15131") before search/generate.
+            btNoSearch = NormalizeGenerateBillBtNoSearch(btNoSearch);
+
             if (!GenerateBillAllowedPageSizes.Contains(pageSize))
             {
                 pageSize = GenerateBillDefaultPageSize;
@@ -1438,6 +1442,72 @@ namespace BMSBT.Controllers
 
 
 
+        /// <summary>
+        /// Print one bill from Details. GetMBill matches BTNo+Month+Year and includes every live row —
+        /// so unpaid duplicates for the same period are archived first (keeps the opened bill).
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> PrintBillPdf(int id)
+        {
+            try
+            {
+                var bill = await _dbContext.MaintenanceBills.AsNoTracking()
+                    .FirstOrDefaultAsync(b => b.Uid == id);
+                if (bill == null)
+                    return NotFound("Bill not found.");
+
+                var btNo = (bill.Btno ?? string.Empty).Trim();
+                var month = (bill.BillingMonth ?? string.Empty).Trim();
+                var year = (bill.BillingYear ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(btNo) || string.IsNullOrWhiteSpace(month) || string.IsNullOrWhiteSpace(year))
+                    return BadRequest("BTNo, BillingMonth and BillingYear are required to print.");
+
+                // GetMBill has no Uid filter — archive other unpaid duplicates for this period.
+                var duplicates = await _dbContext.MaintenanceBills
+                    .Where(b => b.Uid != id
+                                && b.Btno == btNo
+                                && b.BillingMonth == month
+                                && b.BillingYear == year)
+                    .ToListAsync();
+
+                var user = HttpContext.Session.GetString("UserName")
+                           ?? HttpContext.Session.GetString("Username")
+                           ?? "System";
+
+                foreach (var dup in duplicates)
+                {
+                    if (!CustomersMaintenanceController.IsCancellablePaymentStatus(dup.PaymentStatus))
+                        continue;
+
+                    await _archiveService.ArchiveAndRemoveAsync(
+                        dup,
+                        user,
+                        $"Auto-archived unpaid duplicate before print of Uid {id}");
+                }
+
+                var remainingOthers = await _dbContext.MaintenanceBills.AsNoTracking()
+                    .Where(b => b.Uid != id
+                                && b.Btno == btNo
+                                && b.BillingMonth == month
+                                && b.BillingYear == year)
+                    .Select(b => new { b.Uid, b.PaymentStatus })
+                    .ToListAsync();
+
+                if (remainingOthers.Count > 0)
+                {
+                    var list = string.Join(", ", remainingOthers.Select(x => $"{x.Uid} ({x.PaymentStatus})"));
+                    return BadRequest(
+                        $"Cannot print a single PDF: other live bill(s) still exist for {btNo} {month} {year}: {list}. Cancel those duplicates first.");
+                }
+
+                return await FetchSsqCursorMBillPdfAsync(month, year, btNo);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+
         [Route("SSQCursorPrintMMultiBills")]
         [HttpPost]
         public async Task<IActionResult> SSQCursorPrintMMultiBills(
@@ -1453,59 +1523,49 @@ namespace BMSBT.Controllers
                     return BadRequest("BillingMonth, BillingYear and BTNo are required.");
                 }
 
-                Console.WriteLine(
-                    $"SSQ Cursor Print → BTNo: {request.btNo}, Month: {request.month}, Year: {request.year}"
-                );
-
-                var client = _httpClientFactory.CreateClient();
-                client.DefaultRequestHeaders.Accept
-                      .Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
-
-                // OLD API — uncomment to use SSQCursorMaintenance instead of GetSingleMBill
-                var url =
-                    $"http://172.20.228.2:81/api/SSQCursorMaintenance/GetMBill" +
-                    $"?BillingMonth={Uri.EscapeDataString(request.month)}" +
-                    $"&BillingYear={Uri.EscapeDataString(request.year)}" +
-                    $"&BTNo={Uri.EscapeDataString(request.btNo)}";
-
-                // NEW API — GetSingleMBill
-                //var url =
-                //    $"http://172.20.228.2:88/api/MaintenanceBill/GetSingleMBill" +
-                //    $"?BTNo={Uri.EscapeDataString(request.btNo)}" +
-                //    $"&BillingMonth={Uri.EscapeDataString(request.month)}" +
-                //    $"&BillingYear={Uri.EscapeDataString(request.year)}";
-
-
-
-
-
-
-                var response = await client.GetAsync(url);
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    var errorContent = await response.Content.ReadAsStringAsync();
-                    return StatusCode((int)response.StatusCode, $"API Error: {errorContent}");
-                }
-
-                var pdfData = await response.Content.ReadAsByteArrayAsync();
-
-                if (pdfData == null || pdfData.Length == 0)
-                {
-                    return BadRequest("Received empty PDF data.");
-                }
-
-                Response.Headers.Add(
-                    "Content-Disposition",
-                    $"attachment; filename=MaintenanceBill_{request.btNo}.pdf"
-                );
-
-                return File(pdfData, "application/pdf");
+                return await FetchSsqCursorMBillPdfAsync(request.month, request.year, request.btNo);
             }
             catch (Exception ex)
             {
                 return StatusCode(500, $"Internal server error: {ex.Message}");
             }
+        }
+
+        private async Task<IActionResult> FetchSsqCursorMBillPdfAsync(string month, string year, string btNo)
+        {
+            Console.WriteLine(
+                $"SSQ Cursor Print → BTNo: {btNo}, Month: {month}, Year: {year}"
+            );
+
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Accept
+                  .Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
+
+            var url =
+                $"http://172.20.228.2:81/api/SSQCursorMaintenance/GetMBill" +
+                $"?BillingMonths={Uri.EscapeDataString(month)}" +
+                $"&BillingYears={Uri.EscapeDataString(year)}" +
+                $"&BTNo={Uri.EscapeDataString(btNo)}";
+
+            var response = await client.GetAsync(url);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                return StatusCode((int)response.StatusCode, $"API Error: {errorContent}");
+            }
+
+            var pdfData = await response.Content.ReadAsByteArrayAsync();
+
+            if (pdfData == null || pdfData.Length == 0)
+            {
+                return BadRequest("Received empty PDF data.");
+            }
+
+            Response.Headers["Content-Disposition"] =
+                $"attachment; filename=MaintenanceBill_{btNo}.pdf";
+
+            return File(pdfData, "application/pdf");
         }
 
 
@@ -1746,7 +1806,33 @@ namespace BMSBT.Controllers
         }
 
         /// <summary>
-        /// Split GenerateBill BTNo search into distinct values (comma, semicolon, newline, tab, space).
+        /// Remove all whitespace from the Search by BTNo field while keeping comma/semicolon/newline separators.
+        /// </summary>
+        private static string? NormalizeGenerateBillBtNoSearch(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return null;
+
+            // Keep separators; strip spaces/tabs inside each BTNo token.
+            var cleaned = string.Join(",",
+                raw.Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(RemoveAllWhitespace)
+                    .Where(s => s.Length > 0));
+
+            return string.IsNullOrEmpty(cleaned) ? null : cleaned;
+        }
+
+        private static string RemoveAllWhitespace(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return string.Empty;
+
+            return new string(value.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        }
+
+        /// <summary>
+        /// Split GenerateBill BTNo search into distinct values (comma, semicolon, newline).
+        /// Spaces inside a BTNo are removed (e.g. "BTL - 15131" → "BTL-15131").
         /// </summary>
         private static List<string> ParseGenerateBillBtNos(string? raw)
         {
@@ -1754,8 +1840,8 @@ namespace BMSBT.Controllers
                 return new List<string>();
 
             return raw
-                .Split(new[] { ',', ';', '\n', '\r', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => s.Trim())
+                .Split(new[] { ',', ';', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(RemoveAllWhitespace)
                 .Where(s => s.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -2099,11 +2185,30 @@ WHERE PaymentStatus = 'Partially Paid'
             int pageNumber = page ?? 1;
             if (pageNumber < 1) pageNumber = 1;
 
-            var paged = query
-                .OrderBy(r => r.Btno)
-                .ThenByDescending(r => r.BillingYear)
-                .ThenBy(r => r.BillingMonth)
-                .ToPagedList(pageNumber, AllMBillsPageSize);
+            // BTNo search: latest billing period first (year → calendar month → newest Uid).
+            // Project/month/year search: keep BTNo order within that period.
+            IOrderedQueryable<MaintenanceBillListDto> ordered = hasBtNo
+                ? query
+                    .OrderByDescending(r => r.BillingYear)
+                    .ThenByDescending(r =>
+                        r.BillingMonth == "January" ? 1 :
+                        r.BillingMonth == "February" ? 2 :
+                        r.BillingMonth == "March" ? 3 :
+                        r.BillingMonth == "April" ? 4 :
+                        r.BillingMonth == "May" ? 5 :
+                        r.BillingMonth == "June" ? 6 :
+                        r.BillingMonth == "July" ? 7 :
+                        r.BillingMonth == "August" ? 8 :
+                        r.BillingMonth == "September" ? 9 :
+                        r.BillingMonth == "October" ? 10 :
+                        r.BillingMonth == "November" ? 11 :
+                        r.BillingMonth == "December" ? 12 : 0)
+                    .ThenByDescending(r => r.Uid)
+                : query
+                    .OrderBy(r => r.Btno)
+                    .ThenByDescending(r => r.Uid);
+
+            var paged = ordered.ToPagedList(pageNumber, AllMBillsPageSize);
 
             return View(viewName, paged);
         }

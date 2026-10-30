@@ -423,6 +423,23 @@
             var blocksUrl = '@Url.Action("GetBlocksByProject", "MaintenanceNew")';
             var previouslySelectedBlock = '@(selectedBlock ?? "")';
 
+            // Remove spaces from Search by BTNo (keep commas/newlines as multi-BT separators).
+            function stripSpacesFromBtNoSearch() {
+                var $field = $('#btNoSearch');
+                var raw = $field.val() || '';
+                var cleaned = raw
+                    .split(/[,;\n\r]+/)
+                    .map(function (part) { return part.replace(/\s+/g, ''); })
+                    .filter(function (part) { return part.length > 0; })
+                    .join(',');
+                $field.val(cleaned);
+                return cleaned;
+            }
+
+            $('#generateBillFilterForm').on('submit', function () {
+                stripSpacesFromBtNoSearch();
+            });
+
             function loadBlocks(project, keepSelectedBlock) {
                 var $block = $('#selectedBlock');
                 $block.empty().append($('<option>', { value: '', text: '-- All Blocks --' }));
@@ -458,7 +475,7 @@
                 }).get();
 
                 var selectedProjectVal = $('#selectedProject').val() || '';
-                var btNoSearchVal = $('#btNoSearch').val() || '';
+                var btNoSearchVal = stripSpacesFromBtNoSearch();
                 var allowDuplicate = $('#allowDuplicateMBill').is(':checked');
 
                 if (!selectedIds.length) {
