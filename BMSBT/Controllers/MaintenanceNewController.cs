@@ -1508,6 +1508,33 @@ namespace BMSBT.Controllers
             }
         }
 
+        /// <summary>
+        /// RDLC single-bill PDF via GetSingleMBill (BTNo + BillingMonth + BillingYear from this Details row).
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> PrintBillRdlc(int id)
+        {
+            try
+            {
+                var bill = await _dbContext.MaintenanceBills.AsNoTracking()
+                    .FirstOrDefaultAsync(b => b.Uid == id);
+                if (bill == null)
+                    return NotFound("Bill not found.");
+
+                var btNo = (bill.Btno ?? string.Empty).Trim();
+                var month = (bill.BillingMonth ?? string.Empty).Trim();
+                var year = (bill.BillingYear ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(btNo) || string.IsNullOrWhiteSpace(month) || string.IsNullOrWhiteSpace(year))
+                    return BadRequest("BTNo, BillingMonth and BillingYear are required to print RDLC.");
+
+                return await FetchSingleMBillRdlcPdfAsync(month, year, btNo);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+
         [Route("SSQCursorPrintMMultiBills")]
         [HttpPost]
         public async Task<IActionResult> SSQCursorPrintMMultiBills(
@@ -1564,6 +1591,47 @@ namespace BMSBT.Controllers
 
             Response.Headers["Content-Disposition"] =
                 $"attachment; filename=MaintenanceBill_{btNo}.pdf";
+
+            return File(pdfData, "application/pdf");
+        }
+
+        /// <summary>
+        /// RDLC report API: http://172.20.228.2:88/api/MaintenanceBill/GetSingleMBill
+        /// </summary>
+        private async Task<IActionResult> FetchSingleMBillRdlcPdfAsync(string month, string year, string btNo)
+        {
+            Console.WriteLine(
+                $"RDLC GetSingleMBill → BTNo: {btNo}, Month: {month}, Year: {year}"
+            );
+
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Accept
+                  .Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
+
+            var url =
+                $"http://172.20.228.2:88/api/MaintenanceBill/GetSingleMBill" +
+                $"?BTNo={Uri.EscapeDataString(btNo)}" +
+                $"&BillingMonth={Uri.EscapeDataString(month)}" +
+                $"&BillingYear={Uri.EscapeDataString(year)}";
+
+            var response = await client.GetAsync(url);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                return StatusCode(
+                    (int)response.StatusCode,
+                    string.IsNullOrWhiteSpace(errorContent)
+                        ? $"RDLC API error ({(int)response.StatusCode})."
+                        : $"RDLC API error: {errorContent}");
+            }
+
+            var pdfData = await response.Content.ReadAsByteArrayAsync();
+            if (pdfData == null || pdfData.Length == 0)
+                return BadRequest("Received empty RDLC PDF data.");
+
+            Response.Headers["Content-Disposition"] =
+                $"attachment; filename=MaintenanceBill_RDLC_{btNo}.pdf";
 
             return File(pdfData, "application/pdf");
         }

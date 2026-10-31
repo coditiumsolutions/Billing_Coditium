@@ -34,12 +34,20 @@
     .bill-detail-headline {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
-        gap: 1.25rem;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1.25rem;
         margin-bottom: 1rem;
         font-size: 1.05rem;
         font-weight: 400;
         color: #000;
+    }
+
+    .bill-detail-headline .headline-left {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 1.25rem;
     }
 
     .bill-detail-headline .headline-item {
@@ -54,8 +62,18 @@
     }
 
     .bill-detail-headline .headline-value {
-        color: #5B4FC7;
-        font-weight: 400;
+        color: #663692;
+        font-weight: 700;
+        font-size: 1.12rem;
+    }
+
+    .bill-detail-headline .headline-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-left: auto;
     }
 
     .bill-summary-card {
@@ -90,12 +108,12 @@
         border: 1px solid #c5d4e4;
         padding: 0.55rem 0.7rem;
         vertical-align: middle;
-        font-size: 0.95rem;
         font-weight: 400;
     }
 
     .bill-summary-card .glance-table th {
         width: 16%;
+        font-size: 0.95rem;
         color: #000;
         background-color: #e8f0f8;
         text-align: left;
@@ -104,7 +122,9 @@
 
     .bill-summary-card .glance-table td {
         width: 34%;
-        color: #5B4FC7;
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #663692;
         background-color: #fff;
         word-break: break-word;
     }
@@ -118,11 +138,12 @@
     }
 
     .bill-detail-card {
-        padding: 1rem 1.25rem;
-        border: 1px solid #dee2e6;
+        padding: 0.85rem 1.25rem 1rem;
+        border: 1px solid #00203F;
         border-radius: 6px;
-        background-color: #fff;
+        background: linear-gradient(180deg, #f8fbff 0%, #eef5fb 100%);
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        margin-bottom: 0.85rem;
     }
 
     .bill-detail-card .form-row-pair {
@@ -155,9 +176,9 @@
     .bill-detail-card .form-field-col {
         flex: 0 0 20%;
         max-width: 20%;
-        color: #5B4FC7;
-        font-weight: 400;
-        font-size: 0.95rem;
+        color: #663692;
+        font-weight: 700;
+        font-size: 1.02rem;
         word-break: break-word;
     }
 
@@ -184,54 +205,45 @@
         max-width: 90%;
     }
 
-    .bill-detail-actions {
-        display: flex;
-        justify-content: center;
-        gap: 0.75rem;
-        margin-top: 1rem;
-        padding-top: 0.75rem;
-    }
-
     .btn-bill {
         min-width: 110px;
-        padding: 0.3rem 0.9rem;
-        font-size: 0.875rem;
-        line-height: 1.3;
+        height: 28px;
+        padding: 0.15rem 0.85rem;
+        font-size: 0.85rem;
+        line-height: 1.2;
         border-radius: 4px;
         font-weight: 400;
-        border: 1px solid transparent;
+        border: 1px solid #5B4FC7;
+        background-color: #5B4FC7;
+        color: #fff !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
     }
 
-    .btn-bill-primary {
-        background-color: #00203F;
-        border-color: #00203F;
-        color: #fff;
-    }
-
-    .btn-bill-primary:hover,
-    .btn-bill-primary:focus {
-        background-color: #00335f;
-        border-color: #00335f;
-        color: #fff;
+    .btn-bill:hover,
+    .btn-bill:focus {
+        background-color: #4338CA;
+        border-color: #4338CA;
+        color: #fff !important;
         text-decoration: none;
     }
 
-    .btn-bill-secondary {
-        background-color: #fff;
-        border-color: #00203F;
-        color: #00203F;
+    .btn-bill.btn-bill-cancel {
+        background-color: #dc3545;
+        border-color: #dc3545;
     }
 
-    .btn-bill-secondary:hover,
-    .btn-bill-secondary:focus {
-        background-color: #f1f5f9;
-        border-color: #00203F;
-        color: #00203F;
-        text-decoration: none;
+    .btn-bill.btn-bill-cancel:hover,
+    .btn-bill.btn-bill-cancel:focus {
+        background-color: #c82333;
+        border-color: #bd2130;
+        color: #fff !important;
     }
 
     @@media print {
-        .bill-detail-actions,
+        .headline-actions,
         .sidebar,
         .navbar,
         .navbar1-top,
@@ -286,13 +298,29 @@
     }
     <h4>Maintenance Bill Details</h4>
     <div class="bill-detail-headline">
-        <div class="headline-item">
-            <span class="headline-label">Payment Status:</span>
-            <span class="headline-value">@Fmt(Model.PaymentStatus)</span>
+        <div class="headline-left">
+            <div class="headline-item">
+                <span class="headline-label">Payment Status:</span>
+                <span class="headline-value">@Fmt(Model.PaymentStatus)</span>
+            </div>
+            <div class="headline-item">
+                <span class="headline-label">BTNo:</span>
+                <span class="headline-value">@Fmt(Model.Btno)</span>
+            </div>
         </div>
-        <div class="headline-item">
-            <span class="headline-label">BTNo:</span>
-            <span class="headline-value">@Fmt(Model.Btno)</span>
+        <div class="headline-actions">
+            @{
+                var canCancelBill = ViewBag.CanCancelBill is true;
+            }
+            <button type="button" class="btn btn-bill" id="printMBillBtn" data-uid="@Model.Uid">Print</button>
+            <button type="button" class="btn btn-bill" id="printMBillRdlcBtn" data-uid="@Model.Uid">RDLC</button>
+            <button type="button" class="btn btn-bill" onclick="history.back()">Back</button>
+            @if (canCancelBill)
+            {
+                <button type="button" class="btn btn-bill btn-bill-cancel" data-toggle="modal" data-target="#cancelBillModal">
+                    Cancel Bill
+                </button>
+            }
         </div>
     </div>
 
@@ -302,33 +330,23 @@
             <tbody>
                 <tr>
                     <th>Billing Month</th>
-                    <td>@Fmt(Model.BillingMonth)</td>
-                    <th>Billing Year</th>
-                    <td>@Fmt(Model.BillingYear)</td>
+                    <td>@(string.IsNullOrWhiteSpace(Model.BillingMonth) && string.IsNullOrWhiteSpace(Model.BillingYear)
+                        ? "—"
+                        : $"{Model.BillingMonth} {Model.BillingYear}".Trim())</td>
+                    <th>Total Bill / Late-Bill</th>
+                    <td>@Fmt(Model.BillAmountInDueDate) / @Fmt(Model.BillAmountAfterDueDate)</td>
                 </tr>
                 <tr>
-                    <th>T-Bill</th>
-                    <td>@Fmt(Model.BillAmountInDueDate)</td>
                     <th>Arrears</th>
                     <td>@Fmt(Model.Arrears)</td>
+                    <th>Maint / Tax</th>
+                    <td>@Fmt(Model.MaintCharges) / @Fmt(Model.TaxAmount)</td>
                 </tr>
                 <tr>
-                    <th>Late-Bill</th>
-                    <td>@Fmt(Model.BillAmountAfterDueDate)</td>
                     <th>Bill-Paid</th>
                     <td>@Fmt(Model.PaidAmount)</td>
-                </tr>
-                <tr>
-                    <th>Advance Rem</th>
+                    <th>Adv Remaining</th>
                     <td>@Fmt(Model.AdvanceAmount)</td>
-                    <th>Maint</th>
-                    <td>@Fmt(Model.MaintCharges)</td>
-                </tr>
-                <tr>
-                    <th>Invoice No</th>
-                    <td>@Fmt(Model.InvoiceNo)</td>
-                    <th></th>
-                    <td></td>
                 </tr>
             </tbody>
         </table>
@@ -339,22 +357,16 @@
         <table class="glance-table">
             <tbody>
                 <tr>
-                    <th>Tax Amount</th>
-                    <td>@Fmt(Model.TaxAmount)</td>
-                    <th>Fine</th>
-                    <td>@Fmt(Model.Fine)</td>
+                    <th>Fine / Surcharge</th>
+                    <td>@Fmt(Model.Fine) / @Fmt(Model.BillSurcharge)</td>
+                    <th>Invoice No</th>
+                    <td>@Fmt(Model.InvoiceNo)</td>
                 </tr>
                 <tr>
                     <th>Other Charges</th>
                     <td>@Fmt(Model.OtherCharges)</td>
                     <th>Water Charges</th>
                     <td>@Fmt(Model.WaterCharges)</td>
-                </tr>
-                <tr>
-                    <th>Surcharge</th>
-                    <td>@Fmt(Model.BillSurcharge)</td>
-                    <th></th>
-                    <td></td>
                 </tr>
                 <tr>
                     <th>Billing Date</th>
@@ -419,21 +431,6 @@
             <div class="form-label-col">History</div>
             <div class="form-field-col">@Fmt(Model.History)</div>
         </div>
-
-        <div class="bill-detail-actions">
-            @{
-                var canCancelBill = ViewBag.CanCancelBill is true;
-            }
-            @if (canCancelBill)
-            {
-                <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#cancelBillModal">
-                    <i class="fas fa-ban" aria-hidden="true"></i> Cancel Bill
-                </button>
-            }
-            <button type="button" class="btn btn-bill btn-bill-primary" id="printMBillBtn"
-                    data-uid="@Model.Uid">Print</button>
-            <button type="button" class="btn btn-bill btn-bill-secondary" onclick="history.back()">Back</button>
-        </div>
     </div>
 </div>
 
@@ -472,17 +469,7 @@
 @section Scripts {
     <script>
         $(function () {
-            $('#printMBillBtn').on('click', function () {
-                var $btn = $(this);
-                var uid = $btn.data('uid');
-                if (!uid) {
-                    alert('Bill id is missing.');
-                    return;
-                }
-
-                // Local proxy: archives unpaid duplicates for same BTNo/month/year, then calls GetMBill.
-                var apiUrl = '@Url.Action("PrintBillPdf", "MaintenanceNew", new { id = Model.Uid })';
-
+            function openBillPdf(apiUrl, $btn, failLabel) {
                 $btn.prop('disabled', true);
                 $.ajax({
                     url: apiUrl,
@@ -492,14 +479,16 @@
                     var contentType = (xhr.getResponseHeader('Content-Type') || '').toLowerCase();
                     if (contentType.indexOf('application/pdf') === -1) {
                         var reader = new FileReader();
-                        reader.onload = function () { alert('Print failed: ' + (reader.result || 'Unexpected response')); };
+                        reader.onload = function () {
+                            alert(failLabel + ': ' + (reader.result || 'Unexpected response'));
+                        };
                         reader.readAsText(data);
                         return;
                     }
                     var blob = new Blob([data], { type: 'application/pdf' });
                     window.open(URL.createObjectURL(blob), '_blank');
                 }).fail(function (xhr) {
-                    var msg = 'Print failed';
+                    var msg = failLabel;
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         msg = xhr.responseJSON.message;
                     } else if (xhr.responseText) {
@@ -507,7 +496,6 @@
                     } else if (xhr.statusText) {
                         msg = xhr.statusText;
                     }
-                    // Blob error bodies need FileReader
                     if (xhr.response instanceof Blob) {
                         var reader = new FileReader();
                         reader.onload = function () { alert(reader.result || msg); };
@@ -518,6 +506,31 @@
                 }).always(function () {
                     $btn.prop('disabled', false);
                 });
+            }
+
+            $('#printMBillBtn').on('click', function () {
+                var $btn = $(this);
+                if (!$btn.data('uid')) {
+                    alert('Bill id is missing.');
+                    return;
+                }
+                openBillPdf(
+                    '@Url.Action("PrintBillPdf", "MaintenanceNew", new { id = Model.Uid })',
+                    $btn,
+                    'Print failed');
+            });
+
+            $('#printMBillRdlcBtn').on('click', function () {
+                var $btn = $(this);
+                if (!$btn.data('uid')) {
+                    alert('Bill id is missing.');
+                    return;
+                }
+                // Proxies GetSingleMBill?BTNo=&BillingMonth=&BillingYear= for this bill.
+                openBillPdf(
+                    '@Url.Action("PrintBillRdlc", "MaintenanceNew", new { id = Model.Uid })',
+                    $btn,
+                    'RDLC print failed');
             });
         });
     </script>
