@@ -23,7 +23,7 @@ namespace BMSBT.Roles
                 return;
             }
 
-            var userRoles = RoleHelper.GetRolesFromClaims(user);
+            var userRoles = RoleHelper.GetRolesFromHttpContext(context.HttpContext);
 
             if (!RoleHelper.HasAnyRole(userRoles, _roles))
             {

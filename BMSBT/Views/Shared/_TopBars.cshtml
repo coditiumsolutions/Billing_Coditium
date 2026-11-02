@@ -6,8 +6,14 @@
 
 <!-- First Top Bar -->
 <nav class="navbar navbar-expand-lg navbar1-top navbar-top">
-    <div class="container-fluid">
+    <div class="container-fluid d-flex justify-content-between align-items-center">
         <span class="navbar-text text-white">Bahria Town Lahore: Billing System</span>
+        <a asp-controller="Profile" asp-action="Index"
+           class="navbar1-profile-link"
+           title="My Profile"
+           aria-label="My Profile">
+            <i class="fas fa-user-circle" aria-hidden="true"></i>
+        </a>
     </div>
 </nav>
 
@@ -29,11 +35,6 @@
         }
         <div class="right-section">
             <span class="user-info"> Logged-in as @userName at @loginTime</span>
-            <a asp-controller="Login" asp-action="Logout"
-               class="btn btn-sm btn-topbar"
-               onclick="return confirm('Are you sure you want to log out?');">
-                Logout
-            </a>
         </div>
     </div>
 </nav>

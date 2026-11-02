@@ -377,12 +377,12 @@ public class MaintenanceBillInsertController : ControllerBase
                                 CustomerName = customer.CustomerName ?? string.Empty,
                                 BTNo = btNoForLookup,
                                 BtNosForAdditionalChargeLookup = additionalBtNos.ToList(),
-                                PlotStatus = customer.PlotType,
+                                PlotStatus = customer.PlotStatus,
                                 MeterNo = customer.MeterNo,
 
                                 // Tariff matching attributes (required for tariff lookup)
                                 Project = customer.Project,
-                                Category = customer.Category ?? customer.PlotType,
+                                Category = customer.Category ?? customer.PlotStatus,
                                 Size = customer.Size,
                                 Block = customer.Block,
                                 PlazaFloor = customer.PlazaFloor,

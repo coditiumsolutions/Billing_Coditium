@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BMSBT.Models
 {
@@ -73,8 +74,11 @@ namespace BMSBT.Models
         [StringLength(100)]
         public string Block { get; set; }
 
+        /// <summary>Maps to DB column PlotType. UI / config key: PlotStatus.</summary>
+        [Display(Name = "Plot Status")]
+        [Column("PlotType")]
         [StringLength(50)]
-        public string? PlotType { get; set; }
+        public string? PlotStatus { get; set; }
 
         [StringLength(50)]
         public string? Size { get; set; }
@@ -101,6 +105,12 @@ namespace BMSBT.Models
 
         [StringLength(50)]
         public string? PlazaFloor { get; set; }
+
+        [Display(Name = "Temporary Comments")]
+        public string? TemporaryComments { get; set; }
+
+        [Display(Name = "Important Comments")]
+        public string? ImportantComments { get; set; }
     }
 
 

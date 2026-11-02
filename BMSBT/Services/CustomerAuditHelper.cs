@@ -49,13 +49,17 @@ namespace BMSBT.Services
                 ["TariffName"] = customer.TariffName,
                 ["Category"] = customer.Category,
                 ["Block"] = customer.Block,
+                ["PlotStatus"] = customer.PlotStatus,
                 ["Sector"] = customer.Sector,
                 ["PloNo"] = customer.PloNo,
+                ["Size"] = customer.Size,
                 ["City"] = customer.City,
                 ["MobileNo"] = customer.MobileNo,
                 ["MeterNo"] = customer.MeterNo,
                 ["BTNoMaintenance"] = customer.BTNoMaintenance,
-                ["BillStatusMaint"] = customer.BillStatusMaint
+                ["BillStatusMaint"] = customer.BillStatusMaint,
+                ["TemporaryComments"] = customer.TemporaryComments,
+                ["ImportantComments"] = customer.ImportantComments
             };
         }
 

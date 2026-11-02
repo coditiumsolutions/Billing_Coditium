@@ -310,7 +310,7 @@ namespace BMSBT.Controllers
             entity.Block = customer.Block;
             entity.Sector = customer.Sector;
             entity.PloNo = customer.PloNo;
-            entity.PlotType = customer.PlotType;
+            entity.PlotStatus = customer.PlotStatus;
             entity.Category = customer.Category;
             entity.Size = customer.Size;
             entity.TariffName = customer.TariffName;

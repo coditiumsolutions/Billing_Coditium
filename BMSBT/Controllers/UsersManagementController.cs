@@ -1,4 +1,5 @@
 ﻿using BMSBT.Models;
+using BMSBT.Roles;
 using BMSBT.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -129,6 +130,7 @@ namespace BMSBT.Controllers
 
 
         [HttpGet]
+        [CustomAuthorize("Software")]
         public IActionResult EditUser(int id)
         {
             var user = context.Users.Find(id);
@@ -144,6 +146,7 @@ namespace BMSBT.Controllers
         }
 
         [HttpPost]
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> EditUser(User user, string[] Role, string? newPassword)
         {
             var existingUser = context.Users.FirstOrDefault(u => u.Uid == user.Uid);

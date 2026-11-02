@@ -1,5 +1,6 @@
 ﻿// Controllers/SSQCustomersController.cs
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using BMSBT.Models;
 using BMSBT.Services;
@@ -314,21 +315,39 @@ namespace BMSBT.Controllers
 
         private List<string> GetProjectOptions()
         {
+            return SplitConfigValues("Project", "Projects");
+        }
+
+        /// <summary>
+        /// Mohlanwal → SectorMohlanwal, Orchards → SectorOrchards.
+        /// </summary>
+        private static string? ResolveSectorConfigKey(string? project)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+                return null;
+
+            var p = project.Trim();
+            if (p.Equals("Mohlanwal", StringComparison.OrdinalIgnoreCase))
+                return "SectorMohlanwal";
+            if (p.Equals("Orchards", StringComparison.OrdinalIgnoreCase))
+                return "SectorOrchards";
+
+            return null;
+        }
+
+        private List<string> SplitConfigValues(params string[] configKeys)
+        {
             var rawValues = _context.Configurations
                 .AsNoTracking()
-                .Where(c => c.ConfigKey != null &&
-                            c.ConfigValue != null &&
-                            (c.ConfigKey.Trim().ToLower() == "project" ||
-                             c.ConfigKey.Trim().ToLower() == "projects") &&
-                            c.ConfigValue.Trim() != "")
-                .Select(c => c.ConfigValue!)
+                .Where(c => c.ConfigKey != null && configKeys.Contains(c.ConfigKey))
+                .Select(c => c.ConfigValue)
                 .ToList();
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var result = new List<string>();
             foreach (var raw in rawValues)
             {
-                foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                foreach (var part in (raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
                     if (part.Length == 0 || !seen.Add(part))
                         continue;
@@ -336,7 +355,128 @@ namespace BMSBT.Controllers
                 }
             }
 
-            return result.OrderBy(p => p).ToList();
+            return result;
+        }
+
+        private void LoadSectorOptions(string? project, string? selectedValue = null)
+        {
+            var sectors = new List<string>();
+            var configKey = ResolveSectorConfigKey(project);
+            if (configKey != null)
+                sectors = SplitConfigValues(configKey);
+
+            if (!string.IsNullOrWhiteSpace(selectedValue)
+                && !sectors.Any(s => string.Equals(s, selectedValue, StringComparison.OrdinalIgnoreCase)))
+            {
+                sectors.Insert(0, selectedValue.Trim());
+            }
+
+            ViewBag.SectorOptions = sectors
+                .Select(v => new SelectListItem
+                {
+                    Text = v,
+                    Value = v,
+                    Selected = !string.IsNullOrEmpty(selectedValue)
+                        && string.Equals(v, selectedValue, StringComparison.OrdinalIgnoreCase)
+                })
+                .ToList();
+        }
+
+        private void LoadSizeOptions(string? selectedValue = null)
+        {
+            var sizes = SplitConfigValues("Sizes");
+
+            if (!string.IsNullOrWhiteSpace(selectedValue)
+                && !sizes.Any(s => string.Equals(s, selectedValue, StringComparison.OrdinalIgnoreCase)))
+            {
+                sizes.Insert(0, selectedValue.Trim());
+            }
+
+            ViewBag.SizeOptions = sizes
+                .Select(v => new SelectListItem
+                {
+                    Text = v,
+                    Value = v,
+                    Selected = !string.IsNullOrEmpty(selectedValue)
+                        && string.Equals(v, selectedValue, StringComparison.OrdinalIgnoreCase)
+                })
+                .ToList();
+        }
+
+        private void LoadProjectOptions(string? selectedValue = null)
+        {
+            var projects = GetProjectOptions();
+
+            if (!string.IsNullOrWhiteSpace(selectedValue)
+                && !projects.Any(p => string.Equals(p, selectedValue, StringComparison.OrdinalIgnoreCase)))
+            {
+                projects.Insert(0, selectedValue.Trim());
+            }
+
+            ViewBag.ProjectOptions = projects
+                .Select(v => new SelectListItem
+                {
+                    Text = v,
+                    Value = v,
+                    Selected = !string.IsNullOrEmpty(selectedValue)
+                        && string.Equals(v, selectedValue, StringComparison.OrdinalIgnoreCase)
+                })
+                .ToList();
+        }
+
+        private void LoadCategoryOptions(string? selectedValue = null)
+        {
+            ViewBag.CategoryOptions = BuildConfigSelectList("PlotCategory", selectedValue);
+        }
+
+        private void LoadPlotStatusOptions(string? selectedValue = null)
+        {
+            ViewBag.PlotStatusOptions = BuildConfigSelectList("PlotStatus", selectedValue);
+        }
+
+        private List<SelectListItem> BuildConfigSelectList(string configKey, string? selectedValue = null)
+        {
+            var values = SplitConfigValues(configKey);
+
+            if (!string.IsNullOrWhiteSpace(selectedValue)
+                && !values.Any(v => string.Equals(v, selectedValue, StringComparison.OrdinalIgnoreCase)))
+            {
+                values.Insert(0, selectedValue.Trim());
+            }
+
+            return values
+                .Select(v => new SelectListItem
+                {
+                    Text = v,
+                    Value = v,
+                    Selected = !string.IsNullOrEmpty(selectedValue)
+                        && string.Equals(v, selectedValue, StringComparison.OrdinalIgnoreCase)
+                })
+                .ToList();
+        }
+
+        private void LoadMEditDropdowns(CustomersMaintenance customer)
+        {
+            LoadProjectOptions(customer.Project);
+            LoadSectorOptions(customer.Project, customer.Sector);
+            LoadSizeOptions(customer.Size);
+            LoadCategoryOptions(customer.Category);
+            LoadPlotStatusOptions(customer.PlotStatus);
+        }
+
+        [HttpGet]
+        public IActionResult GetSectorsByProject(string? project)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return Unauthorized();
+
+            var configKey = ResolveSectorConfigKey(project);
+            var sectors = configKey == null
+                ? new List<string>()
+                : SplitConfigValues(configKey);
+
+            return Json(new { success = true, configKey, sectors });
         }
 
         private CustomerSearchState GetSavedSearchState(string sessionKey)
@@ -1275,7 +1415,7 @@ namespace BMSBT.Controllers
                     PloNo = Truncate(row.PloNo, 100)!,
                     Category = Truncate(row.Category, 100)!,
                     TariffName = Truncate(row.TariffName, 50)!,
-                    PlotType = Truncate(NullIfEmpty(row.PlotType) ?? NullIfEmpty(row.Category), 50),
+                    PlotStatus = Truncate(NullIfEmpty(row.PlotType) ?? NullIfEmpty(row.Category), 50),
                     Size = Truncate(NullIfEmpty(row.Size), 50),
                     MeterNo = Truncate(NullIfEmpty(row.MeterNo), 50),
                     PlazaFloor = Truncate(NullIfEmpty(row.PlazaFloor), 50),
@@ -1882,6 +2022,7 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            LoadMEditDropdowns(customer);
             return View(customer);
         }
 
@@ -1897,13 +2038,17 @@ namespace BMSBT.Controllers
 
             if (id != customer.Uid)
             {
-                return NotFound();
+                ViewBag.ErrorMessage = "Save failed: the record id in the form does not match the page id.";
+                LoadMEditDropdowns(customer);
+                return View(customer);
             }
 
             var entity = await _context.CustomersMaintenance.FindAsync(id);
             if (entity == null)
             {
-                return NotFound();
+                ViewBag.ErrorMessage = "Save failed: this maintenance customer was not found (it may have been deleted).";
+                LoadMEditDropdowns(customer);
+                return View(customer);
             }
 
             var oldSnapshot = CustomerAuditHelper.CreateMaintenanceSnapshot(entity);
@@ -1912,25 +2057,55 @@ namespace BMSBT.Controllers
             FormPostedUpdateHelper.ApplyPostedProperties(entity, customer, Request.Form);
 
             ModelState.Clear();
-            if (!TryValidateModel(entity))
+            TryValidateModel(entity);
+            RemoveUnpostedModelStateErrors();
+
+            if (!ModelState.IsValid)
             {
+                ViewBag.ErrorMessage = "Record was not saved. " + BuildModelStateErrorMessage();
+                LoadMEditDropdowns(entity);
                 return View(entity);
             }
 
             var newSnapshot = CustomerAuditHelper.CreateMaintenanceSnapshot(entity);
             var (oldData, newData) = AuditDiffHelper.BuildDiff(oldSnapshot, newSnapshot);
 
+            if (oldData.Count == 0)
+            {
+                TempData["InfoMessage"] = "No changes detected. The record was not updated.";
+                return RedirectToAction(nameof(MEdit), new { id });
+            }
+
             HttpContext.Items["SkipEfAudit"] = true;
             try
             {
                 await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                ViewBag.ErrorMessage = "Save failed: this record was changed by another user. Reload the page and try again.";
+                LoadMEditDropdowns(entity);
+                return View(entity);
+            }
+            catch (DbUpdateException ex)
+            {
+                ViewBag.ErrorMessage = "Save failed due to a database error: "
+                    + (ex.InnerException?.Message ?? ex.Message);
+                LoadMEditDropdowns(entity);
+                return View(entity);
+            }
+            catch (Exception ex)
+            {
+                ViewBag.ErrorMessage = "Save failed: " + ex.Message;
+                LoadMEditDropdowns(entity);
+                return View(entity);
             }
             finally
             {
                 HttpContext.Items.Remove("SkipEfAudit");
             }
 
-            if (oldData.Count > 0)
+            try
             {
                 await _auditLogService.LogAsync(
                     CustomerAuditHelper.MCustomerTable,
@@ -1940,9 +2115,48 @@ namespace BMSBT.Controllers
                     newData,
                     CustomerAuditHelper.MCustomerModule);
             }
+            catch
+            {
+                // Record saved; audit failure should not block the user message.
+            }
 
-            TempData["SuccessMessage"] = "Maintenance customer updated successfully!";
-            return RedirectToAction(nameof(MCustomers));
+            var changedFields = string.Join(", ", oldData.Keys);
+            TempData["SuccessMessage"] = string.IsNullOrWhiteSpace(changedFields)
+                ? "Record saved successfully."
+                : $"Record saved successfully. Updated: {changedFields}.";
+            return RedirectToAction(nameof(MEdit), new { id });
+        }
+
+        private void RemoveUnpostedModelStateErrors()
+        {
+            var posted = new HashSet<string>(Request.Form.Keys, StringComparer.OrdinalIgnoreCase);
+            foreach (var key in ModelState.Keys.ToList())
+            {
+                if (string.IsNullOrEmpty(key))
+                    continue;
+
+                var root = key.Split('.', StringSplitOptions.RemoveEmptyEntries)[0];
+                if (!posted.Contains(root) && !posted.Contains(key))
+                    ModelState.Remove(key);
+            }
+        }
+
+        private string BuildModelStateErrorMessage()
+        {
+            var errors = ModelState
+                .Where(x => x.Value?.Errors.Count > 0)
+                .SelectMany(x => x.Value!.Errors.Select(e =>
+                {
+                    var field = string.IsNullOrWhiteSpace(x.Key) ? "Form" : x.Key;
+                    var msg = string.IsNullOrWhiteSpace(e.ErrorMessage) ? "is invalid" : e.ErrorMessage;
+                    return $"{field}: {msg}";
+                }))
+                .Distinct()
+                .ToList();
+
+            return errors.Count == 0
+                ? "Please correct the highlighted fields and try again."
+                : string.Join(" ", errors);
         }
 
         private bool CustomersDetailExists(int id)

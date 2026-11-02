@@ -68,6 +68,23 @@
     color: #fff;
 }
 
+.navbar1-top .navbar1-profile-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #DAA03D;
+    font-size: 1.35rem;
+    line-height: 1;
+    padding: 0 4px;
+    text-decoration: none !important;
+}
+
+.navbar1-top .navbar1-profile-link:hover,
+.navbar1-top .navbar1-profile-link:focus {
+    color: #f0c56a;
+    text-decoration: none !important;
+}
+
 .navbar2-top {
     background-color: #f8f9fa;
     height: 40px;

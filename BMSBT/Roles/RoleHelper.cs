@@ -37,6 +37,10 @@ namespace BMSBT.Roles
         public static bool CanAccessAuditLogs(IEnumerable<string> userRoles)
             => HasAnyRole(userRoles, "Admin", "AuditLogs");
 
+        /// <summary>UsersManagement EditUser — only the Software role.</summary>
+        public static bool CanEditUsers(IEnumerable<string> userRoles)
+            => HasAnyRole(userRoles, "Software");
+
         public static IReadOnlyList<string> GetRolesFromHttpContext(HttpContext httpContext)
         {
             var fromClaims = GetRolesFromClaims(httpContext.User);

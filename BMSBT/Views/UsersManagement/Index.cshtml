@@ -1,10 +1,12 @@
 @using X.PagedList
 @using X.PagedList.Mvc.Core
+@using BMSBT.Roles
 @model IPagedList<BMSBT.Models.User>
 
 @{
     ViewData["Title"] = "User Management";
     Layout = "~/Views/Shared/_LayoutSetup.cshtml";
+    var canEditUsers = RoleHelper.CanEditUsers(RoleHelper.GetRolesFromHttpContext(Context));
 }
 
 <style>
@@ -33,15 +35,31 @@
         opacity: 0.65;
         pointer-events: none;
     }
+
+    #userTable {
+        border-collapse: collapse;
+    }
+
+    #userTable thead th {
+        border-top: none;
+        border-left: none;
+        border-right: none;
+        border-bottom: 2px solid #0d6efd;
+    }
+
+    #userTable tbody tr td {
+        border-top: none;
+        border-left: none;
+        border-right: none;
+        border-bottom: 1px solid #0d6efd;
+    }
 </style>
 
-<!-- Create New User Button -->
-<a asp-action="CreateUser" class="btn btn-theme mb-3" style="min-width:120px">
-    <i class="fas fa-plus mr-1" aria-hidden="true"></i> Create New User
-</a>
-<!-- Search Bar -->
-<div class="search-panel mb-3">
-    <input type="text" id="searchInput" placeholder="Search..." class="form-control" style="width:990px; display:inline-block; margin-right:10px;" />
+<div class="d-flex align-items-center mb-3" style="gap: 0.75rem;">
+    <a asp-action="CreateUser" class="btn btn-theme flex-shrink-0" style="min-width:120px">
+        <i class="fas fa-plus mr-1" aria-hidden="true"></i> Create New User
+    </a>
+    <input type="text" id="searchInput" placeholder="Search..." class="form-control" style="max-width: 520px;" />
 </div>
 <!-- Users Table -->
 <div class="table-responsive">
@@ -63,10 +81,16 @@
                     <td>@user.Username</td>
                     <td>@user.Role</td>
                     <td>
-                        <!-- Edit Button -->
-                        <a asp-action="EditUser" asp-route-id="@user.Uid" class="btn btn-theme" style="min-width:120px">
-                            <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
-                        </a>
+                        @if (canEditUsers)
+                        {
+                            <a asp-action="EditUser" asp-route-id="@user.Uid" class="btn btn-theme" style="min-width:120px">
+                                <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="text-muted small">No access</span>
+                        }
                     </td>
                 </tr>
             }

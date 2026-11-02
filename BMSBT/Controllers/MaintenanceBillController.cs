@@ -529,7 +529,7 @@ namespace BMSBT.Controllers
                     BtnoMaintenance = customer.BTNo,
                     Category = customer.Category,
                     Block = customer.Block,
-                    PlotType = customer.PlotType,
+                    PlotType = customer.PlotStatus,
                     Size = customer.Size,
                     Sector = customer.Sector,
                     PloNo = customer.PloNo,

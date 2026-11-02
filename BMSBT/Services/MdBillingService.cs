@@ -110,7 +110,7 @@ public class MdBillingService : IMdBillingService
         decimal taxAmount = 0m;
 
         // Tariff ignores Block: Project+Category+Size, then fallback All+Category+Size
-        var categoryKey = customer.Category ?? customer.PlotType;
+        var categoryKey = customer.Category ?? customer.PlotStatus;
         MaintenanceTarrif? tariff = null;
         if (!string.IsNullOrWhiteSpace(categoryKey) && !string.IsNullOrWhiteSpace(customer.Size))
         {
@@ -240,7 +240,7 @@ public class MdBillingService : IMdBillingService
             CustomerNo    = customer.CustomerNo,
             CustomerName  = customer.CustomerName,
             Btno          = btNo,
-            PlotStatus    = customer.PlotType,
+            PlotStatus    = customer.PlotStatus,
             MeterNo       = customer.MeterNo,
 
             BillingMonth  = billingMonth,

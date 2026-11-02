@@ -33,7 +33,7 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
 
-        var categoryKey = dto.Category ?? dto.PlotType;
+        var categoryKey = dto.Category ?? dto.PlotStatus ?? dto.PlotType;
         decimal maintCharges;
         decimal taxAmount;
         var usedDiscountOverrideRates = false;

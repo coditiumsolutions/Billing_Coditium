@@ -45,7 +45,7 @@ namespace BMSBT.BillServices
             var tariff = GetTarrifDetails(customer, currentBillingMonth, currentBillingYear);
             if (tariff == null)
             {
-                PersistCustomerGenerationStatus(customer, $"Tariff not found for {customer.Project} {customer.Category ?? customer.PlotType} {customer.Size}");
+                PersistCustomerGenerationStatus(customer, $"Tariff not found for {customer.Project} {customer.Category ?? customer.PlotStatus} {customer.Size}");
                 return $"Tariff not found for customer {customer.CustomerName}.";
             }
 
@@ -154,7 +154,7 @@ namespace BMSBT.BillServices
                 if (customerDetail == null)
                     return null;
 
-                var categoryKey = customerDetail.Category ?? customerDetail.PlotType;
+                var categoryKey = customerDetail.Category ?? customerDetail.PlotStatus;
                 if (string.IsNullOrWhiteSpace(categoryKey) || string.IsNullOrWhiteSpace(customerDetail.Size))
                     return null;
 

@@ -51,9 +51,7 @@
                         </tr>
                         <tr>
                             <th scope="row">Telephone No</th>
-                            <td>@Model.TelephoneNo</td>
-                            <th scope="row">City</th>
-                            <td>@Model.City</td>
+                            <td colspan="3">@Model.TelephoneNo</td>
                         </tr>
                         <tr>
                             <th scope="row">Project</th>
@@ -70,8 +68,8 @@
                         <tr>
                             <th scope="row">Plot No</th>
                             <td>@Model.PloNo</td>
-                            <th scope="row">Plot Type</th>
-                            <td>@Model.PlotType</td>
+                            <th scope="row">Plot Status</th>
+                            <td>@Model.PlotStatus</td>
                         </tr>
                         <tr>
                             <th scope="row">Category</th>
@@ -128,6 +126,14 @@
                                 <td colspan="3">@Model.BillGenerationStatus</td>
                             </tr>
                         }
+                        <tr>
+                            <th scope="row">Temporary Comments</th>
+                            <td colspan="3">@Model.TemporaryComments</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Important Comments</th>
+                            <td colspan="3">@Model.ImportantComments</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>

@@ -13,7 +13,7 @@
 <style>
     .cm-detail-page {
         --cm-surface: #ffffff;
-        --cm-heading: #0f172a;
+        --cm-heading: #000000;
         --cm-border: #e2e8f0;
         --cm-row-odd: #fafbfc;
         --cm-row-even: #ffffff;
@@ -21,7 +21,7 @@
         --cm-row-selected: #dbeafe;
         font-size: 0.9375rem;
         line-height: 1.45;
-        color: #334155;
+        color: #000000;
         padding-top: 0.35rem;
         padding-bottom: 1rem;
     }
@@ -55,7 +55,7 @@
         font-size: 0.7rem;
         font-weight: 600;
         background: #e8f1ff;
-        color: #1e40af;
+        color: #000000;
         vertical-align: middle;
     }
 
@@ -74,7 +74,7 @@
 
     .cm-config-grid thead th {
         background: #f1f5f9 !important;
-        color: #475569 !important;
+        color: #000000 !important;
         font-weight: 600;
         font-size: 0.75rem;
         text-transform: uppercase;
@@ -90,6 +90,24 @@
         border-bottom: 1px solid var(--cm-border);
         vertical-align: middle;
         font-size: 0.875rem;
+        color: #000000;
+    }
+
+    .cm-config-value-btn {
+        display: inline-block;
+        max-width: 100%;
+        padding: 0.3rem 0.75rem;
+        border: 1px solid #00203F;
+        border-radius: 2px;
+        background: #e8f0f8;
+        color: #000000;
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: normal;
+        word-break: break-word;
+        text-align: left;
+        box-shadow: none;
     }
 
     .cm-config-grid tbody tr:nth-child(even) {
@@ -142,9 +160,10 @@
     }
 
     .cm-config-dt-wrap .dataTables_filter label,
-    .cm-config-dt-wrap .dataTables_length label {
+    .cm-config-dt-wrap .dataTables_length label,
+    .cm-config-dt-wrap .dataTables_info {
         font-size: 0.875rem;
-        color: #475569;
+        color: #000000;
     }
 
     .cm-config-dt-wrap .dataTables_wrapper .dataTables_length {
@@ -193,7 +212,7 @@
     <div class="card cm-detail-card shadow-sm border-0">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between">
             <p class="cm-header-name mb-0">
-                <i class="fas fa-sliders-h mr-1 text-muted" aria-hidden="true"></i> Configuration values
+                <i class="fas fa-sliders-h mr-1" aria-hidden="true"></i> Configuration values
                 <span class="cm-badge-soft ml-2">@total.ToString("N0") row(s)</span>
             </p>
             <div class="cm-header-actions d-flex flex-wrap align-items-center justify-content-end">
@@ -239,7 +258,9 @@
                                     <td>@item.Uid</td>
                                     <td>@Html.DisplayFor(modelItem => item.ConfigId)</td>
                                     <td>@Html.DisplayFor(modelItem => item.ConfigKey)</td>
-                                    <td>@Html.DisplayFor(modelItem => item.ConfigValue)</td>
+                                    <td>
+                                        <span class="cm-config-value-btn">@Html.DisplayFor(modelItem => item.ConfigValue)</span>
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -249,7 +270,7 @@
         </div>
 
         <div class="cm-card-footer-actions">
-            <small class="text-muted mb-0 d-none d-sm-block pr-2">
+            <small class="mb-0 d-none d-sm-block pr-2" style="color:#000;">
                 <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Select one row, then use View, Edit, or Delete.
             </small>
             <div class="btn-group-actions d-flex flex-wrap justify-content-end" role="group" aria-label="Related">

@@ -1703,7 +1703,7 @@ namespace BMSBT.Controllers
                             BtnoMaintenance = customer != null ? customer.BTNoMaintenance : "",
                             Category = customer != null ? customer.Category : "",
                             Block = customer != null ? customer.Block : "",
-                            PlotType = customer != null ? customer.PlotType : "",
+                            PlotType = customer != null ? customer.PlotStatus : "",
                             Size = customer != null ? customer.Size : "",
                             Sector = customer != null ? customer.Sector : "",
                             PloNo = customer != null ? customer.PloNo : "",
@@ -1991,7 +1991,7 @@ namespace BMSBT.Controllers
                 .Where(c =>
                     (c.BTNo != null && c.BTNo == key) ||
                     (c.BTNoMaintenance != null && c.BTNoMaintenance == key))
-                .Select(c => new { c.PloNo, c.Size, c.PlotType, c.Sector })
+                .Select(c => new { c.PloNo, c.Size, c.PlotStatus, c.Sector })
                 .FirstOrDefault();
 
             if (customer == null)
@@ -1999,7 +1999,7 @@ namespace BMSBT.Controllers
 
             ViewBag.PlotNo = customer.PloNo;
             ViewBag.Size = customer.Size;
-            ViewBag.PlotType = customer.PlotType;
+            ViewBag.PlotType = customer.PlotStatus;
             ViewBag.Sector = customer.Sector;
         }
 
