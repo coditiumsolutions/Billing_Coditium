@@ -205,64 +205,189 @@ namespace BMSBT.Controllers
             {
                 if (string.IsNullOrEmpty(btNo) || string.IsNullOrEmpty(project))
                 {
-                    return Json(new { success = false, message = "BT No or Project is missing." });
+                    return Json(new { success = false, message = "BT No or Fine Service is missing." });
                 }
 
-                // Temporary object to store common data
-                string btNoValue = "";
-                string projectName = "";
-                string customerName = "";
-                string block = "";
-                string sector = "";
-
-                if (project == "Electricity")
+                var customerInfo = FindCustomerByBtNo(btNo.Trim(), project);
+                if (customerInfo == null)
                 {
-                    var customer = _dbContext.CustomersDetails.FirstOrDefault(c => c.Btno == btNo);
-                    if (customer == null)
-                        return Json(new { success = false, message = "Customer not found in Electricity records." });
-
-                    // Assigning manually due to naming mismatch
-                    btNoValue = customer.Btno;
-                    projectName = customer.Project;
-                    customerName = customer.CustomerName;
-                    block = customer.Block;
-                    sector = customer.Sector;
-                }
-                else if (project == "Maintenance")
-                {
-                    var customer = _dbContext.CustomersMaintenance.FirstOrDefault(c => c.BTNo == btNo);
-                    if (customer == null)
-                        return Json(new { success = false, message = "Customer not found in Maintenance records." });
-
-                    btNoValue = customer.BTNo;
-                    projectName = customer.Project;
-                    customerName = customer.CustomerName;
-                    block = customer.Block;
-                    sector = customer.Sector;
+                    return Json(new
+                    {
+                        success = false,
+                        message = project == "Electricity"
+                            ? "Customer not found in Electricity records."
+                            : "Customer not found in Maintenance records."
+                    });
                 }
 
-                // Now safely create your Fine model
-                var fineModel = new Fine
-                {
-                    BTNo = btNoValue,
-                    ProjectName = projectName,
-                    CustomerName = customerName,
-                    Block = block,
-                    Sector = sector,
-                    FineMonth = DateTime.Now.ToString("MMMM"),
-                    FineYear = DateTime.Now.Year,
-                    DateFine = DateTime.Now,
-                    FineEnterDate = DateTime.Now,
-                    FineEnteredBy = User.Identity?.Name ?? "System"
-                };
-
-                return Json(new { success = true, model = fineModel });
+                return Json(new { success = true, model = BuildFineCustomerModel(customerInfo.Value) });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Optionally log ex
                 return Json(new { success = false, message = "Server error occurred." });
             }
+        }
+
+        /// <summary>
+        /// Blocks from Configurations where ConfigKey = "Block" + project name
+        /// (e.g. Mohlanwal → BlockMohlanwal, Orchards → BlockOrchards).
+        /// </summary>
+        [HttpGet]
+        public JsonResult GetBlocksByConfigProject(string project)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+                return Json(new List<string>());
+
+            var configKey = "Block" + project.Trim();
+            var rawValues = _dbContext.Configurations
+                .AsNoTracking()
+                .Where(c => c.ConfigKey == configKey)
+                .Select(c => c.ConfigValue)
+                .ToList();
+
+            var blocks = SplitCommaValues(rawValues)
+                .OrderBy(b => b, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Json(blocks);
+        }
+
+        /// <summary>
+        /// Find customer by Project + Block + House No (PloNo) for the selected Fine Service.
+        /// </summary>
+        [HttpGet]
+        public JsonResult GetCustomerByBlockAndHouseNo(string block, string houseNo, string project, string projectName)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(block) ||
+                    string.IsNullOrWhiteSpace(houseNo) ||
+                    string.IsNullOrWhiteSpace(project) ||
+                    string.IsNullOrWhiteSpace(projectName))
+                {
+                    return Json(new { success = false, message = "Project, Block, House No and Fine Service are required." });
+                }
+
+                var customerInfo = FindCustomerByBlockAndHouse(
+                    block.Trim(), houseNo.Trim(), project, projectName.Trim());
+                if (customerInfo == null)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = $"No customer found for Project '{projectName.Trim()}', Block '{block.Trim()}' and House No '{houseNo.Trim()}'."
+                    });
+                }
+
+                return Json(new { success = true, model = BuildFineCustomerModel(customerInfo.Value) });
+            }
+            catch (Exception)
+            {
+                return Json(new { success = false, message = "Server error occurred." });
+            }
+        }
+
+        private (string BtNo, string ProjectName, string CustomerName, string Block, string Sector)? FindCustomerByBtNo(
+            string btNo, string project)
+        {
+            if (string.Equals(project, "Electricity", StringComparison.OrdinalIgnoreCase))
+            {
+                var customer = _dbContext.CustomersDetails
+                    .AsNoTracking()
+                    .FirstOrDefault(c => c.Btno == btNo);
+                if (customer == null)
+                    return null;
+
+                return (customer.Btno, customer.Project, customer.CustomerName, customer.Block, customer.Sector);
+            }
+
+            if (string.Equals(project, "Maintenance", StringComparison.OrdinalIgnoreCase))
+            {
+                var customer = _dbContext.CustomersMaintenance
+                    .AsNoTracking()
+                    .FirstOrDefault(c =>
+                        c.BTNo == btNo ||
+                        (c.BTNoMaintenance != null && c.BTNoMaintenance == btNo));
+                if (customer == null)
+                    return null;
+
+                var bt = !string.IsNullOrWhiteSpace(customer.BTNoMaintenance)
+                    ? customer.BTNoMaintenance
+                    : customer.BTNo;
+                return (bt, customer.Project, customer.CustomerName, customer.Block, customer.Sector);
+            }
+
+            return null;
+        }
+
+        private (string BtNo, string ProjectName, string CustomerName, string Block, string Sector)? FindCustomerByBlockAndHouse(
+            string block, string houseNo, string fineService, string projectName)
+        {
+            var blockKey = block.Trim();
+            var houseKey = houseNo.Trim();
+            var projectKey = projectName.Trim();
+
+            if (string.Equals(fineService, "Electricity", StringComparison.OrdinalIgnoreCase))
+            {
+                var customer = _dbContext.CustomersDetails
+                    .AsNoTracking()
+                    .FirstOrDefault(c =>
+                        c.Project != null &&
+                        c.Block != null &&
+                        c.PloNo != null &&
+                        c.Project.Trim() == projectKey &&
+                        c.Block.Trim() == blockKey &&
+                        c.PloNo.Trim() == houseKey);
+                if (customer == null)
+                    return null;
+
+                return (customer.Btno, customer.Project, customer.CustomerName, customer.Block, customer.Sector);
+            }
+
+            if (string.Equals(fineService, "Maintenance", StringComparison.OrdinalIgnoreCase))
+            {
+                var customer = _dbContext.CustomersMaintenance
+                    .AsNoTracking()
+                    .FirstOrDefault(c =>
+                        c.Project != null &&
+                        c.Block != null &&
+                        c.PloNo != null &&
+                        c.Project.Trim() == projectKey &&
+                        c.Block.Trim() == blockKey &&
+                        c.PloNo.Trim() == houseKey);
+                if (customer == null)
+                    return null;
+
+                var bt = !string.IsNullOrWhiteSpace(customer.BTNoMaintenance)
+                    ? customer.BTNoMaintenance
+                    : customer.BTNo;
+                return (bt, customer.Project, customer.CustomerName, customer.Block, customer.Sector);
+            }
+
+            return null;
+        }
+
+        private Fine BuildFineCustomerModel(
+            (string BtNo, string ProjectName, string CustomerName, string Block, string Sector) info)
+        {
+            var userName = HttpContext.Session.GetString("UserName")
+                           ?? HttpContext.Session.GetString("Username")
+                           ?? User.Identity?.Name
+                           ?? "System";
+
+            return new Fine
+            {
+                BTNo = info.BtNo,
+                ProjectName = info.ProjectName,
+                CustomerName = info.CustomerName,
+                Block = info.Block,
+                Sector = info.Sector,
+                FineMonth = DateTime.Now.ToString("MMMM"),
+                FineYear = DateTime.Now.Year,
+                DateFine = DateTime.Now,
+                FineEnterDate = DateTime.Now,
+                FineEnteredBy = userName
+            };
         }
 
 
@@ -336,7 +461,20 @@ namespace BMSBT.Controllers
             };
 
             PopulateDepartmentDropdown();
+            PopulateProjectDropdown();
             return View(fine);
+        }
+
+        private void PopulateProjectDropdown(string? selectedProject = null)
+        {
+            var projects = SplitCommaValues(
+                _dbContext.Configurations
+                    .AsNoTracking()
+                    .Where(c => c.ConfigKey == "Project")
+                    .Select(c => c.ConfigValue)
+                    .ToList());
+
+            ViewBag.Projects = new SelectList(projects, selectedProject);
         }
 
 
@@ -365,12 +503,14 @@ namespace BMSBT.Controllers
                 {
                     ModelState.AddModelError("", "An error occurred while saving: " + ex.Message);
                     PopulateDepartmentDropdown(fine.Department);
+                    PopulateProjectDropdown(fine.ProjectName);
                     return View(fine);
                 }
             }
             
             // If validation fails, return view with errors
             PopulateDepartmentDropdown(fine.Department);
+            PopulateProjectDropdown(fine.ProjectName);
             return View(fine);
         }
 

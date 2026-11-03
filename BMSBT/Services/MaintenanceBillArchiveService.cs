@@ -59,6 +59,7 @@ public class MaintenanceBillArchiveService : IMaintenanceBillArchiveService
                     [Arrears] decimal(18,1) NULL,
                     [MaintCharges] decimal(18,0) NULL,
                     [Fine] int NULL,
+                    [FineDept] varchar(100) NULL,
                     [OtherCharges] int NULL,
                     [WaterCharges] int NULL,
                     [History] nvarchar(max) NULL,
@@ -289,6 +290,7 @@ public class MaintenanceBillArchiveService : IMaintenanceBillArchiveService
             Arrears = bill.Arrears,
             MaintCharges = bill.MaintCharges,
             Fine = bill.Fine,
+            FineDept = bill.FineDept,
             OtherCharges = bill.OtherCharges,
             WaterCharges = bill.WaterCharges,
             History = AppendHistory(bill.History, historyLine)
@@ -331,6 +333,7 @@ public class MaintenanceBillArchiveService : IMaintenanceBillArchiveService
             Arrears = bill.Arrears.HasValue ? (int)Math.Round(bill.Arrears.Value, MidpointRounding.AwayFromZero) : null,
             MaintCharges = bill.MaintCharges.HasValue ? (int)Math.Round(bill.MaintCharges.Value, MidpointRounding.AwayFromZero) : null,
             Fine = bill.Fine,
+            FineDept = bill.FineDept,
             OtherCharges = bill.OtherCharges,
             WaterCharges = bill.WaterCharges,
             History = AppendHistory(bill.History, historyLine)

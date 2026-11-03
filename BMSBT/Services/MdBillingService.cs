@@ -144,6 +144,7 @@ public class MdBillingService : IMdBillingService
         // --- Step 4.7 – Fine ---
         decimal fine = 0m;
         decimal adjustment = 0m;
+        string? fineDept = null;
 
         if (int.TryParse(billingYear, out int yearInt))
         {
@@ -157,6 +158,7 @@ public class MdBillingService : IMdBillingService
             if (fineRecords.Count > 0)
             {
                 var firstFine = fineRecords[0];
+                fineDept = FormatFineDept(fineRecords.Select(f => f.Department));
                 if (string.Equals(firstFine.FineType, "Adjustment", StringComparison.OrdinalIgnoreCase))
                 {
                     adjustment = firstFine.AdjustmentAmount ?? 0m;
@@ -260,6 +262,7 @@ public class MdBillingService : IMdBillingService
             MaintCharges           = (int)Math.Round(maintCharges, MidpointRounding.AwayFromZero),
             TaxAmount              = (int)Math.Round(taxAmount, MidpointRounding.AwayFromZero),
             Fine                   = (int)Math.Round(fine, MidpointRounding.AwayFromZero),
+            FineDept               = fineDept,
             WaterCharges           = (int)Math.Round(waterCharges, MidpointRounding.AwayFromZero),
             OtherCharges           = (int)Math.Round(otherCharges, MidpointRounding.AwayFromZero),
             Arrears                = (int)Math.Round(arrears, MidpointRounding.AwayFromZero),
@@ -475,6 +478,21 @@ public class MdBillingService : IMdBillingService
         string cust = string.IsNullOrWhiteSpace(customerNo) ? "00000" : customerNo.Trim();
         string lastFive = cust.Length >= 5 ? cust[^5..] : cust.PadLeft(5, '0');
         return $"{datePart}{lastFive}";
+    }
+
+    private static string? FormatFineDept(IEnumerable<string?> departments)
+    {
+        var names = departments
+            .Where(d => !string.IsNullOrWhiteSpace(d))
+            .Select(d => d!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (names.Count == 0)
+            return null;
+
+        var joined = string.Join(", ", names);
+        return joined.Length <= 100 ? joined : joined[..100];
     }
 
     private async Task<MdBillResult> UpdateAndSkip(

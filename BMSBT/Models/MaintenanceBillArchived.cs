@@ -80,6 +80,9 @@ public class MaintenanceBillArchived
 
     public int? Fine { get; set; }
 
+    [StringLength(100)]
+    public string? FineDept { get; set; }
+
     public int? OtherCharges { get; set; }
 
     public int? WaterCharges { get; set; }

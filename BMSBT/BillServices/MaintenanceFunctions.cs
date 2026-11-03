@@ -438,8 +438,10 @@ namespace BMSBT.BillServices
         /// <summary>
         /// Sums FineToCharge from Fine for Maintenance bills matching BTNo + billing month/year.
         /// Uses the same BT / month / year variants as duplicate and arrears checks.
+        /// Also returns FineDept from Fine.Department when present (blank otherwise).
         /// </summary>
-        private decimal GetMaintenanceFineTotal(CustomersMaintenance customer, string billingMonth, string billingYear)
+        private (decimal FineTotal, string? FineDept) GetMaintenanceFineInfo(
+            CustomersMaintenance customer, string billingMonth, string billingYear)
         {
             var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer).ToList();
             var monthVariants = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth).ToList();
@@ -452,7 +454,7 @@ namespace BMSBT.BillServices
 
             if (btKeys.Count == 0 || monthVariants.Count == 0 || yearInts.Count == 0)
             {
-                return 0m;
+                return (0m, null);
             }
 
             var btKeyArray = btKeys.ToArray();
@@ -467,14 +469,33 @@ namespace BMSBT.BillServices
                     && yearInts.Contains(f.FineYear)
                     && f.FineService != null
                     && f.FineService.ToLower() == "maintenance")
-                .Select(f => new { f.FineMonth, f.FineToCharge })
+                .Select(f => new { f.FineMonth, f.FineToCharge, f.Department })
                 .ToList();
 
-            return candidates
+            var matched = candidates
                 .Where(f =>
                     !string.IsNullOrWhiteSpace(f.FineMonth)
                     && monthSet.Contains(f.FineMonth.Trim()))
-                .Sum(f => (decimal)f.FineToCharge);
+                .ToList();
+
+            var fineTotal = matched.Sum(f => (decimal)f.FineToCharge);
+            var fineDept = FormatFineDept(matched.Select(f => f.Department));
+            return (fineTotal, fineDept);
+        }
+
+        private static string? FormatFineDept(IEnumerable<string?> departments)
+        {
+            var names = departments
+                .Where(d => !string.IsNullOrWhiteSpace(d))
+                .Select(d => d!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (names.Count == 0)
+                return null;
+
+            var joined = string.Join(", ", names);
+            return joined.Length <= 100 ? joined : joined[..100];
         }
 
 
@@ -499,8 +520,8 @@ namespace BMSBT.BillServices
             decimal taxDec = tax;
             decimal actualArrearDec = ArrearAmount ?? 0m;
 
-            // Sum FineToCharge from Fine table for this BTNo + BillingMonth + BillingYear (Maintenance)
-            decimal fineTotalDec = GetMaintenanceFineTotal(customer, month, year);
+            // Sum FineToCharge + FineDept (Department) from Fine for BTNo + BillingMonth + BillingYear
+            var (fineTotalDec, fineDept) = GetMaintenanceFineInfo(customer, month, year);
 
             // --- New: Fetch Additional Charges (Water & Other) from AdditionalCharges table ---
             decimal waterCharges = _dbContext.AdditionalCharges
@@ -557,8 +578,9 @@ namespace BMSBT.BillServices
                 TaxAmount = (int)taxAmount,
                 Arrears = (int)arrearsAmt,
                 MaintCharges = (int)amount,
-                // Store Fine (sum of FineToCharge) into Fine column
+                // Store Fine (sum of FineToCharge) and FineDept (Department name if any)
                 Fine = (int)fineTotalDec,
+                FineDept = fineDept,
                 WaterCharges = (int)waterCharges,
                 OtherCharges = (int)otherCharges,
                 IssueDate = IssueDate,

@@ -70,6 +70,7 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         // Carry forward arrears / negative previous AmountInDueDate credit
         decimal arrears = 0;
         decimal fineToChargeSum = 0;
+        string? fineDept = null;
         decimal waterCharges = 0;
         decimal otherCharges = 0;
         PreviousBillSnapshot? previousBill = null;
@@ -80,9 +81,10 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             previousBill = await GetPreviousBillSnapshotAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
 
             // Fine = FineAmount - WaivedAmount (per Fine row), then sum remaining onto the bill
+            // FineDept = Fine.Department when present
             if (int.TryParse(dto.BillingYear, out int currentYearInt))
             {
-                var fineNetAmounts = await _dbContext.Fine
+                var fineRows = await _dbContext.Fine
                     .AsNoTracking()
                     .Where(f => f.BTNo == dto.BTNo &&
                                f.FineMonth == dto.BillingMonth &&
@@ -91,15 +93,18 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                     .Select(f => new
                     {
                         FineAmount = f.FineAmount ?? 0,
-                        WaivedAmount = f.WaivedAmount ?? 0
+                        WaivedAmount = f.WaivedAmount ?? 0,
+                        f.Department
                     })
                     .ToListAsync(cancellationToken);
 
-                fineToChargeSum = fineNetAmounts.Sum(f =>
+                fineToChargeSum = fineRows.Sum(f =>
                 {
                     var remaining = (decimal)f.FineAmount - f.WaivedAmount;
                     return remaining > 0m ? remaining : 0m;
                 });
+
+                fineDept = FormatFineDept(fineRows.Select(f => f.Department));
             }
         }
 
@@ -341,6 +346,7 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             AdvanceAmount = billAdvanceAmount,
             Arrears = arrearsInt,
             Fine = (int)Math.Round(fineToChargeSum, MidpointRounding.AwayFromZero),
+            FineDept = fineDept,
             OtherCharges = (int)Math.Round(otherCharges, MidpointRounding.AwayFromZero),
             WaterCharges = (int)Math.Round(waterCharges, MidpointRounding.AwayFromZero),
 
@@ -998,6 +1004,21 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         var lastFive = cust.Length >= 5 ? cust[^5..] : cust.PadLeft(5, '0');
         
         return $"{datePart}{lastFive}";
+    }
+
+    private static string? FormatFineDept(IEnumerable<string?> departments)
+    {
+        var names = departments
+            .Where(d => !string.IsNullOrWhiteSpace(d))
+            .Select(d => d!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (names.Count == 0)
+            return null;
+
+        var joined = string.Join(", ", names);
+        return joined.Length <= 100 ? joined : joined[..100];
     }
 }
 

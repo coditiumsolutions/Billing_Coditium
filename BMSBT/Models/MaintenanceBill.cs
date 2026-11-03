@@ -65,6 +65,10 @@ public partial class MaintenanceBill
     // Additional maintenance-related charges
     public int? Fine { get; set; }
 
+    /// <summary>Department name(s) from matching Fine record(s); blank when none.</summary>
+    [StringLength(100)]
+    public string? FineDept { get; set; }
+
     public int? OtherCharges { get; set; }
 
     public int? WaterCharges { get; set; }

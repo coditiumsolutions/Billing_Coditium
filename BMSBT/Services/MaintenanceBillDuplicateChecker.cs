@@ -257,6 +257,7 @@ public static class MaintenanceBillDuplicateChecker
             History = bill.History,
             TaxAmount = bill.TaxAmount,
             Fine = bill.Fine,
+            FineDept = bill.FineDept,
             OtherCharges = bill.OtherCharges,
             WaterCharges = bill.WaterCharges,
             PaidAmount = bill.PaidAmount,

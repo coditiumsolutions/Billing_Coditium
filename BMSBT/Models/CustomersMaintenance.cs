@@ -74,9 +74,8 @@ namespace BMSBT.Models
         [StringLength(100)]
         public string Block { get; set; }
 
-        /// <summary>Maps to DB column PlotType. UI / config key: PlotStatus.</summary>
+        /// <summary>DB column PlotStatus (formerly PlotType).</summary>
         [Display(Name = "Plot Status")]
-        [Column("PlotType")]
         [StringLength(50)]
         public string? PlotStatus { get; set; }
 

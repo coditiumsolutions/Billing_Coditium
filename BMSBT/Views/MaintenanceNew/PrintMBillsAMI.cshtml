@@ -9,7 +9,12 @@
     .cm-detail-page {
         --cm-surface: #ffffff;
         --cm-heading: #0f172a;
-        --cm-border: #e2e8f0;
+        --cm-border: #c5d4e8;
+        --cm-label-bg: linear-gradient(180deg, #1e4d7b 0%, #163a5f 100%);
+        --cm-label-color: #f8fafc;
+        --cm-row-alt: #eef5fb;
+        --cm-print-btn: linear-gradient(180deg, #0d9488 0%, #0f766e 100%);
+        --cm-print-btn-hover: linear-gradient(180deg, #0f766e 0%, #115e59 100%);
         font-size: 0.9375rem;
         line-height: 1.45;
         color: #334155;
@@ -39,29 +44,76 @@
         margin: 0;
     }
 
-    .cm-badge-soft {
-        display: inline-block;
-        padding: 0.12rem 0.45rem;
-        border-radius: 4px;
-        font-size: 0.7rem;
-        font-weight: 600;
-        background: #e8f1ff;
-        color: #1e40af;
-        vertical-align: middle;
-    }
-
     .cm-filter-body {
-        padding: 1rem 1.25rem;
+        padding: 0.75rem 1rem 1rem;
     }
 
-    .cm-filter-body .form-control {
+    .pb-grid-row {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        border: 1px solid var(--cm-border);
+        border-bottom: none;
+        align-items: stretch;
+    }
+
+    .pb-grid-row:last-of-type {
+        border-bottom: 1px solid var(--cm-border);
+    }
+
+    .pb-grid-row:nth-child(even) {
+        background: var(--cm-row-alt);
+    }
+
+    .pb-label {
+        flex: 0 0 16%;
+        max-width: 16%;
+        display: flex;
+        align-items: center;
+        padding: 0.55rem 0.75rem;
+        font-weight: 600;
+        font-size: 0.8rem;
+        letter-spacing: 0.02em;
+        color: var(--cm-label-color);
+        background: var(--cm-label-bg);
+        border-right: 1px solid #2a5f8f;
+    }
+
+    .pb-field {
+        flex: 0 0 34%;
+        max-width: 34%;
+        padding: 0.45rem 0.65rem;
+        border-right: 1px solid var(--cm-border);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .pb-field:nth-child(4) {
+        border-right: none;
+    }
+
+    .pb-field .form-control {
         border-radius: 6px;
         font-size: 0.875rem;
     }
 
-    .cm-filter-body .btn {
+    .pb-field .btn-print {
+        border: none;
         border-radius: 6px;
-        font-weight: 500;
+        font-weight: 600;
+        width: 100%;
+        color: #fff;
+        background: var(--cm-print-btn);
+        box-shadow: 0 1px 3px rgba(15, 118, 110, 0.35);
+        padding: 0.45rem 0.75rem;
+    }
+
+    .pb-field .btn-print:hover,
+    .pb-field .btn-print:focus {
+        color: #fff;
+        background: var(--cm-print-btn-hover);
+        box-shadow: 0 2px 6px rgba(15, 118, 110, 0.45);
     }
 
     #loadingOverlay {
@@ -98,65 +150,18 @@
         to { transform: rotate(360deg); }
     }
 
-    .cm-card-footer-actions {
-        background: #f8fafc;
-        border-top: 1px solid var(--cm-border);
-        padding: 0.65rem 1rem;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-    }
+    @@media (max-width: 767.98px) {
+        .pb-label,
+        .pb-field {
+            flex: 0 0 100%;
+            max-width: 100%;
+            border-right: none;
+            border-bottom: 1px solid var(--cm-border);
+        }
 
-    .cm-card-footer-actions .btn-group-actions .btn {
-        border-radius: 6px;
-        font-weight: 500;
-        font-size: 0.875rem;
-        padding: 0.4rem 0.75rem;
-        display: inline-flex;
-        align-items: center;
-        margin-left: 0.25rem;
-        margin-bottom: 0.25rem;
-    }
-
-    .cm-multi-hint {
-        display: block;
-        margin-top: 0.2rem;
-        font-size: 0.75rem;
-        color: #64748b;
-    }
-
-    .cm-picked {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
-        margin-top: 0.35rem;
-    }
-
-    .cm-picked:empty {
-        display: none;
-    }
-
-    .cm-chip {
-        display: inline-flex;
-        align-items: center;
-        background: #e8f1ff;
-        color: #1e40af;
-        border-radius: 4px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        padding: 0.12rem 0.35rem;
-    }
-
-    .cm-chip button {
-        border: 0;
-        background: transparent;
-        color: #1e40af;
-        margin-left: 0.3rem;
-        padding: 0;
-        line-height: 1;
-        cursor: pointer;
-        font-size: 0.9rem;
+        .pb-field:nth-child(4) {
+            border-bottom: none;
+        }
     }
 </style>
 
@@ -170,14 +175,13 @@
         <div class="card-header">
             <p class="cm-header-name mb-0">
                 <i class="fas fa-print mr-1 text-muted" aria-hidden="true"></i> Print maintenance bills AMI
-                <span class="cm-badge-soft ml-2">AMI</span>
             </p>
         </div>
         <div class="card-body cm-filter-body">
             <form id="filterForm" onsubmit="return false;">
-                <div class="form-row">
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="Project">Project</label>
+                <div class="pb-grid-row">
+                    <div class="pb-label">Project</div>
+                    <div class="pb-field">
                         <select id="Project" name="Project" class="form-control">
                             <option value="">Select project</option>
                             @if (ViewBag.Projects is List<string> projectList)
@@ -188,41 +192,59 @@
                                 }
                             }
                         </select>
-                        <div id="ProjectSelected" class="cm-picked"></div>
-                        <small class="cm-multi-hint">Pick one at a time. Sent comma-separated.</small>
                     </div>
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="month">Billing month</label>
+                    <div class="pb-label">Block</div>
+                    <div class="pb-field">
+                        <select id="BlockDropdown" name="Block" class="form-control">
+                            <option value="">Select block</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pb-grid-row">
+                    <div class="pb-label">Billing Month</div>
+                    <div class="pb-field">
+                        @{
+                            var currentMonthName = CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(DateTime.Now.Month);
+                            var currentYear = DateTime.Now.Year;
+                        }
                         <select id="month" name="month" class="form-control" required>
                             <option value="">— Month —</option>
                             @foreach (var name in CultureInfo.CurrentCulture.DateTimeFormat.MonthNames.Take(12))
                             {
-                                <option>@name</option>
+                                if (string.Equals(name, currentMonthName, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <option selected="selected">@name</option>
+                                }
+                                else
+                                {
+                                    <option>@name</option>
+                                }
                             }
                         </select>
                     </div>
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="year">Year</label>
+                    <div class="pb-label">Billing Year</div>
+                    <div class="pb-field">
                         <select id="year" name="year" class="form-control" required>
                             <option value="">— Year —</option>
-                            @for (int y = DateTime.Now.Year; y >= DateTime.Now.Year - 10; y--)
+                            @for (int y = currentYear; y >= currentYear - 10; y--)
                             {
-                                <option>@y</option>
+                                if (y == currentYear)
+                                {
+                                    <option selected="selected">@y</option>
+                                }
+                                else
+                                {
+                                    <option>@y</option>
+                                }
                             }
                         </select>
                     </div>
                 </div>
-                <div class="form-row mt-2">
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="BlockDropdown">Block</label>
-                        <select id="BlockDropdown" name="Block" class="form-control">
-                            <option value="">Select block</option>
-                        </select>
-                        <div id="BlockSelected" class="cm-picked"></div>
-                        <small class="cm-multi-hint">Pick one at a time. Sent comma-separated.</small>
-                    </div>
-                    <div class="form-group col-md-3 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="Category">Category</label>
+
+                <div class="pb-grid-row">
+                    <div class="pb-label">Category</div>
+                    <div class="pb-field">
                         <select id="Category" name="Category" class="form-control">
                             <option value="">Select category</option>
                             @if (ViewBag.Categories is List<string> categoryList)
@@ -232,35 +254,21 @@
                                     <option value="@category">@category</option>
                                 }
                             }
+                            else
+                            {
+                                <option value="Residential">Residential</option>
+                                <option value="Commercial">Commercial</option>
+                            }
                         </select>
-                        <div id="CategorySelected" class="cm-picked"></div>
-                        <small class="cm-multi-hint">Pick one at a time. Sent comma-separated.</small>
                     </div>
-                    <div class="form-group col-md-3 d-flex align-items-end mb-0">
-                        <button id="PrintButton" type="button" class="btn btn-primary btn-block">
-                            <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> Print
+                    <div class="pb-label">Print</div>
+                    <div class="pb-field">
+                        <button id="PrintButton" type="button" class="btn btn-print">
+                            <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> Print Bill(s)
                         </button>
                     </div>
                 </div>
             </form>
-        </div>
-
-        <div class="cm-card-footer-actions">
-            <small class="text-muted mb-0 d-none d-sm-block pr-2">
-                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Select project, month, year, block and category, then click Print.
-            </small>
-            <div class="btn-group-actions btn-group flex-wrap justify-content-end" role="group" aria-label="Navigation">
-                <a class="btn btn-outline-dark"
-                   href="@Url.Action("PrintMMultiBills", "MaintenanceNew")"
-                   title="Print Bills">
-                    <i class="fas fa-print" aria-hidden="true"></i><span class="d-none d-sm-inline"> Print Bills</span>
-                </a>
-                <a class="btn btn-outline-secondary"
-                   href="@Url.Action("SearchBill", "MaintenanceNew")"
-                   title="Search bills">
-                    <i class="fas fa-search" aria-hidden="true"></i><span class="d-none d-sm-inline"> Bills</span>
-                </a>
-            </div>
         </div>
     </div>
 </div>
@@ -274,135 +282,50 @@
                 .filter(Boolean);
         }
 
-        var picked = { project: [], block: [], category: [] };
         var blockLoadToken = 0;
 
-        function sameValue(left, right) {
-            return String(left).toLowerCase() === String(right).toLowerCase();
-        }
-
-        function restoreOption(selector, value) {
-            var select = $(selector);
-            var exists = select.find('option').filter(function () { return sameValue(this.value, value); }).length;
-            if (!exists) {
-                select.append($('<option></option>').val(value).text(value));
-            }
-        }
-
-        function renderPicked(key, containerId) {
-            var box = $(containerId).empty();
-            picked[key].forEach(function (value) {
-                var chip = $('<span class="cm-chip"></span>').text(value);
-                var remove = $('<button type="button" aria-label="Remove">&times;</button>');
-                remove.on('click', function () {
-                    picked[key] = picked[key].filter(function (item) { return !sameValue(item, value); });
-                    renderPicked(key, containerId);
-                    if (key === 'project') {
-                        restoreOption('#Project', value);
-                        loadSectorsAndBlocks();
-                    } else if (key === 'block') {
-                        restoreOption('#BlockDropdown', value);
-                    } else if (key === 'category') {
-                        restoreOption('#Category', value);
-                    }
-                });
-                chip.append(remove);
-                box.append(chip);
-            });
-        }
-
-        function addPicked(key, value, containerId) {
-            if (!value) return;
-            if (!picked[key].some(function (item) { return sameValue(item, value); })) {
-                picked[key].push(value);
-            }
-            renderPicked(key, containerId);
-        }
-
-        function loadSectorsAndBlocks() {
+        function loadBlocksForProject(project) {
             var token = ++blockLoadToken;
-            var projects = picked.project.slice();
             var blk = $('#BlockDropdown');
+            blk.empty().append('<option value="">Select block</option>');
 
-            if (!projects.length) {
-                picked.block = [];
-                renderPicked('block', '#BlockSelected');
-                blk.empty().append('<option value="">Select block</option>');
-                return;
-            }
+            if (!project) return;
 
-            var seen = {};
-            var blocks = [];
-            var remaining = projects.length;
-
-            projects.forEach(function (project) {
-                $.getJSON('/GetSectorsAndBlocks', { project: project })
-                    .done(function (data) {
-                        if (token !== blockLoadToken) return;
-                        (data.blocks || []).forEach(function (raw) {
-                            splitCsv(raw).forEach(function (block) {
-                                var key = block.toLowerCase();
-                                if (!seen[key]) {
-                                    seen[key] = true;
-                                    blocks.push(block);
-                                }
-                            });
-                        });
-                    })
-                    .always(function () {
-                        if (token !== blockLoadToken) return;
-                        remaining--;
-                        if (remaining > 0) return;
-
-                        blocks.sort(function (a, b) { return a.localeCompare(b); });
-                        picked.block = picked.block.filter(function (selected) {
-                            return blocks.some(function (block) { return sameValue(block, selected); });
-                        });
-                        renderPicked('block', '#BlockSelected');
-                        blk.empty().append('<option value="">Select block</option>');
-                        blocks.forEach(function (block) {
-                            if (picked.block.some(function (selected) { return sameValue(selected, block); })) return;
-                            blk.append($('<option></option>').val(block).text(block));
+            $.getJSON('/GetSectorsAndBlocks', { project: project })
+                .done(function (data) {
+                    if (token !== blockLoadToken) return;
+                    var seen = {};
+                    var blocks = [];
+                    (data.blocks || []).forEach(function (raw) {
+                        splitCsv(raw).forEach(function (block) {
+                            var key = block.toLowerCase();
+                            if (!seen[key]) {
+                                seen[key] = true;
+                                blocks.push(block);
+                            }
                         });
                     });
-            });
+                    blocks.sort(function (a, b) { return a.localeCompare(b); });
+                    blocks.forEach(function (block) {
+                        blk.append($('<option></option>').val(block).text(block));
+                    });
+                });
         }
 
         $(function () {
             $('#Project').on('change', function () {
-                var value = $(this).val();
-                if (!value) return;
-                $(this).val('');
-                addPicked('project', value, '#ProjectSelected');
-                $(this).find('option').filter(function () { return sameValue(this.value, value); }).remove();
-                loadSectorsAndBlocks();
-            });
-
-            $('#BlockDropdown').on('change', function () {
-                var value = $(this).val();
-                if (!value) return;
-                $(this).val('');
-                addPicked('block', value, '#BlockSelected');
-                $(this).find('option').filter(function () { return sameValue(this.value, value); }).remove();
-            });
-
-            $('#Category').on('change', function () {
-                var value = $(this).val();
-                if (!value) return;
-                $(this).val('');
-                addPicked('category', value, '#CategorySelected');
-                $(this).find('option').filter(function () { return sameValue(this.value, value); }).remove();
+                loadBlocksForProject($(this).val());
             });
 
             $('#PrintButton').click(function () {
-                var project = picked.project.join(',');
-                var block = picked.block.join(',');
-                var category = picked.category.join(',');
+                var project = $('#Project').val();
+                var block = $('#BlockDropdown').val();
+                var category = $('#Category').val();
                 var month = $('#month').val();
                 var year = $('#year').val();
 
-                if (!project || !month || !year || !block || !category) {
-                    alert('Pick a project, block, and category, plus billing month and year.');
+                if (!project || !block || !category || !month || !year) {
+                    alert('Select project, block, category, billing month and year.');
                     return;
                 }
 
@@ -422,8 +345,8 @@
                     contentType: 'application/json',
                     data: JSON.stringify(data),
                     xhrFields: { responseType: 'blob' }
-                }).done(function (data) {
-                    var blob = new Blob([data], { type: 'application/pdf' });
+                }).done(function (blobData) {
+                    var blob = new Blob([blobData], { type: 'application/pdf' });
                     window.open(URL.createObjectURL(blob));
                 }).fail(function () {
                     alert('Print failed');

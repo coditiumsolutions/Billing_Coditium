@@ -994,6 +994,7 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            EnsureFineDeptFromFines(bill);
             LoadCustomerPlotFieldsForBill(bill.Btno);
             ViewBag.CanCancelBill = CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus);
             return View(bill);
@@ -1276,6 +1277,22 @@ namespace BMSBT.Controllers
 
             ViewBag.Projects = SplitCommaValues(projects);
             
+            return View();
+        }
+
+        /// <summary>
+        /// Same print API as PrintMMultiBills, with a compact 4-column filter layout.
+        /// </summary>
+        [Route("Print-Bills")]
+        [HttpGet]
+        public IActionResult PrintBills()
+        {
+            var projects = _dbContext.Configurations
+                         .Where(c => c.ConfigKey == "Project")
+                         .Select(c => c.ConfigValue)
+                         .ToList();
+
+            ViewBag.Projects = SplitCommaValues(projects);
             return View();
         }
 
@@ -1973,7 +1990,7 @@ namespace BMSBT.Controllers
         }
 
         /// <summary>
-        /// Loads PlotNo / Size / PlotType / Sector from CustomersMaintenance for bill detail pages.
+        /// Loads PlotNo / Size / PlotType / Sector / Project / Block from CustomersMaintenance for bill detail pages.
         /// </summary>
         private void LoadCustomerPlotFieldsForBill(string? btNo)
         {
@@ -1981,6 +1998,8 @@ namespace BMSBT.Controllers
             ViewBag.Size = null;
             ViewBag.PlotType = null;
             ViewBag.Sector = null;
+            ViewBag.Project = null;
+            ViewBag.Block = null;
 
             if (string.IsNullOrWhiteSpace(btNo))
                 return;
@@ -1991,7 +2010,7 @@ namespace BMSBT.Controllers
                 .Where(c =>
                     (c.BTNo != null && c.BTNo == key) ||
                     (c.BTNoMaintenance != null && c.BTNoMaintenance == key))
-                .Select(c => new { c.PloNo, c.Size, c.PlotStatus, c.Sector })
+                .Select(c => new { c.PloNo, c.Size, c.PlotStatus, c.Sector, c.Project, c.Block })
                 .FirstOrDefault();
 
             if (customer == null)
@@ -2001,6 +2020,89 @@ namespace BMSBT.Controllers
             ViewBag.Size = customer.Size;
             ViewBag.PlotType = customer.PlotStatus;
             ViewBag.Sector = customer.Sector;
+            ViewBag.Project = customer.Project;
+            ViewBag.Block = customer.Block;
+        }
+
+        /// <summary>
+        /// Backfills MaintenanceBill.FineDept from Fine.Department when the bill field is empty
+        /// but matching Maintenance fine row(s) exist for the same BT / month / year.
+        /// </summary>
+        private void EnsureFineDeptFromFines(MaintenanceBill bill)
+        {
+            if (bill == null || !string.IsNullOrWhiteSpace(bill.FineDept))
+                return;
+
+            var fineDept = ResolveFineDeptFromFines(bill.Btno, bill.BillingMonth, bill.BillingYear);
+            if (string.IsNullOrWhiteSpace(fineDept))
+                return;
+
+            bill.FineDept = fineDept;
+            _dbContext.SaveChanges();
+        }
+
+        private string? ResolveFineDeptFromFines(string? btNo, string? billingMonth, string? billingYear)
+        {
+            if (string.IsNullOrWhiteSpace(btNo) ||
+                string.IsNullOrWhiteSpace(billingMonth) ||
+                string.IsNullOrWhiteSpace(billingYear))
+                return null;
+
+            var btKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { btNo.Trim() };
+            var key = btNo.Trim();
+            var customer = _dbContext.CustomersMaintenance
+                .AsNoTracking()
+                .Where(c =>
+                    (c.BTNo != null && c.BTNo == key) ||
+                    (c.BTNoMaintenance != null && c.BTNoMaintenance == key))
+                .Select(c => new { c.BTNo, c.BTNoMaintenance })
+                .FirstOrDefault();
+            if (customer != null)
+            {
+                if (!string.IsNullOrWhiteSpace(customer.BTNo))
+                    btKeys.Add(customer.BTNo.Trim());
+                if (!string.IsNullOrWhiteSpace(customer.BTNoMaintenance))
+                    btKeys.Add(customer.BTNoMaintenance.Trim());
+            }
+
+            var monthSet = MaintenanceBillDuplicateChecker.MonthVariants(billingMonth)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var yearInts = MaintenanceBillDuplicateChecker.YearVariants(billingYear)
+                .Select(y => int.TryParse(y, out var yi) ? (int?)yi : null)
+                .Where(y => y.HasValue)
+                .Select(y => y!.Value)
+                .Distinct()
+                .ToList();
+
+            if (btKeys.Count == 0 || monthSet.Count == 0 || yearInts.Count == 0)
+                return null;
+
+            var btKeyArray = btKeys.ToArray();
+            var candidates = _dbContext.Fine
+                .AsNoTracking()
+                .Where(f =>
+                    f.BTNo != null
+                    && btKeyArray.Contains(f.BTNo)
+                    && yearInts.Contains(f.FineYear)
+                    && f.FineService != null
+                    && f.FineService.ToLower() == "maintenance")
+                .Select(f => new { f.FineMonth, f.Department })
+                .ToList();
+
+            var departments = candidates
+                .Where(f =>
+                    !string.IsNullOrWhiteSpace(f.FineMonth)
+                    && monthSet.Contains(f.FineMonth.Trim())
+                    && !string.IsNullOrWhiteSpace(f.Department))
+                .Select(f => f.Department!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (departments.Count == 0)
+                return null;
+
+            var joined = string.Join(", ", departments);
+            return joined.Length <= 100 ? joined : joined[..100];
         }
 
         /// <summary>

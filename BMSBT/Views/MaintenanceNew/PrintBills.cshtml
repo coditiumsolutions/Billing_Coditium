@@ -1,0 +1,362 @@
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Print-Bills";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+}
+
+<style>
+    .cm-detail-page {
+        --cm-surface: #ffffff;
+        --cm-heading: #0f172a;
+        --cm-border: #c5d4e8;
+        --cm-label-bg: linear-gradient(180deg, #1e4d7b 0%, #163a5f 100%);
+        --cm-label-color: #f8fafc;
+        --cm-row-alt: #eef5fb;
+        --cm-print-btn: linear-gradient(180deg, #0d9488 0%, #0f766e 100%);
+        --cm-print-btn-hover: linear-gradient(180deg, #0f766e 0%, #115e59 100%);
+        font-size: 0.9375rem;
+        line-height: 1.45;
+        color: #334155;
+        padding-top: 0.35rem;
+        padding-bottom: 1rem;
+    }
+
+    .cm-detail-card {
+        background: var(--cm-surface);
+        border: 1px solid var(--cm-border);
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+        margin-bottom: 0.75rem;
+    }
+
+    .cm-detail-card .card-header {
+        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        border-bottom: 1px solid var(--cm-border);
+        padding: 0.5rem 1rem;
+    }
+
+    .cm-detail-card .card-header .cm-header-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--cm-heading);
+        margin: 0;
+    }
+
+    .cm-badge-soft {
+        display: inline-block;
+        padding: 0.12rem 0.45rem;
+        border-radius: 4px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        background: #e8f1ff;
+        color: #1e40af;
+        vertical-align: middle;
+    }
+
+    .cm-filter-body {
+        padding: 0.75rem 1rem 1rem;
+    }
+
+    .pb-grid-row {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        border: 1px solid var(--cm-border);
+        border-bottom: none;
+        align-items: stretch;
+    }
+
+    .pb-grid-row:last-of-type {
+        border-bottom: 1px solid var(--cm-border);
+    }
+
+    .pb-grid-row:nth-child(even) {
+        background: var(--cm-row-alt);
+    }
+
+    .pb-label {
+        flex: 0 0 16%;
+        max-width: 16%;
+        display: flex;
+        align-items: center;
+        padding: 0.55rem 0.75rem;
+        font-weight: 600;
+        font-size: 0.8rem;
+        letter-spacing: 0.02em;
+        color: var(--cm-label-color);
+        background: var(--cm-label-bg);
+        border-right: 1px solid #2a5f8f;
+    }
+
+    .pb-field {
+        flex: 0 0 34%;
+        max-width: 34%;
+        padding: 0.45rem 0.65rem;
+        border-right: 1px solid var(--cm-border);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .pb-field:nth-child(4) {
+        border-right: none;
+    }
+
+    .pb-field .form-control {
+        border-radius: 6px;
+        font-size: 0.875rem;
+    }
+
+    .pb-field .btn-print {
+        border: none;
+        border-radius: 6px;
+        font-weight: 600;
+        width: 100%;
+        color: #fff;
+        background: var(--cm-print-btn);
+        box-shadow: 0 1px 3px rgba(15, 118, 110, 0.35);
+        padding: 0.45rem 0.75rem;
+    }
+
+    .pb-field .btn-print:hover,
+    .pb-field .btn-print:focus {
+        color: #fff;
+        background: var(--cm-print-btn-hover);
+        box-shadow: 0 2px 6px rgba(15, 118, 110, 0.45);
+    }
+
+    #loadingOverlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(255, 255, 255, 0.82);
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+    }
+
+    #loadingOverlay .loading-spinner {
+        width: 48px;
+        height: 48px;
+        border: 4px solid #e2e8f0;
+        border-radius: 50%;
+        border-top-color: #2563eb;
+        animation: cm-print-spin 0.85s linear infinite;
+    }
+
+    #loadingOverlay .loading-text {
+        margin-top: 0.75rem;
+        font-size: 0.9rem;
+        color: #475569;
+        font-weight: 500;
+    }
+
+    @@keyframes cm-print-spin {
+        to { transform: rotate(360deg); }
+    }
+
+    @@media (max-width: 767.98px) {
+        .pb-label,
+        .pb-field {
+            flex: 0 0 100%;
+            max-width: 100%;
+            border-right: none;
+            border-bottom: 1px solid var(--cm-border);
+        }
+
+        .pb-field:nth-child(4) {
+            border-bottom: none;
+        }
+    }
+</style>
+
+<div id="loadingOverlay">
+    <div class="loading-spinner" role="status" aria-label="Loading"></div>
+    <div class="loading-text">Processing…</div>
+</div>
+
+<div class="container-fluid cm-detail-page px-2 px-md-2">
+    <div class="card cm-detail-card shadow-sm border-0">
+        <div class="card-header">
+            <p class="cm-header-name mb-0">
+                <i class="fas fa-print mr-1 text-muted" aria-hidden="true"></i> Print-Bills
+            </p>
+        </div>
+        <div class="card-body cm-filter-body">
+            <form id="filterForm" onsubmit="return false;">
+                <div class="pb-grid-row">
+                    <div class="pb-label">Project</div>
+                    <div class="pb-field">
+                        <select id="Project" name="Project" class="form-control">
+                            <option value="">Select project</option>
+                            @if (ViewBag.Projects is List<string> projectList)
+                            {
+                                @foreach (var project in projectList)
+                                {
+                                    <option value="@project">@project</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="pb-label">Block</div>
+                    <div class="pb-field">
+                        <select id="BlockDropdown" name="Block" class="form-control">
+                            <option value="">Select block</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pb-grid-row">
+                    <div class="pb-label">Billing Month</div>
+                    <div class="pb-field">
+                        @{
+                            var currentMonthName = CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(DateTime.Now.Month);
+                            var currentYear = DateTime.Now.Year;
+                        }
+                        <select id="month" name="month" class="form-control" required>
+                            <option value="">— Month —</option>
+                            @foreach (var name in CultureInfo.CurrentCulture.DateTimeFormat.MonthNames.Take(12))
+                            {
+                                if (string.Equals(name, currentMonthName, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <option selected="selected">@name</option>
+                                }
+                                else
+                                {
+                                    <option>@name</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="pb-label">Billing Year</div>
+                    <div class="pb-field">
+                        <select id="year" name="year" class="form-control" required>
+                            <option value="">— Year —</option>
+                            @for (int y = currentYear; y >= currentYear - 10; y--)
+                            {
+                                if (y == currentYear)
+                                {
+                                    <option selected="selected">@y</option>
+                                }
+                                else
+                                {
+                                    <option>@y</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pb-grid-row">
+                    <div class="pb-label">Category</div>
+                    <div class="pb-field">
+                        <select id="Category" name="Category" class="form-control">
+                            <option value="">Select category</option>
+                            <option value="Residential">Residential</option>
+                            <option value="Commercial">Commercial</option>
+                        </select>
+                    </div>
+                    <div class="pb-label">Print</div>
+                    <div class="pb-field">
+                        <button id="PrintButton" type="button" class="btn btn-print">
+                            <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> Print Bill(s)
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function splitCsv(value) {
+            return String(value || '')
+                .split(',')
+                .map(function (part) { return part.trim(); })
+                .filter(Boolean);
+        }
+
+        var blockLoadToken = 0;
+
+        function loadBlocksForProject(project) {
+            var token = ++blockLoadToken;
+            var blk = $('#BlockDropdown');
+            blk.empty().append('<option value="">Select block</option>');
+
+            if (!project) return;
+
+            $.getJSON('@Url.Action("GetBlocksByProject", "MaintenanceNew")', { project: project })
+                .done(function (data) {
+                    if (token !== blockLoadToken) return;
+                    var seen = {};
+                    var blocks = [];
+                    (data || []).forEach(function (raw) {
+                        if (!raw) return;
+                        splitCsv(String(raw)).forEach(function (block) {
+                            var key = block.toLowerCase();
+                            if (!seen[key]) {
+                                seen[key] = true;
+                                blocks.push(block);
+                            }
+                        });
+                    });
+                    blocks.sort(function (a, b) { return a.localeCompare(b); });
+                    blocks.forEach(function (block) {
+                        blk.append($('<option></option>').val(block).text(block));
+                    });
+                });
+        }
+
+        $(function () {
+            $('#Project').on('change', function () {
+                loadBlocksForProject($(this).val());
+            });
+
+            $('#PrintButton').click(function () {
+                var project = $('#Project').val();
+                var block = $('#BlockDropdown').val();
+                var category = $('#Category').val();
+                var month = $('#month').val();
+                var year = $('#year').val();
+
+                if (!project || !block || !category || !month || !year) {
+                    alert('Select project, block, category, billing month and year.');
+                    return;
+                }
+
+                var data = {
+                    uids: '',
+                    category: category,
+                    block: block,
+                    month: month,
+                    year: year,
+                    project: project
+                };
+
+                $('#loadingOverlay').css('display', 'flex');
+
+                $.ajax({
+                    url: '/PrintMMultiBills',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(data),
+                    xhrFields: { responseType: 'blob' }
+                }).done(function (blobData) {
+                    var blob = new Blob([blobData], { type: 'application/pdf' });
+                    window.open(URL.createObjectURL(blob));
+                }).fail(function () {
+                    alert('Print failed');
+                }).always(function () {
+                    $('#loadingOverlay').hide();
+                });
+            });
+        });
+    </script>
+}
