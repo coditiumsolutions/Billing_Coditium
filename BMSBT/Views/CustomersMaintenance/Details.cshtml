@@ -337,23 +337,34 @@
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                <div class="modal-body">
-                    <p class="mb-2">Cancel this unpaid bill? It will be <strong>moved to Archived Bills</strong> and removed from live MBills.</p>
-                    @if (!string.IsNullOrWhiteSpace(cancelBillSummary))
-                    {
-                        <p class="mb-0 text-muted small">@cancelBillSummary</p>
-                    }
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <form asp-action="CancelBill" asp-controller="CustomersMaintenance" method="post" class="d-inline">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="id" value="@Model.Uid" />
+                <form asp-action="CancelBill" asp-controller="CustomersMaintenance" method="post" id="cancelBillForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Uid" />
+                    <div class="modal-body">
+                        <p class="mb-2">Cancel this unpaid bill? It will be <strong>moved to Archived Bills</strong> and removed from live Maint Bills.</p>
+                        @if (!string.IsNullOrWhiteSpace(cancelBillSummary))
+                        {
+                            <p class="mb-3 text-muted small">@cancelBillSummary</p>
+                        }
+                        <div class="form-group mb-0">
+                            <label for="cancelReason" class="font-weight-bold">Reason <span class="text-danger">*</span></label>
+                            <textarea id="cancelReason"
+                                      name="reason"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="500"
+                                      required
+                                      placeholder="Enter the reason for cancelling this bill"></textarea>
+                            <small class="form-text text-muted">Required. Saved with the archived bill.</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
                         <button type="submit" class="btn btn-danger">
                             <i class="fas fa-ban" aria-hidden="true"></i> Confirm Cancel
                         </button>
-                    </form>
-                </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

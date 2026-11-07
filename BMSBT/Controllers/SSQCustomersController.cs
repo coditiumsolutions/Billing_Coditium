@@ -24,11 +24,16 @@ namespace BMSBT.Controllers
 
         private readonly BmsbtContext _context;
         private readonly IAuditLogService _auditLogService;
+        private readonly IMaintenanceCancellationListService _cancellationListService;
 
-        public SSQCustomersController(BmsbtContext context, IAuditLogService auditLogService)
+        public SSQCustomersController(
+            BmsbtContext context,
+            IAuditLogService auditLogService,
+            IMaintenanceCancellationListService cancellationListService)
         {
             _context = context;
             _auditLogService = auditLogService;
+            _cancellationListService = cancellationListService;
         }
 
         // GET: SSQCustomers
@@ -566,7 +571,10 @@ namespace BMSBT.Controllers
 
         private IQueryable<CustomersMaintenance> BuildMCustomersQuery(string? project, string? block, string? btNo)
         {
-            var query = _context.CustomersMaintenance.AsQueryable();
+            // Hide customers that are on the active Cancellation List (manage them from Cancellation List page).
+            var query = _context.CustomersMaintenance
+                .AsQueryable()
+                .WhereNotOnCancellationList(_context);
 
             if (!string.IsNullOrWhiteSpace(project))
             {
@@ -583,6 +591,7 @@ namespace BMSBT.Controllers
                 var term = btNo.Trim();
                 query = query.Where(c =>
                     (c.BTNo != null && c.BTNo.Contains(term)) ||
+                    (c.BTNoMaintenance != null && c.BTNoMaintenance.Contains(term)) ||
                     (c.PloNo != null && c.PloNo.Contains(term)));
             }
 
@@ -1356,11 +1365,12 @@ namespace BMSBT.Controllers
                 StringComparer.OrdinalIgnoreCase);
 
             var toInsert = new List<CustomersMaintenance>();
+            var nextBtByPrefix = await GetNextMaintenanceBtNumbersAsync();
+            var nextCustomerNo = await GetNextMaintenanceCustomerNoAsync();
 
             foreach (var row in rows)
             {
-                if (string.IsNullOrWhiteSpace(row.CustomerNo)
-                    || string.IsNullOrWhiteSpace(row.Project)
+                if (string.IsNullOrWhiteSpace(row.Project)
                     || string.IsNullOrWhiteSpace(row.SubProject)
                     || string.IsNullOrWhiteSpace(row.Sector)
                     || string.IsNullOrWhiteSpace(row.Block)
@@ -1373,11 +1383,21 @@ namespace BMSBT.Controllers
                     continue;
                 }
 
-                if (existingCustomerNos.Contains(row.CustomerNo))
+                var plotKey = $"{row.Project}|{row.Block}|{row.PloNo}".ToLowerInvariant();
+                if (existingKeys.Contains(plotKey))
                 {
                     result.Skipped++;
-                    result.Messages.Add($"Excel row {row.ExcelRow}: CustomerNo '{row.CustomerNo}' already exists — skipped.");
+                    result.Messages.Add(
+                        $"Excel row {row.ExcelRow}: Project/Block/House No already exists ({row.Project} / {row.Block} / {row.PloNo}) — skipped.");
                     continue;
+                }
+
+                // Ensure BTNo exists using Project/Category prefix rules if preview left it blank.
+                if (string.IsNullOrWhiteSpace(row.BTNo))
+                {
+                    row.BTNo = AllocateMaintenanceImportBtNo(
+                        null, row.Project, row.Category, nextBtByPrefix, existingBtNos);
+                    row.BTNoMaintenance = row.BTNo;
                 }
 
                 if (!string.IsNullOrWhiteSpace(row.BTNo) && existingBtNos.Contains(row.BTNo))
@@ -1387,13 +1407,13 @@ namespace BMSBT.Controllers
                     continue;
                 }
 
-                var plotKey = $"{row.Project}|{row.Block}|{row.PloNo}".ToLowerInvariant();
-                if (existingKeys.Contains(plotKey))
+                if (string.IsNullOrWhiteSpace(row.CustomerNo) || existingCustomerNos.Contains(row.CustomerNo))
                 {
-                    result.Skipped++;
-                    result.Messages.Add(
-                        $"Excel row {row.ExcelRow}: Project/Block/House No already exists ({row.Project} / {row.Block} / {row.PloNo}) — skipped.");
-                    continue;
+                    while (existingCustomerNos.Contains(nextCustomerNo.ToString(CultureInfo.InvariantCulture)))
+                        nextCustomerNo++;
+
+                    row.CustomerNo = nextCustomerNo.ToString(CultureInfo.InvariantCulture);
+                    nextCustomerNo++;
                 }
 
                 var history = historyBase;
@@ -1495,6 +1515,7 @@ namespace BMSBT.Controllers
                 StringComparer.OrdinalIgnoreCase);
 
             var nextCustomerNo = await GetNextMaintenanceCustomerNoAsync();
+            var nextBtByPrefix = await GetNextMaintenanceBtNumbersAsync();
             var rowCount = worksheet.Dimension!.End.Row;
 
             for (var row = headerRow + 1; row <= rowCount; row++)
@@ -1518,19 +1539,6 @@ namespace BMSBT.Controllers
 
                 preview.TotalRows++;
                 var barCode = Cell("btno");
-                var btNo = NullIfEmpty(barCode);
-                if (!string.IsNullOrWhiteSpace(btNo) && btNo.All(char.IsDigit))
-                    btNo = "BTL-" + btNo;
-
-                var customerNo = !string.IsNullOrWhiteSpace(btNo)
-                    ? BuildCustomerNoFromBtNo(btNo)
-                    : null;
-
-                if (string.IsNullOrWhiteSpace(customerNo))
-                {
-                    customerNo = nextCustomerNo.ToString(CultureInfo.InvariantCulture);
-                    nextCustomerNo++;
-                }
 
                 var item = new MCustomerImportPreviewRow
                 {
@@ -1548,9 +1556,6 @@ namespace BMSBT.Controllers
                     MeterNo = NullIfEmpty(Cell("meterno")),
                     BillsStartDate = NullIfEmpty(Cell("billsstartdate")),
                     PlazaFloor = NullIfEmpty(Cell("plazafloor")),
-                    CustomerNo = customerNo,
-                    BTNo = btNo,
-                    BTNoMaintenance = btNo,
                     SubProject = NullIfEmpty(sector),
                     TariffName = NullIfEmpty(category),
                     PlotType = NullIfEmpty(category)
@@ -1565,34 +1570,63 @@ namespace BMSBT.Controllers
                     item.Status = "Fail";
                     item.Message = "Missing Project Name / Sector / Block / House No. / Category";
                     preview.FailCount++;
+                    preview.Rows.Add(item);
+                    continue;
                 }
-                else if (existingCustomerNos.Contains(item.CustomerNo!))
-                {
-                    item.Status = "Skip";
-                    item.Message = $"CustomerNo {item.CustomerNo} already exists";
-                    preview.SkipCount++;
-                }
-                else if (!string.IsNullOrWhiteSpace(item.BTNo) && existingBtNos.Contains(item.BTNo))
-                {
-                    item.Status = "Skip";
-                    item.Message = $"BTNo {item.BTNo} already exists";
-                    preview.SkipCount++;
-                }
-                else if (existingKeys.Contains($"{item.Project}|{item.Block}|{item.PloNo}".ToLowerInvariant()))
+
+                // Already in DB for same Project + Block + House No → skip before allocating BT/CustomerNo.
+                var plotKey = $"{item.Project}|{item.Block}|{item.PloNo}".ToLowerInvariant();
+                if (existingKeys.Contains(plotKey))
                 {
                     item.Status = "Skip";
                     item.Message = "Same Project + Block + House No already exists";
                     preview.SkipCount++;
+                    preview.Rows.Add(item);
+                    continue;
                 }
-                else
+
+                // BTNo by Project/Category after required fields are present.
+                var btNo = AllocateMaintenanceImportBtNo(
+                    NullIfEmpty(barCode),
+                    item.Project,
+                    item.Category,
+                    nextBtByPrefix,
+                    existingBtNos);
+                item.BTNo = btNo;
+                item.BTNoMaintenance = btNo;
+
+                if (!string.IsNullOrWhiteSpace(item.BTNo) && existingBtNos.Contains(item.BTNo))
                 {
+                    item.Status = "Skip";
+                    item.Message = $"BTNo {item.BTNo} already exists";
+                    preview.SkipCount++;
+                    preview.Rows.Add(item);
+                    continue;
+                }
+
+                // Prefer CustomerNo from BT digits; if blank or already used, take next unique sequence.
+                var customerNo = !string.IsNullOrWhiteSpace(btNo)
+                    ? BuildCustomerNoFromBtNo(btNo)
+                    : null;
+                if (string.IsNullOrWhiteSpace(customerNo) || existingCustomerNos.Contains(customerNo))
+                {
+                    while (existingCustomerNos.Contains(nextCustomerNo.ToString(CultureInfo.InvariantCulture)))
+                        nextCustomerNo++;
+
+                    customerNo = nextCustomerNo.ToString(CultureInfo.InvariantCulture);
+                    nextCustomerNo++;
+                }
+
+                item.CustomerNo = customerNo;
                     item.Status = "Ready";
+                item.Message = string.IsNullOrWhiteSpace(NullIfEmpty(barCode))
+                    ? $"BTNo auto: {item.BTNo}"
+                    : null;
                     preview.ReadyCount++;
                     existingCustomerNos.Add(item.CustomerNo!);
-                    existingKeys.Add($"{item.Project}|{item.Block}|{item.PloNo}".ToLowerInvariant());
+                existingKeys.Add(plotKey);
                     if (!string.IsNullOrWhiteSpace(item.BTNo))
                         existingBtNos.Add(item.BTNo);
-                }
 
                 preview.Rows.Add(item);
             }
@@ -1614,6 +1648,127 @@ namespace BMSBT.Controllers
             }
 
             return max + 1;
+        }
+
+        /// <summary>
+        /// Next BT sequence per prefix from existing CustomersMaintenance BTNo / BTNoMaintenance.
+        /// Prefixes: BTL- (Mohlanwal Residential), BTLC- (Mohlanwal Commercial), BTOM- (Orchards).
+        /// </summary>
+        private async Task<Dictionary<string, long>> GetNextMaintenanceBtNumbersAsync()
+        {
+            var prefixes = new[] { "BTLC-", "BTOM-", "BTL-" };
+            var next = prefixes.ToDictionary(p => p, _ => 1L, StringComparer.OrdinalIgnoreCase);
+
+            var existing = await _context.CustomersMaintenance.AsNoTracking()
+                .Select(c => new { c.BTNo, c.BTNoMaintenance })
+                .ToListAsync();
+
+            foreach (var row in existing)
+            {
+                ConsiderBtForPrefixMax(row.BTNo, next);
+                ConsiderBtForPrefixMax(row.BTNoMaintenance, next);
+            }
+
+            return next;
+        }
+
+        private static void ConsiderBtForPrefixMax(string? btNo, Dictionary<string, long> nextByPrefix)
+        {
+            if (string.IsNullOrWhiteSpace(btNo))
+                return;
+
+            // Longer prefixes first so BTLC- is not counted under BTL-.
+            foreach (var prefix in new[] { "BTLC-", "BTOM-", "BTL-" })
+            {
+                if (!TryGetNumberForBtPrefix(btNo, prefix, out var number))
+                    continue;
+
+                var next = number + 1;
+                if (next > nextByPrefix[prefix])
+                    nextByPrefix[prefix] = next;
+                return;
+            }
+        }
+
+        private static bool TryGetNumberForBtPrefix(string btNo, string prefix, out long number)
+        {
+            number = 0;
+            var trimmed = btNo.Trim();
+            if (!trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var rest = trimmed[prefix.Length..].Trim();
+            return long.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
+        }
+
+        /// <summary>
+        /// Mohlanwal + Residential → BTL-; Mohlanwal + Commercial → BTLC-; Orchards (any) → BTOM-.
+        /// </summary>
+        private static string? ResolveMaintenanceBtPrefix(string? project, string? category)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+                return null;
+
+            if (string.Equals(project.Trim(), "Orchards", StringComparison.OrdinalIgnoreCase))
+                return "BTOM-";
+
+            if (string.Equals(project.Trim(), "Mohlanwal", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!string.IsNullOrWhiteSpace(category)
+                    && string.Equals(category.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase))
+                    return "BTLC-";
+
+                return "BTL-";
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Assign BTNo for M-import: keep full provided value; digit-only gets correct prefix;
+        /// blank gets next number for Project/Category prefix.
+        /// </summary>
+        private static string? AllocateMaintenanceImportBtNo(
+            string? providedBtNo,
+            string? project,
+            string? category,
+            Dictionary<string, long> nextByPrefix,
+            HashSet<string> existingBtNos)
+        {
+            var prefix = ResolveMaintenanceBtPrefix(project, category);
+            var btNo = NullIfEmpty(providedBtNo);
+
+            if (!string.IsNullOrWhiteSpace(btNo) && btNo.All(char.IsDigit))
+            {
+                btNo = (prefix ?? "BTL-") + btNo;
+            }
+            else if (string.IsNullOrWhiteSpace(btNo))
+            {
+                if (string.IsNullOrWhiteSpace(prefix) || !nextByPrefix.ContainsKey(prefix))
+                    return null;
+
+                // Skip any collision with existing / already allocated numbers in this batch.
+                long n = nextByPrefix[prefix];
+                do
+                {
+                    btNo = prefix + n.ToString(CultureInfo.InvariantCulture);
+                    n++;
+                } while (existingBtNos.Contains(btNo));
+
+                nextByPrefix[prefix] = n;
+                return btNo;
+            }
+
+            // Provided full BTNo: advance sequence for that prefix when applicable.
+            if (!string.IsNullOrWhiteSpace(btNo) && !string.IsNullOrWhiteSpace(prefix)
+                && TryGetNumberForBtPrefix(btNo, prefix, out var used)
+                && nextByPrefix.ContainsKey(prefix)
+                && used + 1 > nextByPrefix[prefix])
+            {
+                nextByPrefix[prefix] = used + 1;
+            }
+
+            return btNo;
         }
 
         private static string? BuildCustomerNoFromBtNo(string btNo)
@@ -1941,7 +2096,82 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            ViewBag.IsOnCancellationList = await _cancellationListService.IsCancelledAsync(customer);
             return View(customer);
+        }
+
+        /// <summary>Active Cancellation List — excluded from bill generation and billable reports.</summary>
+        [HttpGet]
+        public async Task<IActionResult> CancellationList(string? btNo)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            await _cancellationListService.EnsureSchemaAsync();
+
+            var query = _cancellationListService.ActiveEntries();
+            if (!string.IsNullOrWhiteSpace(btNo))
+            {
+                var term = btNo.Trim();
+                query = query.Where(x =>
+                    (x.BTNo != null && x.BTNo.Contains(term)) ||
+                    (x.BTNoMaintenance != null && x.BTNoMaintenance.Contains(term)) ||
+                    (x.CustomerName != null && x.CustomerName.Contains(term)));
+            }
+
+            var rows = await query
+                .OrderByDescending(x => x.CancelledAt)
+                .ToListAsync();
+
+            ViewBag.BtNo = btNo;
+            return View(rows);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddToCancellationList(int id, string? reason)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            var customer = await _context.CustomersMaintenance.FirstOrDefaultAsync(c => c.Uid == id);
+            if (customer == null)
+                return NotFound();
+
+            var user = HttpContext.Session.GetString("UserName") ?? "System";
+            var result = await _cancellationListService.AddAsync(customer, user, reason);
+            TempData[result.Ok ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(MDetails), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddToCancellationListByBtNo(string btNo, string? reason)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            var user = HttpContext.Session.GetString("UserName") ?? "System";
+            var result = await _cancellationListService.AddByBtNoAsync(btNo, user, reason);
+            TempData[result.Ok ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(CancellationList));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveFromCancellationList(int uid)
+        {
+            var redirect = RequireLogin();
+            if (redirect != null)
+                return redirect;
+
+            var user = HttpContext.Session.GetString("UserName") ?? "System";
+            var result = await _cancellationListService.ReactivateAsync(uid, user);
+            TempData[result.Ok ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(CancellationList));
         }
 
         public IActionResult MCreate()

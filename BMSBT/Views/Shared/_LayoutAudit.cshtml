@@ -210,12 +210,15 @@
                                         Operators Log
                                     </a>
                                 </li>
-                                <li>
-                                    <a asp-controller="Audit" asp-action="AuditLogs">
-                                        <i class="fas fa-clipboard-list" style="color: yellowgreen; font-size: 14px;"></i>
-                                        Audit Logs
-                                    </a>
-                                </li>
+                                @if (RoleHelper.CanAccessAuditLogs(RoleHelper.GetRolesFromHttpContext(Context)))
+                                {
+                                    <li>
+                                        <a asp-controller="Audit" asp-action="AuditLogs">
+                                            <i class="fas fa-clipboard-list" style="color: yellowgreen; font-size: 14px;"></i>
+                                            Audit Logs
+                                        </a>
+                                    </li>
+                                }
                                 <li>
                                     <a asp-controller="Logs" asp-action="Index">
                                         <i class="fas fa-history" style="color: yellowgreen; font-size: 14px;"></i>

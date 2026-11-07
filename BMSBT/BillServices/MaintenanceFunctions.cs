@@ -32,6 +32,13 @@ namespace BMSBT.BillServices
             if (customer == null)
                 return $"Customer with ID {customerId} not found.";
 
+            if (MaintenanceCancellationListHelper.IsCancelled(_dbContext, customer))
+            {
+                var bt = customer.BTNo ?? customer.BTNoMaintenance ?? customerId.ToString();
+                PersistCustomerGenerationStatus(customer, "Skipped: BTNo is on Cancellation List");
+                return $"Bill generation skipped for {bt}: customer is on the Cancellation List.";
+            }
+
             // Check if the bill has already been generated (same BT + billing month/year as generation period)
             if (IsBillAlreadyGenerated(customer, currentBillingMonth, currentBillingYear))
             {

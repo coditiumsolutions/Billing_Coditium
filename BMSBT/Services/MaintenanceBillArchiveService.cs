@@ -32,7 +32,7 @@ public class MaintenanceBillArchiveService : IMaintenanceBillArchiveService
                     [SourceTable] nvarchar(40) NULL,
                     [CancelledAt] datetime2 NOT NULL,
                     [CancelledBy] nvarchar(100) NULL,
-                    [CancelReason] nvarchar(200) NULL,
+                    [CancelReason] nvarchar(500) NULL,
                     [InvoiceNo] nvarchar(100) NULL,
                     [CustomerNo] nvarchar(50) NULL,
                     [CustomerName] nvarchar(150) NULL,
@@ -70,6 +70,23 @@ public class MaintenanceBillArchiveService : IMaintenanceBillArchiveService
                 CREATE NONCLUSTERED INDEX [IX_MaintenanceBillsArchived_CancelledAt]
                     ON [dbo].[MaintenanceBillsArchived]([CancelledAt] DESC);
             END
+
+            IF COL_LENGTH(N'dbo.MaintenanceBillsArchived', N'CancelReason') IS NULL
+            BEGIN
+                ALTER TABLE [dbo].[MaintenanceBillsArchived]
+                    ADD [CancelReason] nvarchar(500) NULL;
+            END
+            ELSE IF EXISTS (
+                SELECT 1
+                FROM sys.columns
+                WHERE object_id = OBJECT_ID(N'dbo.MaintenanceBillsArchived')
+                  AND name = N'CancelReason'
+                  AND max_length < 1000
+            )
+            BEGIN
+                ALTER TABLE [dbo].[MaintenanceBillsArchived]
+                    ALTER COLUMN [CancelReason] nvarchar(500) NULL;
+            END
             """;
 
         await using var connection = new SqlConnection(_connectionString);
@@ -90,14 +107,21 @@ public class MaintenanceBillArchiveService : IMaintenanceBillArchiveService
 
         var user = string.IsNullOrWhiteSpace(cancelledBy) ? "System" : cancelledBy.Trim();
         var now = DateTime.Now;
-        var historyLine = $"[{now:dd-MMM-yyyy HH:mm}] Archived (cancelled) by {user}";
+        var reasonText = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (reasonText != null && reasonText.Length > 500)
+        {
+            reasonText = reasonText[..500];
+        }
+
+        var historyLine = $"[{now:dd-MMM-yyyy HH:mm}] Archived (cancelled) by {user}"
+                          + (reasonText == null ? "" : $" | Reason: {reasonText}");
 
         // Snapshot before clearing tracker / deleting
         var originalUid = liveBill.Uid;
         var btno = liveBill.Btno;
         var billingMonth = liveBill.BillingMonth;
         var billingYear = liveBill.BillingYear;
-        var archived = FromLiveBill(liveBill, user, reason, now, historyLine);
+        var archived = FromLiveBill(liveBill, user, reasonText, now, historyLine);
 
         // Avoid concurrency errors from tracked Remove() on already-loaded year-wide queries
         _db.ChangeTracker.Clear();
@@ -127,13 +151,20 @@ public class MaintenanceBillArchiveService : IMaintenanceBillArchiveService
 
         var user = string.IsNullOrWhiteSpace(cancelledBy) ? "System" : cancelledBy.Trim();
         var now = DateTime.Now;
-        var historyLine = $"[{now:dd-MMM-yyyy HH:mm}] Archived (cancelled) by {user}";
+        var reasonText = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (reasonText != null && reasonText.Length > 500)
+        {
+            reasonText = reasonText[..500];
+        }
+
+        var historyLine = $"[{now:dd-MMM-yyyy HH:mm}] Archived (cancelled) by {user}"
+                          + (reasonText == null ? "" : $" | Reason: {reasonText}");
 
         var originalUid = comparisonBill.Uid;
         var btno = comparisonBill.Btno;
         var billingMonth = comparisonBill.BillingMonth;
         var billingYear = comparisonBill.BillingYear;
-        var archived = FromComparison(comparisonBill, user, reason, now, historyLine);
+        var archived = FromComparison(comparisonBill, user, reasonText, now, historyLine);
 
         _db.ChangeTracker.Clear();
 

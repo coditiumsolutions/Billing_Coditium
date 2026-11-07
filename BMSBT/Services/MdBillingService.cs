@@ -47,6 +47,9 @@ public class MdBillingService : IMdBillingService
         if (customer == null)
             return Skipped(customerUid, "Customer not found");
 
+        if (MaintenanceCancellationListHelper.IsCancelled(_db, customer))
+            return await UpdateAndSkip(customer, customerUid, "Skipped: BTNo is on Cancellation List", ct);
+
         string btNo = customer.BTNo ?? "";
 
         var additionalChargeBtKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

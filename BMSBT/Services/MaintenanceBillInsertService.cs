@@ -33,6 +33,16 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
 
+        var btKeys = new List<string?> { dto.BTNo };
+        if (dto.BtNosForAdditionalChargeLookup != null)
+            btKeys.AddRange(dto.BtNosForAdditionalChargeLookup);
+        if (MaintenanceCancellationListHelper.IsCancelled(_dbContext, dto.BTNo)
+            || btKeys.Any(k => MaintenanceCancellationListHelper.IsCancelled(_dbContext, k)))
+        {
+            throw new InvalidOperationException(
+                $"BTNo '{dto.BTNo}' is on the Cancellation List and cannot be billed.");
+        }
+
         var categoryKey = dto.Category ?? dto.PlotStatus ?? dto.PlotType;
         decimal maintCharges;
         decimal taxAmount;

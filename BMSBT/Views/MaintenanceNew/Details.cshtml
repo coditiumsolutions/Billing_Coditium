@@ -448,28 +448,39 @@
     <div class="modal fade" id="cancelBillModal" tabindex="-1" role="dialog" aria-labelledby="cancelBillModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="cancelBillModalLabel">Cancel Bill</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <p class="mb-2">Cancel this unpaid bill? It will be <strong>moved to Archived Bills</strong> and removed from live MBills.</p>
-                    <p class="mb-0 text-muted small">
-                        BT @Model.Btno · @Model.BillingMonth @Model.BillingYear · Status @Model.PaymentStatus
-                    </p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <form asp-action="CancelBill" asp-controller="MaintenanceNew" method="post" class="d-inline">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="id" value="@Model.Uid" />
-                        <button type="submit" class="btn btn-danger">
+                <form asp-action="CancelBill" asp-controller="MaintenanceNew" method="post" id="cancelBillForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Uid" />
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="cancelBillModalLabel">Cancel Bill</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">Cancel this unpaid bill? It will be <strong>moved to Archived Bills</strong> and removed from live Maint Bills.</p>
+                        <p class="mb-3 text-muted small">
+                            BT @Model.Btno · @Model.BillingMonth @Model.BillingYear · Status @Model.PaymentStatus
+                        </p>
+                        <div class="form-group mb-0">
+                            <label for="cancelReason" class="font-weight-bold">Reason <span class="text-danger">*</span></label>
+                            <textarea id="cancelReason"
+                                      name="reason"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="500"
+                                      required
+                                      placeholder="Enter the reason for cancelling this bill"></textarea>
+                            <small class="form-text text-muted">Required. Saved with the archived bill.</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-danger" id="confirmCancelBillBtn">
                             <i class="fas fa-ban" aria-hidden="true"></i> Confirm Cancel
                         </button>
-                    </form>
-                </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -540,6 +551,16 @@
                     '@Url.Action("PrintBillRdlc", "MaintenanceNew", new { id = Model.Uid })',
                     $btn,
                     'RDLC print failed');
+            });
+
+            $('#cancelBillForm').on('submit', function (e) {
+                var reason = $.trim($('#cancelReason').val() || '');
+                if (!reason) {
+                    e.preventDefault();
+                    alert('Please enter a reason before cancelling the bill.');
+                    $('#cancelReason').focus();
+                    return false;
+                }
             });
         });
     </script>

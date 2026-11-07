@@ -1,0 +1,129 @@
+@model List<BMSBT.Models.MaintenanceCancellationList>
+@{
+    ViewData["Title"] = "Cancellation List";
+    Layout = "_LayoutSSQCustomers";
+    var btNo = ViewBag.BtNo as string;
+}
+
+<style>
+    .cancel-card {
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .cancel-card .card-header {
+        background: #00203F;
+        color: #fff;
+        font-weight: 500;
+    }
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+    }
+    .btn-theme:hover {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+    .cancel-table th, .cancel-table td {
+        font-size: 0.85rem;
+        vertical-align: middle;
+    }
+</style>
+
+<div class="cancel-card card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+        <span><i class="fas fa-ban mr-1"></i> Maintenance Cancellation List</span>
+        <a asp-action="MCustomers" class="btn btn-sm btn-outline-light">Back to M-Customers</a>
+    </div>
+    <div class="card-body">
+        @if (TempData["SuccessMessage"] is string ok)
+        {
+            <div class="alert alert-success">@ok</div>
+        }
+        @if (TempData["ErrorMessage"] is string err)
+        {
+            <div class="alert alert-danger">@err</div>
+        }
+
+        <p class="text-muted small mb-3">
+            Customers on this list are <strong>excluded from bill generation</strong> and should be excluded from billable reports.
+            The customer record stays in M-Customers for history.
+        </p>
+
+        <form asp-action="AddToCancellationListByBtNo" method="post" class="form-row align-items-end mb-3">
+            @Html.AntiForgeryToken()
+            <div class="form-group col-md-3 mb-2">
+                <label for="btNoAdd">Add by BT No</label>
+                <input type="text" id="btNoAdd" name="btNo" class="form-control form-control-sm" placeholder="e.g. BTL-32846" required />
+            </div>
+            <div class="form-group col-md-5 mb-2">
+                <label for="reason">Reason (optional)</label>
+                <input type="text" id="reason" name="reason" class="form-control form-control-sm" maxlength="200" />
+            </div>
+            <div class="form-group col-md-2 mb-2">
+                <button type="submit" class="btn btn-theme btn-sm btn-block"
+                        onclick="return confirm('Add this BT No to the Cancellation List?');">
+                    <i class="fas fa-plus mr-1"></i> Add
+                </button>
+            </div>
+        </form>
+
+        <form method="get" asp-action="CancellationList" class="form-inline mb-3">
+            <label class="mr-2" for="btNo">Search</label>
+            <input type="text" id="btNo" name="btNo" value="@btNo" class="form-control form-control-sm mr-2" placeholder="BT No / Name" />
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Filter</button>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered cancel-table mb-0">
+                <thead class="thead-light">
+                    <tr>
+                        <th>BT No</th>
+                        <th>Customer</th>
+                        <th>Project</th>
+                        <th>Block</th>
+                        <th>Plot No</th>
+                        <th>Reason</th>
+                        <th>Cancelled</th>
+                        <th>By</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model)
+                    {
+                        <tr>
+                            <td>@row.BTNo</td>
+                            <td>@row.CustomerName</td>
+                            <td>@row.Project</td>
+                            <td>@row.Block</td>
+                            <td>@row.PloNo</td>
+                            <td>@row.Reason</td>
+                            <td>@row.CancelledAt.ToString("dd-MMM-yyyy HH:mm")</td>
+                            <td>@row.CancelledBy</td>
+                            <td>
+                                <form asp-action="RemoveFromCancellationList" method="post" class="d-inline"
+                                      onsubmit="return confirm('Remove @row.BTNo from Cancellation List and restore billing?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="uid" value="@row.Uid" />
+                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Restore billing">
+                                        <i class="fas fa-undo"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">No active cancellation entries.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

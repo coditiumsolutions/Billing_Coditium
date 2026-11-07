@@ -140,8 +140,34 @@
         </div>
 
         <div class="cm-card-footer-actions">
-            <small class="text-muted mb-0 d-none d-sm-block pr-2">Maintenance customer detail</small>
+            <small class="text-muted mb-0 d-none d-sm-block pr-2">
+                @if (ViewBag.IsOnCancellationList == true)
+                {
+                    <span class="text-danger"><i class="fas fa-ban mr-1"></i>On Cancellation List — excluded from billing</span>
+                }
+                else
+                {
+                    <span>Maintenance customer detail</span>
+                }
+            </small>
             <div class="btn-group-actions" role="group">
+                @if (ViewBag.IsOnCancellationList != true)
+                {
+                    <form asp-action="AddToCancellationList" method="post" class="d-inline"
+                          onsubmit="return confirm('Add this customer to the Cancellation List? They will be excluded from bill generation and reports.');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Uid" />
+                        <button type="submit" class="btn btn-outline-danger" title="Add to Cancellation List">
+                            <i class="fas fa-ban"></i><span class="d-none d-sm-inline"> Cancellation List</span>
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-action="CancellationList" class="btn btn-outline-danger" title="View Cancellation List">
+                        <i class="fas fa-ban"></i><span class="d-none d-sm-inline"> View List</span>
+                    </a>
+                }
                 <a asp-action="MEdit" asp-route-id="@Model.Uid" class="btn btn-warning" title="Edit customer">
                     <i class="fas fa-edit"></i><span class="d-none d-sm-inline"> Edit</span>
                 </a>

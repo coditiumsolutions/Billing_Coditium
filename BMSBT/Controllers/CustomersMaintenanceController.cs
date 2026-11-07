@@ -141,12 +141,24 @@ namespace BMSBT.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CancelBill(int id)
+        public async Task<IActionResult> CancelBill(int id, string? reason)
         {
             var customer = await _context.CustomersMaintenance.FindAsync(id);
             if (customer == null)
             {
                 return NotFound();
+            }
+
+            var cancelReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            if (string.IsNullOrWhiteSpace(cancelReason))
+            {
+                TempData["ErrorMessage"] = "Please enter a reason before cancelling the bill.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (cancelReason.Length > 500)
+            {
+                cancelReason = cancelReason[..500];
             }
 
             var btKeys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer);
@@ -184,7 +196,7 @@ namespace BMSBT.Controllers
                        ?? HttpContext.Session.GetString("Username")
                        ?? "System";
             var timestamp = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
-            var historyLine = $"[{timestamp}] Cancelled & archived by {user}";
+            var historyLine = $"[{timestamp}] Cancelled & archived by {user} | Reason: {cancelReason}";
             var displayMonth = MaintenanceBillDuplicateChecker.ToDisplayMonth(billingMonth);
             var oldStatus = statusToCheck;
             var oldCustomerStatus = customer.BillStatusMaint;
@@ -197,12 +209,12 @@ namespace BMSBT.Controllers
             MaintenanceBillArchived archived;
             if (liveBill != null)
             {
-                archived = await _archiveService.ArchiveAndRemoveAsync(liveBill, user, "Cancelled from customer details");
+                archived = await _archiveService.ArchiveAndRemoveAsync(liveBill, user, cancelReason);
             }
             else
             {
                 archived = await _archiveService.ArchiveComparisonAndRemoveAsync(
-                    comparisonBill!, user, "Cancelled from customer details (comparison only)");
+                    comparisonBill!, user, cancelReason);
             }
 
             // Archive clears the change tracker — reload customer before updating

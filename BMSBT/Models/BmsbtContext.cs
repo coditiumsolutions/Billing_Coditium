@@ -68,6 +68,8 @@ public partial class BmsbtContext : DbContext
 
     public virtual DbSet<MaintenanceBillArchived> MaintenanceBillsArchived { get; set; }
 
+    public virtual DbSet<MaintenanceCancellationList> MaintenanceCancellationLists { get; set; }
+
     public virtual DbSet<MaintenanceTarrif> MaintenanceTarrifs { get; set; }
 
     public virtual DbSet<MeterType> MeterTypes { get; set; }

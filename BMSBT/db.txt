@@ -1,4 +1,4 @@
-# Version: 2.10 | UpdatedAt: 21/10/2026
+# Version: 2.11 | UpdatedAt: 07/11/2026
 Database schema
 
 dbo.__EFMigrationsHistory
@@ -530,6 +530,62 @@ dbo.MaintenanceBills
 - PaymentAmount: int(10) NULL [REMOVED — renamed to PaidAmount]
 - Tag: varchar(100) NULL
 - AMI: varchar(50) NULL
+
+dbo.MaintenanceBillsArchived
+- Uid: int(10) NOT NULL
+- OriginalUid: int(10) NULL
+- SourceTable: nvarchar(40) NULL
+- CancelledAt: datetime2 NOT NULL
+- CancelledBy: nvarchar(100) NULL
+- CancelReason: nvarchar(500) NULL
+- InvoiceNo: nvarchar(100) NULL
+- CustomerNo: nvarchar(50) NULL
+- CustomerName: nvarchar(150) NULL
+- PlotStatus: nvarchar(50) NULL
+- MeterNo: nvarchar(50) NULL
+- Btno: nvarchar(50) NULL
+- BillingMonth: nvarchar(50) NULL
+- BillingYear: nvarchar(50) NULL
+- BillingDate: date NULL
+- DueDate: date NULL
+- IssueDate: date NULL
+- ValidDate: date NULL
+- PaymentStatus: nvarchar(50) NULL
+- PaymentDate: date NULL
+- PaidAmount: int(10) NULL
+- AdvanceAmount: int(10) NULL
+- PaymentMethod: nvarchar(100) NULL
+- BankDetail: nvarchar(200) NULL
+- LastUpdated: datetime2 NULL
+- TaxAmount: int(10) NULL
+- BillAmountInDueDate: int(10) NULL
+- BillSurcharge: int(10) NULL
+- BillAmountAfterDueDate: int(10) NULL
+- Arrears: decimal(18,1) NULL
+- MaintCharges: decimal(18,0) NULL
+- Fine: int(10) NULL
+- FineDept: varchar(100) NULL
+- OtherCharges: int(10) NULL
+- WaterCharges: int(10) NULL
+- History: nvarchar(-1) NULL
+
+dbo.MaintenanceCancellationList
+- Uid: int(10) NOT NULL
+- BTNo: nvarchar(50) NOT NULL
+- BTNoMaintenance: nvarchar(50) NULL
+- CustomerNo: nvarchar(50) NULL
+- CustomerName: nvarchar(150) NULL
+- Project: nvarchar(50) NULL
+- Block: nvarchar(100) NULL
+- Sector: nvarchar(100) NULL
+- PloNo: nvarchar(100) NULL
+- Reason: nvarchar(200) NULL
+- CancelledAt: datetime2 NOT NULL
+- CancelledBy: nvarchar(100) NULL
+- IsActive: bit NOT NULL
+- ReactivatedAt: datetime2 NULL
+- ReactivatedBy: nvarchar(100) NULL
+- History: nvarchar(-1) NULL
 
 dbo.MaintenanceTarrif
 - UID: int(10) NOT NULL

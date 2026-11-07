@@ -25,7 +25,7 @@ public class MaintenanceBillArchived
     [StringLength(100)]
     public string? CancelledBy { get; set; }
 
-    [StringLength(200)]
+    [StringLength(500)]
     public string? CancelReason { get; set; }
 
     public string? InvoiceNo { get; set; }

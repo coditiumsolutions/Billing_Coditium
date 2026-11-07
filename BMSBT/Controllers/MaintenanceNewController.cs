@@ -504,7 +504,8 @@ namespace BMSBT.Controllers
             // Search when BTNo is entered and/or Project is selected
             if (hasBtNoSearch || hasProjectFilter)
             {
-                var query = _dbContext.CustomersMaintenance.AsNoTracking().AsQueryable();
+                var query = _dbContext.CustomersMaintenance.AsNoTracking()
+                    .WhereNotOnCancellationList(_dbContext);
 
                 if (hasProjectFilter)
                 {
@@ -1005,13 +1006,25 @@ namespace BMSBT.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CancelBill(int id)
+        public async Task<IActionResult> CancelBill(int id, string? reason)
         {
             var bill = await _dbContext.MaintenanceBills.AsNoTracking()
                 .FirstOrDefaultAsync(b => b.Uid == id);
             if (bill == null)
             {
                 return NotFound();
+            }
+
+            var cancelReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            if (string.IsNullOrWhiteSpace(cancelReason))
+            {
+                TempData["ErrorMessage"] = "Please enter a reason before cancelling the bill.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (cancelReason.Length > 500)
+            {
+                cancelReason = cancelReason[..500];
             }
 
             if (!CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus))
@@ -1029,7 +1042,7 @@ namespace BMSBT.Controllers
             var year = bill.BillingYear;
 
             var archived = await _archiveService.ArchiveAndRemoveAsync(
-                bill, user, "Cancelled from bill details");
+                bill, user, cancelReason);
 
             if (!string.IsNullOrWhiteSpace(bt))
             {
@@ -1040,7 +1053,8 @@ namespace BMSBT.Controllers
                         (c.BTNoMaintenance != null && c.BTNoMaintenance == btTrim));
                 if (customer != null)
                 {
-                    var historyLine = $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Cancelled & archived by {user}";
+                    var historyLine =
+                        $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Cancelled & archived by {user} | Reason: {cancelReason}";
                     customer.BillStatusMaint = null;
                     customer.BillGenerationStatus = null;
                     customer.History = string.IsNullOrWhiteSpace(customer.History)

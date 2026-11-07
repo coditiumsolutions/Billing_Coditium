@@ -72,7 +72,7 @@ namespace BMSBT.Controllers
             return View(pagedData);
         }
 
-        [CustomAuthorize("Admin,AuditLogs")]
+        [CustomAuthorize("Software")]
         public IActionResult AuditLogs(string? tableName, string? operation, string? changedBy, string? keywords, int? page)
         {
             if (HttpContext.Session.GetString("UserName") == null)

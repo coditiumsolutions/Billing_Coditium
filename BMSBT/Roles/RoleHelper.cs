@@ -33,9 +33,9 @@ namespace BMSBT.Roles
         public static bool CanAccessAuditModule(IEnumerable<string> userRoles)
             => HasAnyRole(userRoles, "Audit");
 
-        /// <summary>All Modules sidebar "Audit Logs" link and Audit/AuditLogs page.</summary>
+        /// <summary>All Modules sidebar "Audit Logs" link and Audit/AuditLogs page — Software role only.</summary>
         public static bool CanAccessAuditLogs(IEnumerable<string> userRoles)
-            => HasAnyRole(userRoles, "Admin", "AuditLogs");
+            => HasAnyRole(userRoles, "Software");
 
         /// <summary>UsersManagement EditUser — only the Software role.</summary>
         public static bool CanEditUsers(IEnumerable<string> userRoles)

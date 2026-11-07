@@ -140,7 +140,18 @@
             }
             else
             {
-                <div class="alert alert-warning">No rows are ready to import. Fix Fail/Skip issues and preview again.</div>
+                <div class="alert alert-warning mb-0">
+                    No rows are ready to import.
+                    @if (preview.SkipCount > 0)
+                    {
+                        <span>@preview.SkipCount row(s) were skipped (usually Project + Block + House No already exist).</span>
+                    }
+                    @if (preview.FailCount > 0)
+                    {
+                        <span>@preview.FailCount row(s) failed validation (missing required columns).</span>
+                    }
+                    Check the Message column below, then preview again with new rows only if needed.
+                </div>
             }
 
             <div class="preview-wrap">

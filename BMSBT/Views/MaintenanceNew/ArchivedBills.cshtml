@@ -86,6 +86,7 @@
                 <th>Year</th>
                 <th>Amount</th>
                 <th>Cancelled By</th>
+                <th>Reason</th>
                 <th></th>
             </tr>
         </thead>
@@ -100,6 +101,7 @@
                     <td>@bill.BillingYear</td>
                     <td>@(bill.BillAmountInDueDate?.ToString("N0") ?? "—")</td>
                     <td>@bill.CancelledBy</td>
+                    <td>@(string.IsNullOrWhiteSpace(bill.CancelReason) ? "—" : bill.CancelReason)</td>
                     <td>
                         <a class="btn btn-sm btn-outline-info"
                            asp-action="ArchivedBillDetails" asp-route-id="@bill.Uid">View</a>
@@ -109,7 +111,7 @@
             @if (!Model.Any())
             {
                 <tr>
-                    <td colspan="8" class="text-center text-muted py-4">No archived bills found.</td>
+                    <td colspan="9" class="text-center text-muted py-4">No archived bills found.</td>
                 </tr>
             }
         </tbody>
