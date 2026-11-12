@@ -155,13 +155,13 @@
         </div>
 
         <div class="form-group col-md-4 mb-2">
-            <label class="font-weight-bold small" for="btNoSearch">Search by BTNo</label>
+            <label class="font-weight-bold small" for="btNoSearch">Search BTNo / HouseNo</label>
             <input type="text"
                    name="btNoSearch"
                    id="btNoSearch"
                    value="@btNoSearch"
                    class="form-control"
-                   placeholder="Search by BTNo alone" />
+                   placeholder="BTNo, House No or Plot No" />
         </div>
     </div>
 
@@ -211,7 +211,7 @@
                 <tr>
                     <td colspan="9" class="text-center text-muted py-4">
                         @(string.IsNullOrEmpty(selectedProject) && string.IsNullOrEmpty(btNoSearch)
-                            ? "Select Project, Month and Year, or enter Search by BTNo alone, then click Search."
+                            ? "Select Project, Month and Year, or enter BTNo / House No / Plot No, then click Search."
                             : "No records found for the selected filters.")
                     </td>
                 </tr>

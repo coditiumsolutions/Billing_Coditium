@@ -2347,7 +2347,7 @@ WHERE PaymentStatus = 'Partially Paid'
             // Otherwise Project + Month + Year are required
             if (!hasBtNo && (!hasProject || !hasMonth || !hasYear))
             {
-                ViewBag.ErrorMessage = "Select Project, Month and Year to search, or enter Search by BTNo alone.";
+                ViewBag.ErrorMessage = "Select Project, Month and Year to search, or enter BTNo / House No / Plot No alone.";
                 return View(viewName, new StaticPagedList<MaintenanceBillListDto>(
                     Array.Empty<MaintenanceBillListDto>(), 1, AllMBillsPageSize, 0));
             }
@@ -2407,13 +2407,19 @@ WHERE PaymentStatus = 'Partially Paid'
         {
             if (hasBtNo)
             {
+                var matchingBtNos = ResolveSearchBtNos(btNoSearch!);
+
                 return
                     from b in _dbContext.MaintenanceBills.AsNoTracking()
-                    where b.Btno != null && b.Btno.Contains(btNoSearch!)
+                    where b.Btno != null && matchingBtNos.Contains(b.Btno)
                     select new MaintenanceBillListDto
                     {
                         Uid = b.Uid,
                         Btno = b.Btno,
+                        HouseNo = _dbContext.CustomersMaintenance.AsNoTracking()
+                            .Where(c => c.BTNo == b.Btno || c.BTNoMaintenance == b.Btno)
+                            .Select(c => c.PloNo)
+                            .FirstOrDefault(),
                         CustomerName = b.CustomerName,
                         Project = selectedProject,
                         Block = selectedBlock,
@@ -2437,6 +2443,10 @@ WHERE PaymentStatus = 'Partially Paid'
                 {
                     Uid = b.Uid,
                     Btno = b.Btno,
+                    HouseNo = _dbContext.CustomersMaintenance.AsNoTracking()
+                        .Where(c => c.BTNo == b.Btno || c.BTNoMaintenance == b.Btno)
+                        .Select(c => c.PloNo)
+                        .FirstOrDefault(),
                     CustomerName = b.CustomerName,
                     Project = selectedProject,
                     Block = selectedBlock,
@@ -2461,13 +2471,19 @@ WHERE PaymentStatus = 'Partially Paid'
         {
             if (hasBtNo)
             {
+                var matchingBtNos = ResolveSearchBtNos(btNoSearch!);
+
                 return
                     from b in _dbContext.MBillComparisons.AsNoTracking()
-                    where b.Btno != null && b.Btno.Contains(btNoSearch!)
+                    where b.Btno != null && matchingBtNos.Contains(b.Btno)
                     select new MaintenanceBillListDto
                     {
                         Uid = b.Uid,
                         Btno = b.Btno,
+                        HouseNo = _dbContext.CustomersMaintenance.AsNoTracking()
+                            .Where(c => c.BTNo == b.Btno || c.BTNoMaintenance == b.Btno)
+                            .Select(c => c.PloNo)
+                            .FirstOrDefault(),
                         CustomerName = b.CustomerName,
                         Project = selectedProject,
                         Block = selectedBlock,
@@ -2491,6 +2507,10 @@ WHERE PaymentStatus = 'Partially Paid'
                 {
                     Uid = b.Uid,
                     Btno = b.Btno,
+                    HouseNo = _dbContext.CustomersMaintenance.AsNoTracking()
+                        .Where(c => c.BTNo == b.Btno || c.BTNoMaintenance == b.Btno)
+                        .Select(c => c.PloNo)
+                        .FirstOrDefault(),
                     CustomerName = b.CustomerName,
                     Project = selectedProject,
                     Block = selectedBlock,
@@ -2522,6 +2542,38 @@ WHERE PaymentStatus = 'Partially Paid'
                     customerQuery
                         .Select(c => c.BTNoMaintenance)
                         .Where(b => b != null && b != ""))
+                .Select(b => b!)
+                .Distinct();
+        }
+
+        /// <summary>
+        /// Resolve bill BTNos for free-text search by BTNo, House No, or Plot No (CustomersMaintenance.PloNo).
+        /// </summary>
+        private IQueryable<string> ResolveSearchBtNos(string searchTerm)
+        {
+            var term = searchTerm.Trim();
+
+            var matchedCustomers = _dbContext.CustomersMaintenance.AsNoTracking()
+                .Where(c =>
+                    (c.BTNo != null && c.BTNo.Contains(term)) ||
+                    (c.BTNoMaintenance != null && c.BTNoMaintenance.Contains(term)) ||
+                    (c.PloNo != null && c.PloNo.Contains(term)));
+
+            return matchedCustomers
+                .Select(c => c.BTNo)
+                .Where(b => b != null && b != "")
+                .Concat(
+                    matchedCustomers
+                        .Select(c => c.BTNoMaintenance)
+                        .Where(b => b != null && b != ""))
+                .Concat(
+                    _dbContext.MaintenanceBills.AsNoTracking()
+                        .Where(b => b.Btno != null && b.Btno.Contains(term))
+                        .Select(b => b.Btno!))
+                .Concat(
+                    _dbContext.MBillComparisons.AsNoTracking()
+                        .Where(b => b.Btno != null && b.Btno.Contains(term))
+                        .Select(b => b.Btno!))
                 .Select(b => b!)
                 .Distinct();
         }

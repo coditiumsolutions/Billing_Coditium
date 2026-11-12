@@ -7,6 +7,7 @@ public class MaintenanceBillListDto
 {
     public int Uid { get; set; }
     public string? Btno { get; set; }
+    public string? HouseNo { get; set; }
     public string? CustomerName { get; set; }
     public string? Project { get; set; }
     public string? Block { get; set; }

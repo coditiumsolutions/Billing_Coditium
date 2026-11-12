@@ -91,36 +91,11 @@
 
                 <ul class="nav flex-column">
 
-                    <li class="nav-item">
-                        <a class="nav-link d-flex justify-content-between align-items-center"
-                           data-toggle="collapse"
-                           href="#homeSubMenuEBill"
-                           role="button"
-                           aria-expanded="false"
-                           aria-controls="homeSubMenuEBill">
-                            <span>
-                                <i class="fas fa-home" style="color: yellowgreen;"></i>
-                                &nbsp; Home
-                            </span>
-                            <i class="fas fa-chevron-down twistee-caret"></i>
+                    <li>
+                        <a asp-controller="SSQCustomers" asp-action="ECustomers">
+                            <i class="fas fa-users" style="color: yellowgreen;"></i>
+                            Customers
                         </a>
-
-                        <div class="collapse" id="homeSubMenuEBill">
-                            <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a asp-controller="EBillU" asp-action="Index">
-                                        <i class="fas fa-chart-line" style="color: yellowgreen;"></i>
-                                        Home
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="SSQCustomers" asp-action="ECustomers">
-                                        <i class="fas fa-users" style="color: yellowgreen;"></i>
-                                        Customers
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
                     </li>
 
                     <!-- All Bills with collapsible internal links -->

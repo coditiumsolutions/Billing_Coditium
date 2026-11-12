@@ -97,36 +97,11 @@
                 <h4>M-Bills</h4>
 
                 <ul class="nav flex-column">
-                    <li class="nav-item">
-                        <a class="nav-link d-flex justify-content-between align-items-center"
-                           data-toggle="collapse"
-                           href="#homeSubMenuMaint"
-                           role="button"
-                           aria-expanded="false"
-                           aria-controls="homeSubMenuMaint">
-                            <span>
-                                <i class="fas fa-home" style="color: yellowgreen;"></i>
-                                &nbsp; Home
-                            </span>
-                            <i class="fas fa-chevron-down twistee-caret"></i>
+                    <li>
+                        <a asp-controller="MaintenanceNew" asp-action="CustomersMaintenance">
+                            <i class="fas fa-user-cog" style="color: yellowgreen;"></i>
+                            Customers
                         </a>
-
-                        <div class="collapse" id="homeSubMenuMaint">
-                            <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a asp-controller="MaintenanceNew" asp-action="Index">
-                                        <i class="fas fa-chart-line" style="color: yellowgreen;"></i>
-                                        Home
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="MaintenanceNew" asp-action="CustomersMaintenance">
-                                        <i class="fas fa-user-cog" style="color: yellowgreen;"></i>
-                                        Customers
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
                     </li>
 
                     <li class="nav-item">
@@ -231,6 +206,12 @@
                                     <a asp-controller="MaintenanceBill" asp-action="PaymentForm">
                                         <i class="fas fa-edit" style="color: yellowgreen;"></i>
                                         Pay Bill(s)
+                                    </a>
+                                </li>
+                                <li>
+                                    <a asp-controller="MaintenanceBill" asp-action="BarcodePayments">
+                                        <i class="fas fa-barcode" style="color: yellowgreen;"></i>
+                                        Barcode Payments
                                     </a>
                                 </li>
                             </ul>

@@ -1,0 +1,421 @@
+@model BMSBT.DTO.BillViewModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+
+@{
+    ViewData["Title"] = "Barcode Payments";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+    var paymentTypeList = ViewBag.PaymentTypeList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+    var bankBranchList = ViewBag.BankBranchList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+    var paymentMethodList = ViewBag.PaymentMethodList as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+}
+
+<style>
+    .pay-section {
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        padding: 0.65rem 0.75rem 0.5rem;
+        margin-bottom: 0.75rem;
+        background: #fafbfd;
+    }
+    .pay-section-title {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #101f63;
+        margin: 0 0 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .pay-section .form-group {
+        margin-bottom: 0.4rem;
+    }
+    .pay-section label {
+        font-size: 0.72rem;
+        margin-bottom: 0.15rem;
+        color: #495057;
+    }
+    .pay-section .form-control-sm,
+    .pay-section .btn-sm {
+        height: calc(1.5em + 0.4rem + 2px);
+        padding: 0.2rem 0.45rem;
+        font-size: 0.8125rem;
+    }
+    .pay-now-actions {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-top: 0.75rem;
+    }
+    #btnPayNow {
+        min-width: 220px;
+        padding-left: 2rem;
+        padding-right: 2rem;
+        font-weight: 600;
+    }
+</style>
+
+<div class="card shadow-lg">
+    <div style="background-color:#101f63; color:white; height:45px;">
+        <h3 class="mb-0" style="margin-left:15px; margin-top:5px;">Barcode Payments</h3>
+    </div>
+    <div class="card-body py-3">
+        <form asp-action="PayNow" asp-controller="MaintenanceBill" method="post" id="paymentForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="BillUid" id="BillUid" />
+            <input type="hidden" asp-for="BillSource" id="BillSource" />
+            <input type="hidden" asp-for="Btno" id="Btno" />
+            <input type="hidden" asp-for="BillingMonth" id="BillingMonth" />
+            <input type="hidden" asp-for="BillingYear" id="BillingYear" />
+            <input type="hidden" name="PaymentUi" value="Barcode" />
+
+            <!-- Section 1: Enter Barcode -->
+            <div class="pay-section">
+                <div class="form-row align-items-center">
+                    <div class="form-group col-12 mb-0">
+                        <div class="input-group input-group-sm">
+                            <input asp-for="BarCode"
+                                   id="BarCode"
+                                   class="form-control form-control-sm"
+                                   placeholder="*BTL-30168 October 2026*"
+                                   autocomplete="off"
+                                   autofocus
+                                   aria-label="Barcode" />
+                            <div class="input-group-append">
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="btnLookupBill" title="Look up the bill from the scanned barcode">
+                                    <span class="lookup-btn-label">Enter Barcode</span>
+                                    <span class="spinner-border spinner-border-sm d-none ml-1" id="lookupSpinner" role="status" aria-hidden="true"></span>
+                                </button>
+                            </div>
+                        </div>
+                        <small class="text-danger d-none d-block" id="lookupClientError"></small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Bill Details -->
+            <div class="pay-section">
+                <div class="pay-section-title">Bill Details</div>
+                <div class="form-row">
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="ReferenceNumber">Reference Number</label>
+                        <input asp-for="ReferenceNumber" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="CustomerName">Customer Name</label>
+                        <input asp-for="CustomerName" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-4 col-md-1">
+                        <label asp-for="BillBillingMonth">Billing Month</label>
+                        <input asp-for="BillBillingMonth" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-4 col-md-1">
+                        <label asp-for="BillBillingYear">Billing Year</label>
+                        <input asp-for="BillBillingYear" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-4 col-md-2">
+                        <label asp-for="BillPaymentStatus">Payment Status</label>
+                        <input asp-for="BillPaymentStatus" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="BillAmountInDueDate">Bill Amount In Due Date</label>
+                        <input asp-for="BillAmountInDueDate" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label asp-for="BillAmountAfterDueDate">Bill Amount After Due Date</label>
+                        <input asp-for="BillAmountAfterDueDate" class="form-control form-control-sm" readonly />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: Payment entry -->
+            <div class="pay-section">
+                <div class="pay-section-title">Payment</div>
+                <div class="form-row align-items-end">
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="PaidOn">Paid On</label>
+                        <input asp-for="PaidOn" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="PaymentMethod">Payment Method</label>
+                        <select asp-for="PaymentMethod" id="PaymentMethod" class="form-control form-control-sm" asp-items="paymentMethodList">
+                            <option value="">— Method —</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-6 col-md-2 mb-2 mb-md-0">
+                        <label asp-for="PaymentType">Payment Type</label>
+                        <select asp-for="PaymentType" id="PaymentType" class="form-control form-control-sm" asp-items="paymentTypeList">
+                        </select>
+                    </div>
+                    <div class="form-group col-6 col-md-3 mb-2 mb-md-0">
+                        <label asp-for="BankBranch">Bank Branch</label>
+                        <select asp-for="BankBranch" class="form-control form-control-sm" asp-items="bankBranchList">
+                            <option value="">— Bank —</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-6 col-md-3 mb-2 mb-md-0">
+                        <label asp-for="PaidAmount">Paid Amount</label>
+                        <input asp-for="PaidAmount" id="PaidAmount" type="number" class="form-control form-control-sm" min="0" step="1" />
+                        <small class="text-danger d-none" id="paidAmountError">Paid Amount is required.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pay-now-actions">
+                <button type="submit" name="submitAction" value="PayNow" class="btn btn-primary" id="btnPayNow">Pay Now</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        var successMessage = '@TempData["SuccessMessage"]';
+        var errorMessage = '@TempData["ErrorMessage"]';
+        if (successMessage && successMessage.trim() !== "") {
+            Swal.fire({ icon: 'success', title: successMessage, showConfirmButton: true, timer: 3000 });
+        } else if (errorMessage && errorMessage.trim() !== "") {
+            Swal.fire({ icon: 'error', title: errorMessage, showConfirmButton: true, timer: 3000 });
+        }
+    });
+
+    document.querySelectorAll("button[name='submitAction']").forEach(button => {
+        button.addEventListener("click", function (e) {
+            var form = document.getElementById("paymentForm");
+            if (this.value === "PayNow") {
+                if (!validatePayNow()) {
+                    e.preventDefault();
+                    return;
+                }
+                form.action = "/MaintenanceBill/PayNow";
+            }
+        });
+    });
+
+    function eqIgnoreCase(a, b) {
+        return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+    }
+
+    function getVal(name) {
+        var form = document.getElementById("paymentForm");
+        var el = form && form.querySelector("[name=\"" + name + "\"]");
+        return el ? (el.value || "").trim() : "";
+    }
+
+    function setVal(name, value) {
+        var form = document.getElementById("paymentForm");
+        var el = form && form.querySelector("[name=\"" + name + "\"]");
+        if (el) el.value = value != null ? String(value) : "";
+    }
+
+    function syncPaidAmountFromPaymentType() {
+        var paymentType = getVal("PaymentType");
+        var paidAmountEl = document.getElementById("PaidAmount");
+        var paidAmountError = document.getElementById("paidAmountError");
+        if (paidAmountError) paidAmountError.classList.add("d-none");
+
+        if (eqIgnoreCase(paymentType, "Paid")) {
+            setVal("PaidAmount", getVal("BillAmountInDueDate"));
+            if (paidAmountEl) paidAmountEl.readOnly = true;
+            return;
+        }
+
+        if (eqIgnoreCase(paymentType, "Paid with Surcharge")) {
+            setVal("PaidAmount", getVal("BillAmountAfterDueDate"));
+            if (paidAmountEl) paidAmountEl.readOnly = true;
+            return;
+        }
+
+        if (eqIgnoreCase(paymentType, "Other Amount") || eqIgnoreCase(paymentType, "Advance Paid")) {
+            setVal("PaidAmount", "");
+            if (paidAmountEl) {
+                paidAmountEl.readOnly = false;
+                paidAmountEl.focus();
+            }
+            return;
+        }
+
+        if (paidAmountEl) paidAmountEl.readOnly = false;
+    }
+
+    function validatePayNow() {
+        var paidAmountError = document.getElementById("paidAmountError");
+        if (paidAmountError) paidAmountError.classList.add("d-none");
+
+        if (!getVal("BillUid")) {
+            Swal.fire({ icon: "warning", title: "Please find a bill first.", showConfirmButton: true, timer: 3000 });
+            return false;
+        }
+
+        var paymentType = getVal("PaymentType");
+        var amt = getVal("PaidAmount");
+
+        if (eqIgnoreCase(paymentType, "Other Amount")) {
+            if (!amt || Number(amt) <= 0) {
+                if (paidAmountError) paidAmountError.classList.remove("d-none");
+                Swal.fire({ icon: "warning", title: "Enter Paid Amount before saving Other Amount.", showConfirmButton: true });
+                return false;
+            }
+        }
+
+        if (eqIgnoreCase(paymentType, "Advance Paid")) {
+            if (!amt || Number(amt) <= 0) {
+                if (paidAmountError) paidAmountError.classList.remove("d-none");
+                Swal.fire({ icon: "warning", title: "Enter Paid Amount for Advance Paid.", showConfirmButton: true });
+                return false;
+            }
+            var inDue = Number(getVal("BillAmountInDueDate") || 0);
+            var afterDue = Number(getVal("BillAmountAfterDueDate") || 0);
+            if (Number(amt) <= inDue || Number(amt) <= afterDue) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Paid Amount must be greater than Amount In Due Date and Amount After Due Date.",
+                    showConfirmButton: true
+                });
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    (function billLookup() {
+        var lookupUrl = '@Url.Action("LookupBillByBarcode", "MaintenanceBill")';
+        var form = document.getElementById("paymentForm");
+        var btnLookup = document.getElementById("btnLookupBill");
+        var lookupSpinner = document.getElementById("lookupSpinner");
+        var lookupClientError = document.getElementById("lookupClientError");
+        var barCodeInput = document.getElementById("BarCode");
+
+        function getToken() {
+            var t = form && form.querySelector('input[name="__RequestVerificationToken"]');
+            return t ? t.value : "";
+        }
+
+        function setLookupLoading(on) {
+            if (!btnLookup) return;
+            btnLookup.disabled = on;
+            if (lookupSpinner) lookupSpinner.classList.toggle("d-none", !on);
+        }
+
+        function clearBillDetails() {
+            setVal("BillUid", "");
+            setVal("BillSource", "");
+            setVal("Btno", "");
+            setVal("BillingMonth", "");
+            setVal("BillingYear", "");
+            setVal("ReferenceNumber", "");
+            setVal("CustomerName", "");
+            setVal("BillBillingMonth", "");
+            setVal("BillBillingYear", "");
+            setVal("BillPaymentStatus", "");
+            setVal("BillAmountInDueDate", "");
+            setVal("BillAmountAfterDueDate", "");
+            setVal("PaidAmount", "");
+        }
+
+        function fillBillDetails(data) {
+            setVal("BillUid", data.uid);
+            setVal("BillSource", data.source || "Comparison");
+            setVal("Btno", data.btno || "");
+            setVal("BillingMonth", data.billingMonth || "");
+            setVal("BillingYear", data.billingYear || "");
+            setVal("ReferenceNumber", data.referenceNumber || "");
+            setVal("CustomerName", data.customerName || "");
+            setVal("BillBillingMonth", data.billingMonth || "");
+            setVal("BillBillingYear", data.billingYear || "");
+            setVal("BillPaymentStatus", data.paymentStatus || "");
+            var amtIn = data.billAmountInDueDate != null ? data.billAmountInDueDate : data.amount;
+            setVal("BillAmountInDueDate", amtIn != null ? amtIn : "");
+            setVal("BillAmountAfterDueDate", data.billAmountAfterDueDate != null ? data.billAmountAfterDueDate : "");
+            syncPaidAmountFromPaymentType();
+        }
+
+        function showClientErr(t) {
+            if (!lookupClientError) { alert(t); return; }
+            lookupClientError.textContent = t;
+            lookupClientError.classList.remove("d-none");
+        }
+
+        function runLookup() {
+            if (!form || !btnLookup) return;
+            if (lookupClientError) {
+                lookupClientError.classList.add("d-none");
+                lookupClientError.textContent = "";
+            }
+
+            var barCode = getVal("BarCode");
+            if (!barCode) {
+                showClientErr("Please enter or scan a barcode.");
+                return;
+            }
+
+            var token = getToken();
+            if (!token) {
+                showClientErr("Security token missing. Refresh the page and try again.");
+                return;
+            }
+
+            setLookupLoading(true);
+
+            var body = new URLSearchParams();
+            body.append("__RequestVerificationToken", token);
+            body.append("barCode", barCode);
+
+            fetch(lookupUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+                body: body.toString()
+            })
+                .then(function (r) {
+                    if (!r.ok) throw new Error("Network error");
+                    return r.json();
+                })
+                .then(function (data) {
+                    var found = data.found === true || data.Found === true;
+                    if (!found) {
+                        clearBillDetails();
+                        var msg = data.message || data.Message || "No bill found for this barcode";
+                        Swal.fire({ icon: "warning", title: msg, showConfirmButton: true, timer: 3500 });
+                        return;
+                    }
+                    fillBillDetails({
+                        uid: data.uid != null ? data.uid : data.Uid,
+                        source: data.source != null ? data.source : data.Source,
+                        btno: data.btno != null ? data.btno : data.Btno,
+                        customerName: data.customerName != null ? data.customerName : data.CustomerName,
+                        billingMonth: data.billingMonth != null ? data.billingMonth : data.BillingMonth,
+                        billingYear: data.billingYear != null ? data.billingYear : data.BillingYear,
+                        amount: data.amount != null ? data.amount : data.Amount,
+                        billAmountInDueDate: data.billAmountInDueDate != null ? data.billAmountInDueDate : data.BillAmountInDueDate,
+                        billAmountAfterDueDate: data.billAmountAfterDueDate != null ? data.billAmountAfterDueDate : data.BillAmountAfterDueDate,
+                        paymentStatus: data.paymentStatus != null ? data.paymentStatus : data.PaymentStatus,
+                        referenceNumber: data.referenceNumber != null ? data.referenceNumber : data.ReferenceNumber
+                    });
+                })
+                .catch(function () {
+                    clearBillDetails();
+                    Swal.fire({ icon: "error", title: "Unable to look up the bill. Please try again.", showConfirmButton: true });
+                })
+                .finally(function () {
+                    setLookupLoading(false);
+                });
+        }
+
+        if (btnLookup) btnLookup.addEventListener("click", runLookup);
+
+        if (barCodeInput) {
+            barCodeInput.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    runLookup();
+                }
+            });
+        }
+
+        var paymentTypeEl = document.getElementById("PaymentType");
+        if (paymentTypeEl) {
+            paymentTypeEl.addEventListener("change", syncPaidAmountFromPaymentType);
+            syncPaidAmountFromPaymentType();
+        }
+    })();
+</script>

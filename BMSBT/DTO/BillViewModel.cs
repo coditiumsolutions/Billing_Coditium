@@ -7,6 +7,12 @@
         public string? BillingYear { get; set; }
         public string? Btno { get; set; }
 
+        /// <summary>Scanned barcode payload, e.g. *BTL-30168 October 2026*.</summary>
+        public string? BarCode { get; set; }
+
+        /// <summary>PaymentForm or Barcode — keeps Pay Now on the same UI.</summary>
+        public string? PaymentUi { get; set; }
+
         // Section 2 — from Find Bill (MBill_Comparison or MaintenanceBills)
         public int? BillUid { get; set; }
         /// <summary>Comparison or Maintenance — required because Uids are not shared across tables.</summary>

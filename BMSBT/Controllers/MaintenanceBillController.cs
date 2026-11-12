@@ -12,6 +12,7 @@ using Microsoft.VisualStudio.Web.CodeGenerators.Mvc.Templates.BlazorIdentity.Pag
 using System.Net.Http.Headers;
 using System.Security.Policy;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using X.PagedList.Extensions;
 
 namespace BMSBT.Controllers
@@ -834,17 +835,68 @@ namespace BMSBT.Controllers
             }
         }
 
+        /// <summary>Same Pay Bill UI, but finds bills from a scanned barcode string.</summary>
+        [HttpGet]
+        public async Task<IActionResult> BarcodePayments()
+        {
+            var operatorId = await ResolveOperatorIdFromSessionAsync();
+
+            if (string.IsNullOrWhiteSpace(operatorId))
+            {
+                TempData["ErrorMessage"] = "Operator ID not found. Add your user to Operator Setup or set Employee ID on the user profile, then log in again.";
+                return BarcodePaymentFormView(new BillViewModel { PaymentUi = PaymentUiBarcode, PaymentType = "Paid" });
+            }
+
+            try
+            {
+                await _operatorService.InitializeAsync(operatorId);
+                var currentOperator = _operatorService.GetCurrentOperator();
+
+                var model = new BillViewModel
+                {
+                    BillingMonth = currentOperator.BillingMonth,
+                    BillingYear = currentOperator.BillingYear,
+                    PaymentType = "Paid",
+                    PaymentUi = PaymentUiBarcode
+                };
+
+                return BarcodePaymentFormView(model);
+            }
+            catch (KeyNotFoundException)
+            {
+                TempData["ErrorMessage"] = "No operator setup row matches your Operator ID. Please update Operator Setup.";
+                return BarcodePaymentFormView(new BillViewModel { PaymentUi = PaymentUiBarcode, PaymentType = "Paid" });
+            }
+        }
+
         /// <summary>GET alias for the pay / open-bill page (same as PaymentForm).</summary>
         [HttpGet]
         public Task<IActionResult> OpenBill() => PaymentForm();
 
+        private const string PaymentUiBarcode = "Barcode";
+
         private IActionResult PaymentFormView(BillViewModel model)
         {
+            if (IsBarcodePaymentUi(model.PaymentUi))
+                return BarcodePaymentFormView(model);
+
             PopulatePaymentFormDropdowns();
             if (string.IsNullOrWhiteSpace(model.PaymentType))
                 model.PaymentType = "Paid";
             return View("PaymentForm", model);
         }
+
+        private IActionResult BarcodePaymentFormView(BillViewModel model)
+        {
+            PopulatePaymentFormDropdowns();
+            model.PaymentUi = PaymentUiBarcode;
+            if (string.IsNullOrWhiteSpace(model.PaymentType))
+                model.PaymentType = "Paid";
+            return View("BarcodePaymentForm", model);
+        }
+
+        private static bool IsBarcodePaymentUi(string? paymentUi) =>
+            string.Equals(paymentUi?.Trim(), PaymentUiBarcode, StringComparison.OrdinalIgnoreCase);
 
         private void PopulatePaymentFormDropdowns()
         {
@@ -928,6 +980,30 @@ namespace BMSBT.Controllers
                 });
             }
 
+            return LookupBillCore(btno, billingMonth, billingYear);
+        }
+
+        /// <summary>
+        /// AJAX: parse barcode like *BTL-30168 October 2026* then look up the bill.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult LookupBillByBarcode(string barCode)
+        {
+            if (!TryParseMaintenanceBarcode(barCode, out var btno, out var billingMonth, out var billingYear, out var parseError))
+            {
+                return Json(new BillLookupResponse
+                {
+                    Found = false,
+                    Message = parseError
+                });
+            }
+
+            return LookupBillCore(btno, billingMonth, billingYear);
+        }
+
+        private IActionResult LookupBillCore(string btno, string billingMonth, string billingYear)
+        {
             try
             {
                 var comparison = FindComparisonBill(btno, billingMonth, billingYear, asNoTracking: true);
@@ -996,6 +1072,54 @@ namespace BMSBT.Controllers
                     Message = "Unable to look up the bill. Please try again."
                 });
             }
+        }
+
+        /// <summary>
+        /// Accepts *BTL-30168 October 2026* or BTL-30168 October 2026.
+        /// </summary>
+        private static bool TryParseMaintenanceBarcode(
+            string? barCode,
+            out string btno,
+            out string billingMonth,
+            out string billingYear,
+            out string errorMessage)
+        {
+            btno = string.Empty;
+            billingMonth = string.Empty;
+            billingYear = string.Empty;
+            errorMessage = "Invalid barcode format. Expected: *BTL-XXXXX Month Year*";
+
+            if (string.IsNullOrWhiteSpace(barCode))
+            {
+                errorMessage = "Please enter or scan a barcode.";
+                return false;
+            }
+
+            var value = barCode.Trim();
+            if (value.StartsWith('*') && value.EndsWith('*') && value.Length >= 2)
+                value = value[1..^1].Trim();
+
+            var match = Regex.Match(
+                value,
+                @"^([A-Za-z0-9\-]+)\s+([A-Za-z]+)\s+(\d{4})$",
+                RegexOptions.CultureInvariant);
+
+            if (!match.Success)
+                return false;
+
+            btno = match.Groups[1].Value.Trim();
+            billingMonth = MaintenanceBillDuplicateChecker.ToDisplayMonth(match.Groups[2].Value.Trim());
+            billingYear = match.Groups[3].Value.Trim();
+
+            if (string.IsNullOrWhiteSpace(btno) ||
+                string.IsNullOrWhiteSpace(billingMonth) ||
+                string.IsNullOrWhiteSpace(billingYear))
+            {
+                return false;
+            }
+
+            errorMessage = string.Empty;
+            return true;
         }
 
         private string BuildBillNotFoundMessage(string btno, string billingMonth, string billingYear)

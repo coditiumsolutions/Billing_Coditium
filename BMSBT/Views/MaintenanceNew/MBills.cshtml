@@ -50,6 +50,12 @@
         white-space: nowrap;
     }
 
+    .all-bills-table th.col-houseno,
+    .all-bills-table td.col-houseno {
+        min-width: 6rem;
+        white-space: nowrap;
+    }
+
     .all-bills-table th.col-name,
     .all-bills-table td.col-name {
         min-width: 12rem;
@@ -147,13 +153,13 @@
         </div>
 
         <div class="form-group col-md-4 mb-2">
-            <label class="font-weight-bold small" for="btNoSearch">Search by BTNo</label>
+            <label class="font-weight-bold small" for="btNoSearch">Search BTNo / HouseNo</label>
             <input type="text"
                    name="btNoSearch"
                    id="btNoSearch"
                    value="@btNoSearch"
                    class="form-control"
-                   placeholder="Search by BTNo alone" />
+                   placeholder="BTNo, House No or Plot No" />
         </div>
     </div>
 
@@ -167,10 +173,10 @@
         <thead>
             <tr>
                 <th class="col-btno">BT No</th>
+                <th class="col-houseno">House No</th>
                 <th class="col-name">Customer Name</th>
                 <th class="col-bmonth">B-Month</th>
                 <th>T-Bill</th>
-                <th>Late-Bill</th>
                 <th>Arrears</th>
                 <th>Bill-Paid</th>
                 <th>Maint</th>
@@ -187,10 +193,10 @@
                         style="cursor: pointer;"
                         title="Double-click to open bill">
                         <td class="col-btno">@bill.Btno</td>
+                        <td class="col-houseno">@bill.HouseNo</td>
                         <td class="col-name">@bill.CustomerName</td>
                         <td class="col-bmonth">@billingPeriod</td>
                         <td>@bill.BillAmountInDueDate</td>
-                        <td>@bill.BillAmountAfterDueDate</td>
                         <td>@bill.Arrears</td>
                         <td>@bill.PaidAmount</td>
                         <td>@bill.MaintCharges</td>
@@ -203,7 +209,7 @@
                 <tr>
                     <td colspan="9" class="text-center text-muted py-4">
                         @(string.IsNullOrEmpty(selectedProject) && string.IsNullOrEmpty(btNoSearch)
-                            ? "Select Project, Month and Year, or enter Search by BTNo alone, then click Search."
+                            ? "Select Project, Month and Year, or enter BTNo / House No / Plot No, then click Search."
                             : "No records found for the selected filters.")
                     </td>
                 </tr>

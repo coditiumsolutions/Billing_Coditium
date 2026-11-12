@@ -30,8 +30,9 @@
         }
 
         .sidebar h4 {
-            color: #DAA03D !important;
-            font-size: 1.15rem !important;
+            color: #5EB8E0 !important;
+            font-size: 1.5rem !important;
+            margin-top: 1rem;
             margin-bottom: 0.5rem;
         }
 
@@ -72,21 +73,9 @@
 
                 <ul class="nav flex-column">
                     <li>
-                        <a asp-controller="Fine" asp-action="Index">
-                            <i class="fas fa-gavel" style="color: yellowgreen;"></i>
-                            Fines
-                        </a>
-                    </li>
-                    <li>
-                        <a asp-controller="Discount" asp-action="Index">
-                            <i class="fas fa-sliders-h" style="color: yellowgreen;"></i>
-                            Discounts
-                        </a>
-                    </li>
-                    <li>
-                        <a asp-controller="AdditionalCharges" asp-action="Index">
-                            <i class="fas fa-plus-circle" style="color: yellowgreen;"></i>
-                            Additionals
+                        <a asp-controller="BillOperations" asp-action="Index">
+                            <i class="fas fa-file-invoice-dollar" style="color: yellowgreen;"></i>
+                            Operations
                         </a>
                     </li>
                     <li>

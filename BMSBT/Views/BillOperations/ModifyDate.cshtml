@@ -1,0 +1,155 @@
+@model BMSBT.Models.MaintenanceBill?
+
+@{
+    ViewData["Title"] = "Modify Date";
+    Layout = "~/Views/Shared/_LayoutBillOperations.cshtml";
+}
+
+<style>
+    .ops-card {
+        max-width: 960px;
+        border: 1px solid #d9e0ea;
+        border-radius: 10px;
+        background: #f7f9fc;
+        padding: 1.25rem 1.5rem;
+        box-shadow: 0 4px 14px rgba(20, 33, 65, 0.06);
+    }
+
+    .ops-card h3 {
+        color: #142141;
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 0.35rem;
+    }
+
+    .bill-form-grid {
+        display: grid;
+        grid-template-columns: 170px 1fr 170px 1fr;
+        column-gap: 16px;
+        row-gap: 0;
+        margin-top: 1rem;
+        align-items: center;
+    }
+
+    .bill-form-grid .field-title {
+        font-weight: 400;
+        color: #142141;
+        padding: 12px 0;
+    }
+
+    .bill-form-grid .field-value {
+        color: #1e88e5;
+        padding: 12px 0;
+        word-break: break-word;
+    }
+
+    .bill-form-grid .field-input {
+        padding: 8px 0;
+    }
+
+    .bill-form-grid .field-input .form-control {
+        max-width: 220px;
+    }
+
+    .bill-form-grid .row-line {
+        grid-column: 1 / -1;
+        border: 0;
+        border-top: 2px solid #1e88e5;
+        margin: 0;
+    }
+
+    .bill-form-actions {
+        margin-top: 1.25rem;
+    }
+</style>
+
+<div class="ops-card">
+    <h3>Modify Date</h3>
+
+    @if (ViewBag.Success != null)
+    {
+        <div class="alert alert-success">@ViewBag.Success</div>
+    }
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+    @if (ViewBag.Message != null)
+    {
+        <div class="alert alert-warning">@ViewBag.Message</div>
+    }
+
+    <form asp-action="ModifyDate" method="get" class="mb-3">
+        <div class="form-row">
+            <div class="form-group col-md-3">
+                <label for="btNo">BT No</label>
+                <input type="text" class="form-control" id="btNo" name="btNo" value="@ViewBag.BtNo" placeholder="e.g. BT-001" />
+            </div>
+            <div class="form-group col-md-3">
+                <label for="billingMonth">Billing Month</label>
+                <select class="form-control" id="billingMonth" name="billingMonth" asp-items="ViewBag.Months">
+                    <option value="">-- Month --</option>
+                </select>
+            </div>
+            <div class="form-group col-md-3">
+                <label for="billingYear">Billing Year</label>
+                <select class="form-control" id="billingYear" name="billingYear" asp-items="ViewBag.Years">
+                    <option value="">-- Year --</option>
+                </select>
+            </div>
+            <div class="form-group col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary btn-block">Search</button>
+            </div>
+        </div>
+    </form>
+
+    @if (Model != null)
+    {
+        <form asp-action="ModifyDate" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="uid" value="@Model.Uid" />
+
+            <div class="bill-form-grid">
+                <div class="field-title">Customer</div>
+                <div class="field-value">@(Model.CustomerName ?? "—")</div>
+                <div class="field-title">BT No</div>
+                <div class="field-value">@(Model.Btno ?? "—")</div>
+                <hr class="row-line" />
+
+                <div class="field-title">Billing Month</div>
+                <div class="field-value">@(Model.BillingMonth ?? "—")</div>
+                <div class="field-title">Billing Year</div>
+                <div class="field-value">@(Model.BillingYear ?? "—")</div>
+                <hr class="row-line" />
+
+                <div class="field-title">Current Billing Date</div>
+                <div class="field-value">@(Model.BillingDate?.ToString("dd-MMM-yyyy") ?? "—")</div>
+                <div class="field-title">New Billing Date</div>
+                <div class="field-input">
+                    <input type="date"
+                           class="form-control"
+                           id="billingDate"
+                           name="billingDate"
+                           value="@DateTime.Today.ToString("yyyy-MM-dd")"
+                           required />
+                </div>
+                <hr class="row-line" />
+            </div>
+
+            <div class="bill-form-actions">
+                <button type="submit" class="btn btn-success">Update Billing Date</button>
+            </div>
+        </form>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var month = '@(ViewBag.BillingMonth ?? "")';
+            var year = '@(ViewBag.BillingYear ?? "")';
+            if (month) { $('#billingMonth').val(month); }
+            if (year) { $('#billingYear').val(year); }
+        })();
+    </script>
+}
