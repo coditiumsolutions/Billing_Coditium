@@ -84,21 +84,27 @@
                             Tariff
                         </a>
                     </li>
-                    <li>
-                        <a asp-controller="Configs" asp-action="Index">
-                            <i class="fas fa-cog" style="color: yellowgreen;"></i>
-                            All Setups
-                        </a>
-                    </li>
-                    @if (RoleHelper.CanAccessAuditLogs(RoleHelper.GetRolesFromHttpContext(Context)))
+                    @if (RoleHelper.CanAccessSoftwareSetup(RoleHelper.GetRolesFromHttpContext(Context)))
                     {
                         <li>
-                            <a asp-controller="Audit" asp-action="AuditLogs">
-                                <i class="fas fa-clipboard-list" style="color: yellowgreen;"></i>
-                                Audit Logs
+                            <a asp-controller="SoftwareSection" asp-action="Index">
+                                <i class="fas fa-cog" style="color: yellowgreen;"></i>
+                                Software Section
+                            </a>
+                        </li>
+                        <li>
+                            <a asp-controller="Configs" asp-action="AllConfigs">
+                                <i class="fas fa-sliders-h" style="color: yellowgreen;"></i>
+                                Configs
                             </a>
                         </li>
                     }
+                    <li>
+                        <a asp-controller="OperatorSetup" asp-action="Index">
+                            <i class="fas fa-user-tie" style="color: yellowgreen;"></i>
+                            Operator Setup
+                        </a>
+                    </li>
                     <li>
                         <a asp-controller="MaintenanceBillingReports" asp-action="Summary">
                             <i class="fas fa-chart-pie" style="color: yellowgreen;"></i>

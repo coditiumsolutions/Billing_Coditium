@@ -147,18 +147,21 @@
             </div>
         </div>
 
-        <div class="col-md-4 mb-4">
-            <div class="module-card">
-                <div class="module-icon setups">
-                    <i class="fas fa-cog"></i>
+        @if (RoleHelper.CanAccessSoftwareSetup(RoleHelper.GetRolesFromHttpContext(Context)))
+        {
+            <div class="col-md-4 mb-4">
+                <div class="module-card">
+                    <div class="module-icon setups">
+                        <i class="fas fa-cog"></i>
+                    </div>
+                    <h5 class="module-title">Software Section</h5>
+                    <p class="module-desc">System setups and configuration modules.</p>
+                    <a asp-controller="SoftwareSection" asp-action="Index" class="module-btn">
+                        Open Module <i class="fas fa-arrow-right"></i>
+                    </a>
                 </div>
-                <h5 class="module-title">All Setups</h5>
-                <p class="module-desc">System setups and configuration modules.</p>
-                <a asp-controller="Configs" asp-action="Index" class="module-btn">
-                    Open Module <i class="fas fa-arrow-right"></i>
-                </a>
             </div>
-        </div>
+        }
 
         @if (RoleHelper.CanAccessAuditLogs(RoleHelper.GetRolesFromHttpContext(Context)))
         {

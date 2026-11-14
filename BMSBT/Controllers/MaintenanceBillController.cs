@@ -1505,6 +1505,8 @@ namespace BMSBT.Controllers
                 ? $"Payment saved successfully. Advance Amount: {advanceAmount.Value}"
                 : "Payment saved successfully.";
             ModelState.Clear();
+            if (IsBarcodePaymentUi(model.PaymentUi))
+                model.BarCode = null;
             return PaymentFormView(model);
         }
 

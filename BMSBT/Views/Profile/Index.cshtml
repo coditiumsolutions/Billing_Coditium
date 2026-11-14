@@ -10,7 +10,7 @@
         --cm-surface: #ffffff;
         --cm-heading: #0f172a;
         --cm-border: #c5d4e8;
-        --cm-label-bg: linear-gradient(180deg, #1e4d7b 0%, #163a5f 100%);
+        --cm-label-bg: linear-gradient(180deg, #4a8ec4 0%, #3a7bb0 100%);
         --cm-label-color: #f8fafc;
         --cm-row-alt: #eef5fb;
         --cm-print-btn: linear-gradient(180deg, #0d9488 0%, #0f766e 100%);
@@ -31,11 +31,11 @@
     }
 
     .profile-page .card-header {
-        background: linear-gradient(180deg, #1e4d7b 0%, #163a5f 100%);
+        background: linear-gradient(180deg, #4a8ec4 0%, #3a7bb0 100%);
         color: #fff;
         font-weight: 600;
-        padding: 0.65rem 1rem;
-        border-bottom: 1px solid #2a5f8f;
+        padding: 0.45rem 0.85rem;
+        border-bottom: 1px solid #5a9fd0;
     }
 
     .profile-page .card-body.cm-filter-body {
@@ -64,26 +64,27 @@
         max-width: 16%;
         display: flex;
         align-items: center;
-        padding: 0.55rem 0.75rem;
+        padding: 0.28rem 0.65rem;
         font-weight: 600;
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         letter-spacing: 0.02em;
         color: var(--cm-label-color);
         background: var(--cm-label-bg);
-        border-right: 1px solid #2a5f8f;
+        border-right: 1px solid #5a9fd0;
+        min-height: 2rem;
     }
 
     .profile-page .pb-field {
         flex: 0 0 34%;
         max-width: 34%;
-        padding: 0.45rem 0.65rem;
+        padding: 0.25rem 0.55rem;
         border-right: 1px solid var(--cm-border);
         display: flex;
         flex-direction: column;
         justify-content: center;
         color: #163a5f;
         font-weight: 600;
-        min-height: 2.75rem;
+        min-height: 2rem;
     }
 
     .profile-page .pb-field:nth-child(4) {
@@ -92,13 +93,18 @@
 
     .profile-page .pb-field .form-control {
         border-radius: 6px;
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
         font-weight: 400;
         color: #334155;
+        height: calc(1.4em + 0.45rem + 2px);
+        padding: 0.2rem 0.5rem;
     }
 
     .profile-page .pb-field .input-group .btn {
         border-radius: 0 6px 6px 0;
+        padding: 0.2rem 0.55rem;
+        font-size: 0.8125rem;
+        line-height: 1.4;
     }
 
     .profile-page .pb-field .btn-save {
@@ -109,7 +115,9 @@
         color: #fff;
         background: var(--cm-print-btn);
         box-shadow: 0 1px 3px rgba(15, 118, 110, 0.35);
-        padding: 0.45rem 0.75rem;
+        padding: 0.25rem 0.65rem;
+        font-size: 0.8125rem;
+        line-height: 1.4;
     }
 
     .profile-page .pb-field .btn-save:hover,

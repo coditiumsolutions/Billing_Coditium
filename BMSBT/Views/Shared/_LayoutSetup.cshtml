@@ -99,7 +99,13 @@ a {
 </head>
 
 <body>
-    @await Html.PartialAsync("_TopBars", "Setup")
+    @{
+        var setupsController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+        var isOperatorSetup = setupsController.Equals("OperatorSetup", StringComparison.OrdinalIgnoreCase);
+        var setupHeading = isOperatorSetup ? "Setup" : "Software Section";
+    }
+
+    @await Html.PartialAsync("_TopBars", setupHeading)
 
     <div class="container-fluid">
         <div class="row">
@@ -107,68 +113,49 @@ a {
             <!-- Left Sidebar -->
             <div class="col-md-3 col-lg-2 p-3 sidebar">
                 <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
-                <h4>Setup</h4>
+                <h4>@setupHeading</h4>
 
                 <ul class="nav flex-column">
 
-                    @{
-                        var setupsController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
-                        var setupsAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
-                        var setupsOpen = setupsController.Equals("OperatorSetup", StringComparison.OrdinalIgnoreCase)
-                            || setupsController.Equals("Configs", StringComparison.OrdinalIgnoreCase)
-                            || setupsController.Equals("UsersManagement", StringComparison.OrdinalIgnoreCase)
-                            || setupsController.Equals("Users", StringComparison.OrdinalIgnoreCase);
+                    @if (isOperatorSetup)
+                    {
+                        <li>
+                            <a asp-controller="OperatorSetup" asp-action="Index">
+                                <span class="nav-dot" style="background:#60a5fa;"></span>
+                                Operators Setups
+                            </a>
+                        </li>
                     }
-                    <li class="nav-item">
-                        <a class="nav-link d-flex justify-content-between align-items-center"
-                           data-toggle="collapse"
-                           href="#setupsSubMenu"
-                           role="button"
-                           aria-expanded="@(setupsOpen ? "true" : "false")"
-                           aria-controls="setupsSubMenu">
-                            <span>
-                                <span class="nav-dot" style="background:#fb923c;"></span>
-                                Setups
-                            </span>
-                            <i class="fas fa-chevron-@(setupsOpen ? "up" : "down") setups-caret"></i>
-                        </a>
-                        <div class="collapse @(setupsOpen ? "show" : "")" id="setupsSubMenu">
-                            <ul class="nav flex-column ml-3">
-                                <li>
-                                    <a asp-controller="Configs" asp-action="AllConfigs">
-                                        <span class="nav-dot" style="background:#e879f9;"></span>
-                                        Configs
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="OperatorSetup" asp-action="Index">
-                                        <span class="nav-dot" style="background:#60a5fa;"></span>
-                                        Operator Setup
-                                    </a>
-                                </li>
-                                <li>
-                                    <a asp-controller="UsersManagement" asp-action="Index">
-                                        <span class="nav-dot" style="background:#a78bfa;"></span>
-                                        All Users
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                    </li>
+                    else
+                    {
+                        <li>
+                            <a asp-controller="UsersManagement" asp-action="Index">
+                                <span class="nav-dot" style="background:#a78bfa;"></span>
+                                All Users
+                            </a>
+                        </li>
+                        @if (RoleHelper.CanAccessAuditLogs(RoleHelper.GetRolesFromHttpContext(Context)))
+                        {
+                            <li>
+                                <a asp-controller="Audit" asp-action="AuditLogs">
+                                    <span class="nav-dot" style="background:#34d399;"></span>
+                                    Audit Logs
+                                </a>
+                            </li>
+                        }
+                    }
 
                     <li class="setup-quick-links-heading">
                         <h6 class="text-secondary mb-2">Quick Link</h6>
                     </li>
                     <li>
-                        <a asp-controller="MaintenanceNew" asp-action="Index">
+                        <a asp-controller="AllModules" asp-action="Index">
                             <span class="nav-dot" style="background:#22d3ee;"></span>
-                            Maintenance
+                            Back to All Modules
                         </a>
                     </li>
 
                 </ul>
-            </div>
-
             </div>
 
             <!-- Right Content Area -->
@@ -186,17 +173,6 @@ a {
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
-    <script>
-        $(function () {
-            $('#setupsSubMenu')
-                .on('show.bs.collapse', function () {
-                    $(this).prev('a').find('.setups-caret').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-                })
-                .on('hide.bs.collapse', function () {
-                    $(this).prev('a').find('.setups-caret').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-                });
-        });
-    </script>
     @RenderSection("Scripts", required: false)
 </body>
 </html>

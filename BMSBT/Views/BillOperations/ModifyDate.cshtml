@@ -122,22 +122,22 @@
                 <div class="field-value">@(Model.BillingYear ?? "—")</div>
                 <hr class="row-line" />
 
-                <div class="field-title">Current Billing Date</div>
-                <div class="field-value">@(Model.BillingDate?.ToString("dd-MMM-yyyy") ?? "—")</div>
-                <div class="field-title">New Billing Date</div>
+                <div class="field-title">Current Due Date</div>
+                <div class="field-value">@(Model.DueDate?.ToString("dd-MMM-yyyy") ?? "—")</div>
+                <div class="field-title">New Due Date</div>
                 <div class="field-input">
                     <input type="date"
                            class="form-control"
-                           id="billingDate"
-                           name="billingDate"
-                           value="@DateTime.Today.ToString("yyyy-MM-dd")"
+                           id="dueDate"
+                           name="dueDate"
+                           value="@(Model.DueDate?.ToString("yyyy-MM-dd") ?? DateTime.Today.ToString("yyyy-MM-dd"))"
                            required />
                 </div>
                 <hr class="row-line" />
             </div>
 
             <div class="bill-form-actions">
-                <button type="submit" class="btn btn-success">Update Billing Date</button>
+                <button type="submit" class="btn btn-success">Update Due Date</button>
             </div>
         </form>
     }

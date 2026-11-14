@@ -89,7 +89,7 @@ namespace BMSBT.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ModifyDate(int uid, string? billingDate)
+        public async Task<IActionResult> ModifyDate(int uid, string? billingDate, string? dueDate)
         {
             if (!EnsureLoggedIn())
             {
@@ -109,31 +109,64 @@ namespace BMSBT.Controllers
             ViewBag.BillingMonth = bill.BillingMonth;
             ViewBag.BillingYear = bill.BillingYear;
 
-            if (!TryParseBillingDate(billingDate, out var parsedBillingDate))
+            DateOnly? parsedBillingDate = null;
+            if (!string.IsNullOrWhiteSpace(billingDate))
             {
-                ViewBag.Error = "Please select a valid Billing Date.";
+                if (!TryParseDateInput(billingDate, out var bd))
+                {
+                    ViewBag.Error = "Please select a valid Billing Date.";
+                    return View(bill);
+                }
+                parsedBillingDate = bd;
+            }
+
+            if (!TryParseDateInput(dueDate, out var parsedDueDate))
+            {
+                ViewBag.Error = "Please select a valid Due Date.";
                 return View(bill);
             }
 
-            var oldDate = bill.BillingDate;
-            if (oldDate == parsedBillingDate)
+            var oldBillingDate = bill.BillingDate;
+            var oldDueDate = bill.DueDate;
+            var billingChanged = parsedBillingDate.HasValue && oldBillingDate != parsedBillingDate.Value;
+            var dueChanged = oldDueDate != parsedDueDate;
+
+            if (!billingChanged && !dueChanged)
             {
-                ViewBag.Message = "Billing Date is unchanged.";
+                ViewBag.Message = "No date changes to save.";
                 return View(bill);
             }
 
-            var oldDateText = oldDate?.ToString("dd-MMM-yyyy") ?? "(none)";
-            var newDateText = parsedBillingDate.ToString("dd-MMM-yyyy");
             var timestamp = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
             var changedBy = CurrentUser;
-            var historyEntry =
-                $"Old Date: {oldDateText} | New Date: {newDateText} | Changed by: {changedBy} on {timestamp}";
+            var historyParts = new List<string>();
 
-            bill.BillingDate = parsedBillingDate;
+            if (billingChanged)
+            {
+                var oldText = oldBillingDate?.ToString("dd-MMM-yyyy") ?? "(none)";
+                var newText = parsedBillingDate!.Value.ToString("dd-MMM-yyyy");
+                historyParts.Add($"BillingDate: {oldText} → {newText}");
+                bill.BillingDate = parsedBillingDate.Value;
+            }
+
+            if (dueChanged)
+            {
+                var oldText = oldDueDate?.ToString("dd-MMM-yyyy") ?? "(none)";
+                var newText = parsedDueDate.ToString("dd-MMM-yyyy");
+                historyParts.Add($"DueDate: {oldText} → {newText}");
+                bill.DueDate = parsedDueDate;
+            }
+
+            var historyEntry =
+                $"{string.Join(" | ", historyParts)} | Changed by: {changedBy} on {timestamp}";
+
             bill.LastUpdated = DateTime.Now;
             bill.History = string.IsNullOrWhiteSpace(bill.History)
                 ? historyEntry
                 : bill.History + Environment.NewLine + historyEntry;
+
+            // Keep print (MBill_Comparison) in sync for the same selected billing.
+            await SyncComparisonDatesAsync(bill, billingChanged, dueChanged, parsedBillingDate, parsedDueDate);
 
             // One intentional audit row only (skip EF auto-audit so History/LastUpdated are not logged separately).
             HttpContext.Items["SkipEfAudit"] = true;
@@ -146,26 +179,70 @@ namespace BMSBT.Controllers
                 HttpContext.Items.Remove("SkipEfAudit");
             }
 
+            var oldAudit = new Dictionary<string, object?>();
+            var newAudit = new Dictionary<string, object?> { ["ChangedBy"] = changedBy };
+            if (billingChanged)
+            {
+                oldAudit["BillingDate"] = oldBillingDate?.ToString("dd-MMM-yyyy") ?? "(none)";
+                newAudit["BillingDate"] = parsedBillingDate!.Value.ToString("dd-MMM-yyyy");
+            }
+            if (dueChanged)
+            {
+                oldAudit["DueDate"] = oldDueDate?.ToString("dd-MMM-yyyy") ?? "(none)";
+                newAudit["DueDate"] = parsedDueDate.ToString("dd-MMM-yyyy");
+            }
+
             await _auditLogService.LogAsync(
                 "MaintenanceBills",
                 "UPDATE",
                 string.IsNullOrWhiteSpace(bill.Btno) ? bill.Uid.ToString() : bill.Btno,
-                new Dictionary<string, object?>
-                {
-                    ["BillingDate"] = oldDateText
-                },
-                new Dictionary<string, object?>
-                {
-                    ["BillingDate"] = newDateText,
-                    ["ChangedBy"] = changedBy
-                },
+                oldAudit,
+                newAudit,
                 "Bill Operations");
 
-            ViewBag.Success = "Billing Date updated successfully.";
+            ViewBag.Success = dueChanged && billingChanged
+                ? "Billing Date and Due Date updated successfully. Print will show the new Due Date."
+                : dueChanged
+                    ? "Due Date updated successfully. Print will show the new Due Date."
+                    : "Billing Date updated successfully.";
             return View(bill);
         }
 
-        private static bool TryParseBillingDate(string? input, out DateOnly date)
+        private async Task SyncComparisonDatesAsync(
+            MaintenanceBill bill,
+            bool billingChanged,
+            bool dueChanged,
+            DateOnly? parsedBillingDate,
+            DateOnly parsedDueDate)
+        {
+            if (string.IsNullOrWhiteSpace(bill.Btno) ||
+                string.IsNullOrWhiteSpace(bill.BillingMonth) ||
+                string.IsNullOrWhiteSpace(bill.BillingYear))
+            {
+                return;
+            }
+
+            var comparison = await _dbContext.MBillComparisons
+                .FirstOrDefaultAsync(c =>
+                    c.Btno == bill.Btno
+                    && c.BillingMonth == bill.BillingMonth
+                    && c.BillingYear == bill.BillingYear);
+
+            if (comparison == null)
+            {
+                return;
+            }
+
+            if (billingChanged && parsedBillingDate.HasValue)
+                comparison.BillingDate = parsedBillingDate.Value;
+
+            if (dueChanged)
+                comparison.DueDate = parsedDueDate;
+
+            comparison.LastUpdated = DateTime.Now;
+        }
+
+        private static bool TryParseDateInput(string? input, out DateOnly date)
         {
             date = default;
             if (string.IsNullOrWhiteSpace(input))

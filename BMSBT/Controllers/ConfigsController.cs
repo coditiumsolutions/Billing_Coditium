@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using BMSBT.Models;
+using BMSBT.Roles;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
@@ -14,12 +15,14 @@ namespace BMSBT.Controllers
         {
             _context = context;
         }
+
         public IActionResult Index()
         {
-            return View();
+            return RedirectToAction("Index", "SoftwareSection");
         }
 
         // GET: Configs/AllConfigs
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> AllConfigs(string searchTerm = "", int page = 1, int pageSize = 10)
         {
             var query = _context.Configurations.AsQueryable();
@@ -155,6 +158,7 @@ namespace BMSBT.Controllers
 
 
         // GET: Configs/Create
+        [CustomAuthorize("Software")]
         public IActionResult Create()
         {
             return View();
@@ -163,6 +167,7 @@ namespace BMSBT.Controllers
         // POST: Configs/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> Create([Bind("ConfigId,ConfigKey,ConfigValue")] Configuration configuration)
         {
             if (ModelState.IsValid)
@@ -176,6 +181,7 @@ namespace BMSBT.Controllers
 
 
         // GET: Configs/Edit/5
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null)
@@ -196,6 +202,7 @@ namespace BMSBT.Controllers
         // POST: Configs/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> Edit(int id, [Bind("Uid,ConfigId,ConfigKey,ConfigValue")] Configuration configuration)
         {
             if (id != configuration.Uid)
@@ -227,6 +234,7 @@ namespace BMSBT.Controllers
         }
 
         // GET: Configs/Details/5
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null)
@@ -247,6 +255,7 @@ namespace BMSBT.Controllers
 
 
         // GET: Configs/Delete/5
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null)
@@ -266,6 +275,7 @@ namespace BMSBT.Controllers
         // POST: Configs/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [CustomAuthorize("Software")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var configuration = await _context.Configurations.FindAsync(id);

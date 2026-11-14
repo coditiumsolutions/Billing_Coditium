@@ -2,7 +2,7 @@
 
 @{
     ViewData["Title"] = "Configuration values";
-    Layout = "~/Views/Shared/_LayoutSetup.cshtml";
+    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
     var rows = (Model?.Configurations ?? Enumerable.Empty<Configuration>()).ToList();
     var total = Model != null ? Model.TotalRecords : rows.Count;
     var detailsUrl = Url.Action("Details", "Configs");
@@ -277,7 +277,7 @@
                 <a class="btn btn-theme" style="min-width:120px" asp-controller="OperatorSetup" asp-action="Index" title="Operator setup">
                     <i class="fas fa-user-cog mr-1" aria-hidden="true"></i> Operators
                 </a>
-                <a class="btn btn-theme" style="min-width:120px" asp-controller="Configs" asp-action="Index" title="Configs home">
+                <a class="btn btn-theme" style="min-width:120px" asp-controller="SoftwareSection" asp-action="Index" title="Software Section">
                     <i class="fas fa-home mr-1" aria-hidden="true"></i> Config home
                 </a>
             </div>

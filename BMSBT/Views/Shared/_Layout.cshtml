@@ -44,7 +44,10 @@
         }
 
         .sidebar h4 {
-            font-size: 1.3rem;
+            color: #7dd3fc;
+            font-size: 1.45rem !important;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
         }
 
         .sidebar ul li a.sidebar-exit-link {
@@ -92,6 +95,7 @@
             <!-- Left Sidebar -->
             <div class="col-md-3 col-lg-2 p-3 sidebar">
                 <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
+                <h4>Home</h4>
 
                 <ul class="nav flex-column">
 
@@ -199,12 +203,15 @@
                                         Tariff
                                     </a>
                                 </li>
-                                <li>
-                                    <a asp-controller="Configs" asp-action="Index">
-                                        <i class="fas fa-cog" style="color: yellowgreen;"></i>
-                                        All Setups
-                                    </a>
-                                </li>
+                                @if (RoleHelper.CanAccessSoftwareSetup(RoleHelper.GetRolesFromHttpContext(Context)))
+                                {
+                                    <li>
+                                        <a asp-controller="SoftwareSection" asp-action="Index">
+                                            <i class="fas fa-cog" style="color: yellowgreen;"></i>
+                                            Software Section
+                                        </a>
+                                    </li>
+                                }
                                 @if (RoleHelper.CanAccessAuditLogs(RoleHelper.GetRolesFromHttpContext(Context)))
                                 {
                                     <li>

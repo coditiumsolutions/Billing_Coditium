@@ -2,6 +2,8 @@ using BMSBT.Models;
 using BMSBT.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OfficeOpenXml;
+using OfficeOpenXml.Style;
 
 namespace BMSBT.Controllers;
 
@@ -77,6 +79,321 @@ public class MaintenanceBillingReportsController : Controller
     {
         ViewBag.ActiveReport = "Users";
         return View(ResolveReport(billingYear, billingMonth, project, load, (vm, _, _, _) => PopulateUserCharts(vm)));
+    }
+
+    /// <summary>
+    /// Customers unpaid for the last two billing months.
+    /// If the current calendar month has generated bills, use current + previous month;
+    /// otherwise use previous + the month before that.
+    /// Loads only when load=true (Load Report button).
+    /// </summary>
+    public IActionResult TwoMonth(string? project, bool load = false, int page = 1)
+    {
+        ViewBag.ActiveReport = "TwoMonth";
+        if (!load)
+            return View(CreateTwoMonthShell(project));
+
+        return View(BuildTwoMonthUnpaidReport(project, page));
+    }
+
+    [HttpGet]
+    public IActionResult ExportTwoMonthExcel(string? project)
+    {
+        var (monthOne, yearOne, monthTwo, yearTwo, _) = ResolveTwoMonthWindow();
+        var projectNormalized = NormalizeProject(project);
+        var rows = BuildTwoMonthUnpaidRows(projectNormalized, monthOne, yearOne, monthTwo, yearTwo);
+
+        ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
+        using var package = new ExcelPackage();
+        var worksheet = package.Workbook.Worksheets.Add("Two Month Unpaid");
+
+        var headers = new[]
+        {
+            "BT No", "Customer Name", "Plot No", "Block", "Arrears",
+            "Amount In Due Date", "After Due Date", "Billing Month",
+            "Due Date", "Bill Status", "Meter No", "Fine"
+        };
+
+        for (var col = 0; col < headers.Length; col++)
+        {
+            worksheet.Cells[1, col + 1].Value = headers[col];
+            worksheet.Cells[1, col + 1].Style.Font.Bold = true;
+            worksheet.Cells[1, col + 1].Style.Fill.PatternType = ExcelFillStyle.Solid;
+            worksheet.Cells[1, col + 1].Style.Fill.BackgroundColor.SetColor(System.Drawing.Color.LightGray);
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var excelRow = i + 2;
+            worksheet.Cells[excelRow, 1].Value = row.BtNo ?? "";
+            worksheet.Cells[excelRow, 2].Value = row.CustomerName ?? "";
+            worksheet.Cells[excelRow, 3].Value = row.PlotNo ?? "";
+            worksheet.Cells[excelRow, 4].Value = row.Block ?? "";
+            worksheet.Cells[excelRow, 5].Value = row.Arrears;
+            worksheet.Cells[excelRow, 6].Value = row.AmountInDueDate;
+            worksheet.Cells[excelRow, 7].Value = row.AfterDueDate;
+            worksheet.Cells[excelRow, 8].Value = string.IsNullOrWhiteSpace(row.BillingYear)
+                ? (row.BillingMonth ?? "")
+                : $"{row.BillingMonth} {row.BillingYear}";
+            worksheet.Cells[excelRow, 9].Value = row.DueDate?.ToString("dd-MMM-yyyy") ?? "";
+            worksheet.Cells[excelRow, 10].Value = row.BillStatus ?? "";
+            worksheet.Cells[excelRow, 11].Value = row.MeterNo ?? "";
+            worksheet.Cells[excelRow, 12].Value = row.Fine;
+        }
+
+        if (worksheet.Dimension != null)
+            worksheet.Cells[worksheet.Dimension.Address].AutoFitColumns();
+
+        var projectPart = string.IsNullOrWhiteSpace(projectNormalized) ? "All" : projectNormalized;
+        var fileName = $"TwoMonthUnpaid_{projectPart}_{monthOne}{yearOne}_{monthTwo}{yearTwo}_{DateTime.Now:yyyyMMddHHmmss}.xlsx";
+
+        return File(
+            package.GetAsByteArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            fileName);
+    }
+
+    private TwoMonthUnpaidReportViewModel CreateTwoMonthShell(string? project)
+    {
+        return new TwoMonthUnpaidReportViewModel
+        {
+            HasResults = false,
+            Project = NormalizeProject(project),
+            ProjectOptions = ProjectOptionsFixed.ToList(),
+            ScopeLabel = "Select filters and click Load Report"
+        };
+    }
+
+    private TwoMonthUnpaidReportViewModel BuildTwoMonthUnpaidReport(string? project, int page = 1)
+    {
+        const int pageSize = 50;
+        if (page < 1) page = 1;
+
+        var projectNormalized = NormalizeProject(project);
+        var (monthOne, yearOne, monthTwo, yearTwo, usedCurrent) = ResolveTwoMonthWindow();
+
+        var unpaidBtNosQuery = BuildUnpaidBothMonthsBtNoQuery(projectNormalized, monthOne, yearOne, monthTwo, yearTwo);
+        var totalRecords = unpaidBtNosQuery.Count();
+        var totalPages = totalRecords == 0 ? 0 : (int)Math.Ceiling(totalRecords / (double)pageSize);
+        if (totalPages > 0 && page > totalPages)
+            page = totalPages;
+
+        var pageBtNos = unpaidBtNosQuery
+            .OrderBy(bt => bt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        var rows = pageBtNos.Count == 0
+            ? new List<TwoMonthUnpaidRow>()
+            : BuildTwoMonthUnpaidRowsForBtNos(pageBtNos, monthOne, yearOne, monthTwo, yearTwo);
+
+        var scopeLabel = $"2 Months Unpaid Billing Report for {monthOne} {yearOne} and {monthTwo} {yearTwo}";
+
+        return new TwoMonthUnpaidReportViewModel
+        {
+            HasResults = true,
+            MonthOne = monthOne,
+            YearOne = yearOne,
+            MonthTwo = monthTwo,
+            YearTwo = yearTwo,
+            UsedCurrentMonth = usedCurrent,
+            Project = projectNormalized,
+            ProjectOptions = ProjectOptionsFixed.ToList(),
+            ScopeLabel = scopeLabel,
+            Rows = rows,
+            Page = page,
+            PageSize = pageSize,
+            TotalRecords = totalRecords
+        };
+    }
+
+    private List<TwoMonthUnpaidRow> BuildTwoMonthUnpaidRows(
+        string? projectNormalized, string monthOne, string yearOne, string monthTwo, string yearTwo)
+    {
+        var unpaidBtNos = BuildUnpaidBothMonthsBtNoQuery(projectNormalized, monthOne, yearOne, monthTwo, yearTwo)
+            .OrderBy(bt => bt)
+            .ToList();
+
+        if (unpaidBtNos.Count == 0)
+            return new List<TwoMonthUnpaidRow>();
+
+        return BuildTwoMonthUnpaidRowsForBtNos(unpaidBtNos, monthOne, yearOne, monthTwo, yearTwo);
+    }
+
+    private IQueryable<string> BuildUnpaidBothMonthsBtNoQuery(
+        string? projectNormalized, string monthOne, string yearOne, string monthTwo, string yearTwo)
+    {
+        var monthOneBtNos = BuildUnpaidBillsByMonthQuery(yearOne, monthOne, projectNormalized)
+            .Select(b => b.Btno!)
+            .Distinct();
+
+        var monthTwoBtNos = BuildUnpaidBillsByMonthQuery(yearTwo, monthTwo, projectNormalized)
+            .Select(b => b.Btno!)
+            .Distinct();
+
+        return monthOneBtNos.Intersect(monthTwoBtNos);
+    }
+
+    private List<TwoMonthUnpaidRow> BuildTwoMonthUnpaidRowsForBtNos(
+        List<string> btNos, string monthOne, string yearOne, string monthTwo, string yearTwo)
+    {
+        // monthOne/yearOne = latest month (e.g. October); monthTwo/yearTwo = prior month (e.g. September).
+        var bills = _dbContext.MaintenanceBills.AsNoTracking()
+            .Where(b =>
+                b.Btno != null
+                && btNos.Contains(b.Btno)
+                && ((b.BillingMonth == monthOne && b.BillingYear == yearOne)
+                    || (b.BillingMonth == monthTwo && b.BillingYear == yearTwo)))
+            .Select(b => new
+            {
+                b.Btno,
+                b.CustomerName,
+                b.MeterNo,
+                b.Arrears,
+                b.BillAmountInDueDate,
+                b.BillAmountAfterDueDate,
+                b.BillingMonth,
+                b.BillingYear,
+                b.DueDate,
+                b.PaymentStatus,
+                b.Fine,
+                b.Uid
+            })
+            .ToList();
+
+        // Prefer one bill per BTNo + month/year (highest Uid if duplicates).
+        var billByKey = bills
+            .GroupBy(b => $"{b.Btno}|{b.BillingMonth}|{b.BillingYear}", StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(x => x.Uid).First(),
+                StringComparer.OrdinalIgnoreCase);
+
+        var customers = _dbContext.CustomersMaintenance.AsNoTracking()
+            .Where(c =>
+                (c.BTNo != null && btNos.Contains(c.BTNo)) ||
+                (c.BTNoMaintenance != null && btNos.Contains(c.BTNoMaintenance)))
+            .Select(c => new { c.BTNo, c.BTNoMaintenance, c.CustomerName, c.PloNo, c.Block })
+            .ToList();
+
+        var customerByBt = new Dictionary<string, (string? Name, string? Plot, string? Block)>(
+            StringComparer.OrdinalIgnoreCase);
+        foreach (var c in customers)
+        {
+            void Map(string? key)
+            {
+                if (string.IsNullOrWhiteSpace(key)) return;
+                var k = key.Trim();
+                if (!customerByBt.ContainsKey(k))
+                    customerByBt[k] = (c.CustomerName, c.PloNo, c.Block);
+            }
+
+            Map(c.BTNo);
+            Map(c.BTNoMaintenance);
+        }
+
+        var rows = new List<TwoMonthUnpaidRow>(btNos.Count);
+        foreach (var bt in btNos.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+        {
+            customerByBt.TryGetValue(bt, out var cust);
+
+            var latestKey = $"{bt}|{monthOne}|{yearOne}";
+            var priorKey = $"{bt}|{monthTwo}|{yearTwo}";
+            if (!billByKey.TryGetValue(latestKey, out var latestBill))
+                continue;
+
+            billByKey.TryGetValue(priorKey, out var priorBill);
+            // Prior unpaid month amount is shown in Arrears (e.g. September unpaid → October Arrears).
+            var priorUnpaidAmount = priorBill?.BillAmountInDueDate;
+
+            rows.Add(new TwoMonthUnpaidRow
+            {
+                BtNo = bt,
+                CustomerName = !string.IsNullOrWhiteSpace(cust.Name) ? cust.Name : latestBill.CustomerName,
+                PlotNo = cust.Plot,
+                Block = cust.Block,
+                Arrears = priorUnpaidAmount ?? latestBill.Arrears,
+                AmountInDueDate = latestBill.BillAmountInDueDate,
+                AfterDueDate = latestBill.BillAmountAfterDueDate,
+                BillingMonth = latestBill.BillingMonth,
+                BillingYear = latestBill.BillingYear,
+                DueDate = latestBill.DueDate,
+                BillStatus = string.IsNullOrWhiteSpace(latestBill.PaymentStatus) ? "Unpaid" : latestBill.PaymentStatus,
+                MeterNo = latestBill.MeterNo,
+                Fine = latestBill.Fine
+            });
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Unpaid bills for one billing month/year, filtered in SQL.
+    /// </summary>
+    private IQueryable<MaintenanceBill> BuildUnpaidBillsByMonthQuery(
+        string year, string month, string? projectNormalized)
+    {
+        var bills = _dbContext.MaintenanceBills.AsNoTracking()
+            .Where(b =>
+                b.BillingYear == year
+                && b.BillingMonth == month
+                && b.Btno != null
+                && b.Btno != ""
+                && (b.PaymentStatus == null
+                    || b.PaymentStatus == ""
+                    || (b.PaymentStatus.ToLower() != "paid"
+                        && b.PaymentStatus.ToLower() != "paid with surcharge"
+                        && b.PaymentStatus.ToLower() != "paidwithsurcharge"
+                        && b.PaymentStatus.ToLower() != "partially paid"
+                        && b.PaymentStatus.ToLower() != "paritally paid")));
+
+        if (!string.IsNullOrEmpty(projectNormalized))
+        {
+            bills =
+                from b in bills
+                join c in _dbContext.CustomersMaintenance.AsNoTracking()
+                    on b.Btno equals c.BTNo
+                where c.Project == projectNormalized
+                select b;
+        }
+
+        return bills;
+    }
+
+    private (string MonthOne, string YearOne, string MonthTwo, string YearTwo, bool UsedCurrent) ResolveTwoMonthWindow()
+    {
+        var now = DateTime.Now;
+        var currentMonth = MonthNames[now.Month - 1];
+        var currentYear = now.Year.ToString();
+
+        var currentMonthHasBills = _dbContext.MaintenanceBills.AsNoTracking()
+            .Any(b => b.BillingYear == currentYear && b.BillingMonth == currentMonth);
+
+        if (currentMonthHasBills)
+        {
+            var (prevMonth, prevYear) = AddMonths(currentMonth, currentYear, -1);
+            return (currentMonth, currentYear, prevMonth, prevYear, true);
+        }
+
+        var (monthOne, yearOne) = AddMonths(currentMonth, currentYear, -1);
+        var (monthTwo, yearTwo) = AddMonths(currentMonth, currentYear, -2);
+        return (monthOne, yearOne, monthTwo, yearTwo, false);
+    }
+
+    private static (string Month, string Year) AddMonths(string monthName, string year, int offset)
+    {
+        var monthIndex = Array.FindIndex(MonthNames, m =>
+            string.Equals(m, monthName, StringComparison.OrdinalIgnoreCase));
+        if (monthIndex < 0)
+            monthIndex = DateTime.Now.Month - 1;
+
+        if (!int.TryParse(year, out var yearNum))
+            yearNum = DateTime.Now.Year;
+
+        var dt = new DateTime(yearNum, monthIndex + 1, 1).AddMonths(offset);
+        return (MonthNames[dt.Month - 1], dt.Year.ToString());
     }
 
     private MaintenanceBillingReportViewModel ResolveReport(

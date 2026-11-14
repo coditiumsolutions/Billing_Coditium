@@ -1,8 +1,8 @@
-﻿@model IEnumerable<BMSBT.Models.OperatorsSetup>
+@model IEnumerable<BMSBT.Models.OperatorsSetup>
 
 @{
     ViewData["Title"] = "Operator setup";
-    Layout = "~/Views/Shared/_LayoutSetup.cshtml";
+    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
     var rows = Model ?? Enumerable.Empty<OperatorsSetup>();
     var editUrlBase = Url.Action("Edit", "OperatorSetup");
     var deleteUrlBase = Url.Action("Delete", "OperatorSetup");

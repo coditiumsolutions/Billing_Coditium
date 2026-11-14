@@ -50,7 +50,8 @@
             || activeReport == "Collections"
             || activeReport == "Recovery"
             || activeReport == "MSummary"
-            || activeReport == "FineSummary";
+            || activeReport == "FineSummary"
+            || activeReport == "TwoMonth";
     }
     @await Html.PartialAsync("_TopBars", "Reports")
 
@@ -120,6 +121,13 @@
                                        asp-controller="MaintenanceBillingReports" asp-action="Recovery">
                                         <i class="fas fa-sync" style="color: yellowgreen; font-size: 14px;"></i>
                                         Recovery
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="@(activeReport == "TwoMonth" ? "active" : null)"
+                                       asp-controller="MaintenanceBillingReports" asp-action="TwoMonth">
+                                        <i class="fas fa-calendar-alt" style="color: yellowgreen; font-size: 14px;"></i>
+                                        Two Month
                                     </a>
                                 </li>
                                 <li>

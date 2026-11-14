@@ -1,0 +1,200 @@
+@model BMSBT.ViewModels.TwoMonthUnpaidReportViewModel
+@{
+    ViewData["Title"] = "Two Month Unpaid";
+    Layout = "~/Views/Shared/_LayoutMaintenanceBillingReports.cshtml";
+    string FmtAmt(int? v) => v?.ToString("N0") ?? "—";
+    string FmtDate(DateOnly? d) => d?.ToString("dd-MMM-yyyy") ?? "—";
+}
+
+<style>
+    .two-month-page .meta {
+        color: #334155;
+        margin-bottom: 1rem;
+    }
+    .two-month-page .table thead th {
+        background: #1e4d7b;
+        color: #fff;
+        white-space: nowrap;
+        font-size: 0.85rem;
+    }
+    .two-month-page .table td {
+        font-size: 0.875rem;
+        vertical-align: middle;
+    }
+    .two-month-page .badge-window {
+        background: #e8f4fc;
+        color: #0c4a6e;
+        border: 1px solid #bae6fd;
+        font-weight: 600;
+        padding: 0.45rem 0.75rem;
+        border-radius: 6px;
+        display: inline-block;
+    }
+    .two-month-page .two-month-filters .form-control {
+        min-width: 240px;
+        height: calc(1.3em + 0.4rem + 2px);
+        padding: 0.2rem 0.55rem;
+        font-size: 0.875rem;
+    }
+    .two-month-page .two-month-filters .btn {
+        min-width: 140px;
+        height: calc(1.3em + 0.4rem + 2px);
+        padding: 0.2rem 0.85rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+    }
+    .two-month-page .btn-export {
+        min-width: 140px;
+        height: calc(1.3em + 0.4rem + 2px);
+        padding: 0.2rem 0.85rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+    }
+    .two-month-page .pagination .page-link {
+        padding: 0.25rem 0.55rem;
+        font-size: 0.85rem;
+    }
+</style>
+
+<div class="two-month-page">
+    <h4 class="mb-3 text-secondary">Two Month — Unpaid Customers</h4>
+
+    <form method="get" asp-action="TwoMonth" class="form-inline mb-3 two-month-filters">
+        <input type="hidden" name="load" value="true" />
+        <input type="hidden" name="page" value="1" />
+        <label class="mr-2 font-weight-bold" for="project">Project</label>
+        <select name="project" id="project" class="form-control mr-2">
+            <option value="">All Projects</option>
+            @foreach (var p in Model.ProjectOptions)
+            {
+                if (string.Equals(Model.Project, p, StringComparison.OrdinalIgnoreCase))
+                {
+                    <option value="@p" selected>@p</option>
+                }
+                else
+                {
+                    <option value="@p">@p</option>
+                }
+            }
+        </select>
+        <button type="submit" class="btn btn-primary mr-2">Load Report</button>
+        @if (Model.HasResults)
+        {
+            <a class="btn btn-success btn-export"
+               asp-action="ExportTwoMonthExcel"
+               asp-route-project="@Model.Project">
+                <i class="fas fa-file-excel"></i> Export Excel
+            </a>
+        }
+    </form>
+
+    @if (!Model.HasResults)
+    {
+        <p class="text-muted">Select filters and click <strong>Load Report</strong> to display unpaid customers for the last two billing months.</p>
+    }
+    else
+    {
+        <p class="meta">
+            <span class="badge-window">@Model.ScopeLabel</span>
+        </p>
+
+        <p class="text-muted small mb-2">
+            Total: <strong>@Model.TotalRecords.ToString("N0")</strong> customer(s)
+            @if (Model.TotalRecords > 0)
+            {
+                <span>· Page <strong>@Model.Page</strong> of <strong>@Model.TotalPages</strong></span>
+            }
+        </p>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-sm">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>BT No</th>
+                        <th>Customer Name</th>
+                        <th>Plot No</th>
+                        <th>Block</th>
+                        <th>Arrears</th>
+                        <th>Amount In Due Date</th>
+                        <th>After Due Date</th>
+                        <th>Billing Month</th>
+                        <th>Due Date</th>
+                        <th>Bill Status</th>
+                        <th>Meter No</th>
+                        <th>Fine</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="13" class="text-center text-muted py-4">No customers unpaid for both months.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        var i = 1;
+                        foreach (var row in Model.Rows)
+                        {
+                            <tr>
+                                <td>@(i++)</td>
+                                <td>@(row.BtNo ?? "—")</td>
+                                <td>@(row.CustomerName ?? "—")</td>
+                                <td>@(row.PlotNo ?? "—")</td>
+                                <td>@(row.Block ?? "—")</td>
+                                <td>@FmtAmt(row.Arrears)</td>
+                                <td>@FmtAmt(row.AmountInDueDate)</td>
+                                <td>@FmtAmt(row.AfterDueDate)</td>
+                                <td>@(string.IsNullOrWhiteSpace(row.BillingYear) ? (row.BillingMonth ?? "—") : $"{row.BillingMonth} {row.BillingYear}")</td>
+                                <td>@FmtDate(row.DueDate)</td>
+                                <td>@(row.BillStatus ?? "—")</td>
+                                <td>@(row.MeterNo ?? "—")</td>
+                                <td>@FmtAmt(row.Fine)</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Two month report pagination" class="mt-3">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : null)">
+                        <a class="page-link"
+                           asp-action="TwoMonth"
+                           asp-route-load="true"
+                           asp-route-project="@Model.Project"
+                           asp-route-page="@(Model.Page - 1)">Previous</a>
+                    </li>
+
+                    @{
+                        var startPage = Math.Max(1, Model.Page - 2);
+                        var endPage = Math.Min(Model.TotalPages, startPage + 4);
+                        startPage = Math.Max(1, endPage - 4);
+                    }
+                    @for (var p = startPage; p <= endPage; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : null)">
+                            <a class="page-link"
+                               asp-action="TwoMonth"
+                               asp-route-load="true"
+                               asp-route-project="@Model.Project"
+                               asp-route-page="@p">@p</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : null)">
+                        <a class="page-link"
+                           asp-action="TwoMonth"
+                           asp-route-load="true"
+                           asp-route-project="@Model.Project"
+                           asp-route-page="@(Model.Page + 1)">Next</a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    }
+</div>
