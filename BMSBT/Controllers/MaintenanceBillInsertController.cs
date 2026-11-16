@@ -59,13 +59,20 @@ public class MaintenanceBillInsertController : ControllerBase
     }
 
     /// <summary>
-    /// Bulk create MaintenanceBills for a list of CustomersMaintenance UIDs.
-    /// This is designed to be called from the MaintenanceNew/GenerateBill checkboxes.
-    /// Uses BillingMonth/BillingYear from OperatorsSetup where OperatorName = 'Shahid'.
+    /// Resolves OperatorsSetup for the logged-in user (OperatorName = session UserName),
+    /// then falls back to session OperatorId.
     /// </summary>
+    private OperatorsSetup? ResolveCurrentOperatorSetup()
+    {
+        var userName = HttpContext.Session.GetString("UserName");
+        var operatorId = HttpContext.Session.GetString("OperatorId");
+        return OperatorSetupResolver.Resolve(_dbContext, userName, operatorId);
+    }
+
     /// <summary>
     /// Generate maintenance bills for a comma / newline separated list of BT numbers.
     /// Used by MaintenanceNew/MultiBills.
+    /// Uses BillingMonth/BillingYear/dates from the current operator's OperatorsSetup.
     /// </summary>
     [HttpPost("from-btnos")]
     public async Task<IActionResult> CreateFromBtNos([FromBody] MaintenanceBtNoBulkRequest request, CancellationToken cancellationToken)
@@ -135,15 +142,15 @@ public class MaintenanceBillInsertController : ControllerBase
                 return BadRequest(new { success = false, message = "Enter one or more BT numbers." });
             }
 
-            var op = _dbContext.OperatorsSetups.AsNoTracking().FirstOrDefault(o => o.OperatorName == "Shahid");
+            var op = ResolveCurrentOperatorSetup();
             if (op == null)
             {
-                return BadRequest(new { success = false, message = "Operator 'Shahid' not found in OperatorsSetup." });
+                return BadRequest(new { success = false, message = "Operator Setup not found for your login. Add your name in Operator Setup." });
             }
 
             if (string.IsNullOrEmpty(op.BillingMonth) || string.IsNullOrEmpty(op.BillingYear))
             {
-                return BadRequest(new { success = false, message = "Please update OperatorsSetup for 'Shahid' with BillingMonth and BillingYear." });
+                return BadRequest(new { success = false, message = "Please update your Operator Setup with BillingMonth and BillingYear." });
             }
 
             string billingMonth = op.BillingMonth.Trim();
@@ -236,17 +243,21 @@ public class MaintenanceBillInsertController : ControllerBase
                 return BadRequest(new { success = false, message = "No customers selected." });
             }
 
-            // Pick BillingMonth, BillingYear and dates from OperatorsSetup for OperatorName = 'Shahid'
-            var op = _dbContext.OperatorsSetups.FirstOrDefault(o => o.OperatorName == "Shahid");
+            // Pick BillingMonth, BillingYear and dates from the current operator's OperatorsSetup
+            var op = ResolveCurrentOperatorSetup();
             if (op == null)
             {
-                return BadRequest(new { success = false, message = "Operator 'Shahid' not found in OperatorsSetup." });
+                return BadRequest(new { success = false, message = "Operator Setup not found for your login. Add your name in Operator Setup." });
             }
 
             if (string.IsNullOrEmpty(op.BillingMonth) || string.IsNullOrEmpty(op.BillingYear))
             {
-                return BadRequest(new { success = false, message = "Please update OperatorsSetup for 'Shahid' with BillingMonth and BillingYear." });
+                return BadRequest(new { success = false, message = "Please update your Operator Setup with BillingMonth and BillingYear." });
             }
+
+            // Keep session OperatorId in sync with the resolved setup row
+            if (!string.IsNullOrWhiteSpace(op.OperatorID))
+                HttpContext.Session.SetString("OperatorId", op.OperatorID.Trim());
 
             string billingMonth = op.BillingMonth;
             string billingYear = op.BillingYear;
@@ -498,32 +509,24 @@ public class MaintenanceBillInsertController : ControllerBase
             if (request?.CustomerUids == null || request.CustomerUids.Length == 0)
                 return BadRequest(new { success = false, message = "No customers selected." });
 
-            // Resolve operator: try request param → session → first available
+            // Resolve current operator from request name (optional) or logged-in session — no hardcoded fallback
             string? userName = request.OperatorName;
             if (string.IsNullOrWhiteSpace(userName))
                 userName = HttpContext.Session.GetString("UserName");
 
-            OperatorsSetup? op = null;
-
-            if (!string.IsNullOrWhiteSpace(userName))
-            {
-                op = _dbContext.OperatorsSetups
-                    .AsEnumerable()
-                    .FirstOrDefault(o =>
-                        string.Equals(o.OperatorName?.Trim(), userName.Trim(), StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(o.OperatorID?.Trim(), userName.Trim(), StringComparison.OrdinalIgnoreCase));
-            }
-
-            // Fallback: pick first operator that has BillingMonth and BillingYear set
-            op ??= _dbContext.OperatorsSetups
-                .AsEnumerable()
-                .FirstOrDefault(o => !string.IsNullOrEmpty(o.BillingMonth) && !string.IsNullOrEmpty(o.BillingYear));
+            var operatorId = HttpContext.Session.GetString("OperatorId");
+            var op = !string.IsNullOrWhiteSpace(request.OperatorName)
+                ? OperatorSetupResolver.Resolve(_dbContext, request.OperatorName, operatorId)
+                : OperatorSetupResolver.Resolve(_dbContext, userName, operatorId);
 
             if (op == null)
-                return BadRequest(new { success = false, message = "Operator setup not found. Please add your name in Operator Setup." });
+                return BadRequest(new { success = false, message = "Operator Setup not found for your login. Add your name in Operator Setup." });
 
             if (string.IsNullOrEmpty(op.BillingMonth) || string.IsNullOrEmpty(op.BillingYear))
-                return BadRequest(new { success = false, message = "Please add Billing Month and Billing Year in Operator Setup." });
+                return BadRequest(new { success = false, message = "Please add Billing Month and Billing Year in your Operator Setup." });
+
+            if (!string.IsNullOrWhiteSpace(op.OperatorID))
+                HttpContext.Session.SetString("OperatorId", op.OperatorID.Trim());
 
             DateOnly? issueDate = op.IssueDate.HasValue ? DateOnly.FromDateTime(op.IssueDate.Value) : null;
             DateOnly? dueDate   = op.DueDate.HasValue   ? DateOnly.FromDateTime(op.DueDate.Value)   : null;

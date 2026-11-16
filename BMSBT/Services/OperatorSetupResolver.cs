@@ -10,18 +10,29 @@ namespace BMSBT.Services
     /// </summary>
     public static class OperatorSetupResolver
     {
+        /// <summary>
+        /// OperatorsSetup row where OperatorName equals the logged-in username (case-insensitive).
+        /// </summary>
+        public static OperatorsSetup? ResolveByOperatorName(BmsbtContext db, string? userName)
+        {
+            if (string.IsNullOrWhiteSpace(userName))
+                return null;
+
+            var name = userName.Trim();
+            return db.OperatorsSetups
+                .AsEnumerable()
+                .FirstOrDefault(o => string.Equals(o.OperatorName?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static bool HasRecordForUser(BmsbtContext db, string? userName) =>
+            ResolveByOperatorName(db, userName) != null;
+
         public static OperatorsSetup? Resolve(BmsbtContext db, string? userName, string? operatorId)
         {
-            if (!string.IsNullOrWhiteSpace(userName))
+            var byName = ResolveByOperatorName(db, userName);
+            if (byName != null)
             {
-                var name = userName.Trim();
-                var byName = db.OperatorsSetups
-                    .AsEnumerable()
-                    .FirstOrDefault(o => string.Equals(o.OperatorName?.Trim(), name, StringComparison.OrdinalIgnoreCase));
-                if (byName != null)
-                {
-                    return byName;
-                }
+                return byName;
             }
 
             if (!string.IsNullOrWhiteSpace(operatorId))

@@ -14,6 +14,13 @@ namespace BMSBT.Controllers
             _dbContext = context;
         }
 
+        public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
+        {
+            ViewBag.UserName = HttpContext.Session.GetString("UserName");
+            ViewBag.LoginTime = HttpContext.Session.GetString("LoginTime");
+            base.OnActionExecuting(context);
+        }
+
         /// <summary>
         /// Loads Department options from Configuration (ConfigKey = Departments).
         /// Values may be stored as one comma-separated ConfigValue row.

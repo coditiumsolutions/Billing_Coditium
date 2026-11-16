@@ -1,4 +1,5 @@
 using BMSBT.Models;
+using BMSBT.Roles;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -15,10 +16,45 @@ namespace BMSBT.Controllers
             _context = context;
 
         }
+
+        public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
+        {
+            ViewBag.UserName = HttpContext.Session.GetString("UserName");
+            ViewBag.LoginTime = HttpContext.Session.GetString("LoginTime");
+            base.OnActionExecuting(context);
+        }
+
         public async Task<IActionResult> Index()
         {
+            ViewBag.CurrentUserName = GetCurrentUserName();
+            ViewBag.CanDeleteOperatorSetup = CanDeleteOperatorSetup();
             var data = await _context.OperatorsSetups.ToListAsync(); // ✅ works with EF Core
             return View(data);
+        }
+
+        private string? GetCurrentUserName() =>
+            User.Identity?.Name
+            ?? HttpContext.Session.GetString("UserName")
+            ?? HttpContext.Session.GetString("Username");
+
+        /// <summary>Only Software role may delete Operator Setup records.</summary>
+        private bool CanDeleteOperatorSetup() =>
+            RoleHelper.CanAccessSoftwareSetup(RoleHelper.GetRolesFromHttpContext(HttpContext));
+
+        /// <summary>
+        /// Only the logged-in user may edit their own OperatorsSetup row (OperatorName match).
+        /// </summary>
+        private bool CanEditOperatorRecord(OperatorsSetup? record)
+        {
+            if (record == null) return false;
+            var currentUser = GetCurrentUserName();
+            if (string.IsNullOrWhiteSpace(currentUser) || string.IsNullOrWhiteSpace(record.OperatorName))
+                return false;
+
+            return string.Equals(
+                record.OperatorName.Trim(),
+                currentUser.Trim(),
+                StringComparison.OrdinalIgnoreCase);
         }
 
 
@@ -120,6 +156,12 @@ namespace BMSBT.Controllers
             var data = await _context.OperatorsSetups.FirstOrDefaultAsync(o => o.Uid == id);
             if (data == null) return NotFound();
 
+            if (!CanEditOperatorRecord(data))
+            {
+                TempData["ErrorMessage"] = "You can only edit your own operator record.";
+                return RedirectToAction(nameof(Index));
+            }
+
             PopulateDropdowns();
             return View(data);
         }
@@ -151,12 +193,18 @@ namespace BMSBT.Controllers
 
                     if (oldRecord == null) return NotFound();
 
+                    if (!CanEditOperatorRecord(oldRecord))
+                    {
+                        TempData["ErrorMessage"] = "You can only edit your own operator record.";
+                        return RedirectToAction(nameof(Index));
+                    }
+
                     var existing = await _context.OperatorsSetups.FirstOrDefaultAsync(o => o.Uid == id);
                     if (existing == null) return NotFound();
 
-                    // Update fields
+                    // Update fields (keep OperatorName locked to the logged-in user)
                     existing.OperatorID = model.OperatorID;
-                    existing.OperatorName = model.OperatorName;
+                    existing.OperatorName = oldRecord.OperatorName;
                     existing.BillingMonth = model.BillingMonth;
                     existing.BillingYear = model.BillingYear;
                     existing.BankName = model.BankName;
@@ -225,6 +273,12 @@ namespace BMSBT.Controllers
 
         public async Task<IActionResult> Delete(int? id)
         {
+            if (!CanDeleteOperatorSetup())
+            {
+                TempData["ErrorMessage"] = "Only users with the Software role can delete Operator Setup records.";
+                return RedirectToAction(nameof(Index));
+            }
+
             if (id == null)
                 return NotFound();
 
@@ -241,6 +295,12 @@ namespace BMSBT.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
+            if (!CanDeleteOperatorSetup())
+            {
+                TempData["ErrorMessage"] = "Only users with the Software role can delete Operator Setup records.";
+                return RedirectToAction(nameof(Index));
+            }
+
             var record = await _context.OperatorsSetups.FirstOrDefaultAsync(o => o.Uid == id);
             if (record == null)
                 return NotFound();

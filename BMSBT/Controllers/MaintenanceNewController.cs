@@ -416,6 +416,15 @@ namespace BMSBT.Controllers
             return View();
         }
 
+        private const string MissingOperatorSetupMessage =
+            "You do not have an Operator Setup record for your login. Create one under Operator Setup before generating or paying bills.";
+
+        private bool HasOperatorSetupForCurrentUser()
+        {
+            var userName = HttpContext.Session.GetString("UserName");
+            return OperatorSetupResolver.HasRecordForUser(_dbContext, userName);
+        }
+
         public IActionResult GenerateBill(
             string selectedProject,
             string selectedBlock,
@@ -424,6 +433,14 @@ namespace BMSBT.Controllers
             int? page,
             int pageSize = GenerateBillDefaultPageSize)
         {
+            string userName = HttpContext.Session.GetString("UserName");
+            var operatorSetup = OperatorSetupResolver.ResolveByOperatorName(_dbContext, userName);
+            if (operatorSetup == null)
+            {
+                TempData["ErrorMessage"] = MissingOperatorSetupMessage;
+                return RedirectToAction("Index", "OperatorSetup");
+            }
+
             // Strip spaces from BTNo search (e.g. "BTL - 15131" → "BTL-15131") before search/generate.
             btNoSearch = NormalizeGenerateBillBtNoSearch(btNoSearch);
 
@@ -432,39 +449,16 @@ namespace BMSBT.Controllers
                 pageSize = GenerateBillDefaultPageSize;
             }
 
-            string userName = HttpContext.Session.GetString("UserName");
-            ViewBag.OperatorName = userName;
+            ViewBag.OperatorName = operatorSetup.OperatorName ?? userName;
 
-            string? billingMonth = null;
-            string? billingYear = null;
+            string? billingMonth = operatorSetup.BillingMonth?.Trim();
+            string? billingYear = operatorSetup.BillingYear?.Trim();
+            ViewBag.BillingMonth = billingMonth;
+            ViewBag.BillingYear = billingYear;
 
-            if (!string.IsNullOrEmpty(userName))
+            if (!string.IsNullOrWhiteSpace(operatorSetup.OperatorID))
             {
-                var userKey = userName.Trim();
-                var operatorSetup = _dbContext.OperatorsSetups
-                    .AsNoTracking()
-                    .FirstOrDefault(o =>
-                        (o.OperatorName != null && o.OperatorName == userKey) ||
-                        (o.OperatorID != null && o.OperatorID == userKey));
-
-                // Fallback case-insensitive match only if exact miss
-                if (operatorSetup == null)
-                {
-                    operatorSetup = _dbContext.OperatorsSetups
-                        .AsNoTracking()
-                        .AsEnumerable()
-                        .FirstOrDefault(o =>
-                            string.Equals(o.OperatorName?.Trim(), userKey, StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(o.OperatorID?.Trim(), userKey, StringComparison.OrdinalIgnoreCase));
-                }
-
-                if (operatorSetup != null)
-                {
-                    billingMonth = operatorSetup.BillingMonth?.Trim();
-                    billingYear = operatorSetup.BillingYear?.Trim();
-                    ViewBag.BillingMonth = billingMonth;
-                    ViewBag.BillingYear = billingYear;
-                }
+                HttpContext.Session.SetString("OperatorId", operatorSetup.OperatorID);
             }
 
             var projects = _dbContext.CustomersMaintenance
@@ -638,6 +632,11 @@ namespace BMSBT.Controllers
         
         public async Task<IActionResult> GenerateMaintenanceBills([FromBody] MaintenanceBillRequest request)
         {
+            if (!HasOperatorSetupForCurrentUser())
+            {
+                return Json(new { success = false, message = MissingOperatorSetupMessage });
+            }
+
             // Set Operator Name
             string operatorId = HttpContext.Session.GetString("OperatorId");
             await _operatorService.InitializeAsync(operatorId);

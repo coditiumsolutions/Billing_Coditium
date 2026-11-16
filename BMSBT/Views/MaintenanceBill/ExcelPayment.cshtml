@@ -1,0 +1,205 @@
+@model BMSBT.ViewModels.ExcelPaymentPreviewViewModel?
+@{
+    ViewData["Title"] = "Excel Payment";
+    Layout = "~/Views/Shared/_LayoutMaintBills.cshtml";
+    var result = ViewBag.ImportResult as BMSBT.ViewModels.ExcelPaymentResultViewModel;
+    var preview = Model;
+}
+
+<style>
+    .import-card {
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .import-card .card-header {
+        background: #101f63;
+        color: #fff;
+        font-weight: 400;
+    }
+    .btn-theme {
+        background-color: #101f63;
+        border-color: #101f63;
+        color: #fff;
+    }
+    .btn-theme:hover {
+        background-color: #1a2f8a;
+        border-color: #1a2f8a;
+        color: #fff;
+    }
+    .preview-table th, .preview-table td {
+        font-size: 0.8rem;
+        font-weight: 400;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+    .status-ready { color: #1b7a3d; font-weight: 600; }
+    .status-skip { color: #9a6b00; font-weight: 600; }
+    .status-fail { color: #b00020; font-weight: 600; }
+    .preview-wrap {
+        max-height: 480px;
+        overflow: auto;
+        border: 1px solid #dee2e6;
+    }
+    .format-note code {
+        font-size: 0.78rem;
+    }
+</style>
+
+<div class="import-card card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-file-excel mr-1"></i> Excel Payment</h5>
+    </div>
+    <div class="card-body">
+        @if (TempData["SuccessMessage"] is string ok)
+        {
+            <div class="alert alert-success">@ok</div>
+        }
+        @if (TempData["ErrorMessage"] is string err)
+        {
+            <div class="alert alert-danger">@err</div>
+        }
+
+        <p class="mb-2 text-muted">
+            Upload the <strong>MAINT BILLS PAYMENT FILE</strong>. Each row is matched by
+            <strong>BTL + Billing Month</strong> (e.g. <code>BTL-12547 October 2026</code>),
+            then <strong>Current Status</strong> (column G) is applied to the bill.
+        </p>
+
+        <div class="format-note alert alert-light border mb-3 py-2">
+            Expected columns:
+            <code>Sr No</code>,
+            <code>BTL</code>,
+            <code>Billing Month</code>,
+            <code>Paid On</code>,
+            <code>Payment Method</code>,
+            <code>Previous Status</code>,
+            <code>Current Status</code>,
+            <code>Account Dept</code>
+        </div>
+
+        <div class="mb-3">
+            <a asp-action="DownloadExcelPaymentTemplate" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-download mr-1"></i> Download Template
+            </a>
+            <a asp-action="PaymentForm" class="btn btn-link btn-sm">Back to Pay Bill(s)</a>
+        </div>
+
+        <form asp-action="PreviewExcelPayment" method="post" enctype="multipart/form-data" class="mb-3">
+            @Html.AntiForgeryToken()
+            <div class="form-row align-items-end">
+                <div class="form-group col-md-8 mb-2 mb-md-0">
+                    <label for="file">Excel file (.xlsx)</label>
+                    <input type="file" id="file" name="file" class="form-control-file" accept=".xlsx,.xls" required />
+                </div>
+                <div class="form-group col-md-4 mb-0">
+                    <button type="submit" class="btn btn-theme">
+                        <i class="fas fa-eye mr-1"></i> Preview Data
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        @if (result != null)
+        {
+            <div class="alert alert-info mb-0">
+                Applied: <strong>@result.Applied</strong> ·
+                Skipped: <strong>@result.Skipped</strong> ·
+                Failed: <strong>@result.Failed</strong>
+            </div>
+            @if (result.Messages.Count > 0)
+            {
+                <ul class="small mt-2 mb-0">
+                    @foreach (var msg in result.Messages.Take(40))
+                    {
+                        <li>@msg</li>
+                    }
+                    @if (result.Messages.Count > 40)
+                    {
+                        <li>…and @(result.Messages.Count - 40) more</li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+</div>
+
+@if (preview != null && preview.Rows.Count > 0)
+{
+    <div class="import-card card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+            <span>Preview — @preview.FileName</span>
+            <span class="small">
+                Total: @preview.TotalRows ·
+                <span class="status-ready">Ready: @preview.ReadyCount</span> ·
+                <span class="status-skip">Skip: @preview.SkipCount</span> ·
+                <span class="status-fail">Fail: @preview.FailCount</span>
+            </span>
+        </div>
+        <div class="card-body">
+            @if (preview.Messages.Count > 0)
+            {
+                <div class="alert alert-warning">
+                    @foreach (var msg in preview.Messages)
+                    {
+                        <div>@msg</div>
+                    }
+                </div>
+            }
+
+            @if (preview.ReadyCount > 0)
+            {
+                <form asp-action="ConfirmExcelPayment" method="post" class="mb-3"
+                      onsubmit="return confirm('Apply Current Status to @preview.ReadyCount matched bill(s)?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check mr-1"></i> Confirm &amp; Apply Payments (@preview.ReadyCount)
+                    </button>
+                </form>
+            }
+
+            <div class="preview-wrap">
+                <table class="table table-sm table-striped table-bordered mb-0 preview-table">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Excel Row</th>
+                            <th>Status</th>
+                            <th>Sr No</th>
+                            <th>BTL</th>
+                            <th>Billing Month</th>
+                            <th>Paid On</th>
+                            <th>Payment Method</th>
+                            <th>Previous Status</th>
+                            <th>Current Status</th>
+                            <th>DB Status</th>
+                            <th>Account Dept</th>
+                            <th>Message</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in preview.Rows)
+                        {
+                            var statusClass = r.Status == "Ready" ? "status-ready"
+                                : r.Status == "Skip" ? "status-skip" : "status-fail";
+                            <tr>
+                                <td>@r.ExcelRow</td>
+                                <td class="@statusClass">@r.Status</td>
+                                <td>@r.SrNo</td>
+                                <td>@r.Btno</td>
+                                <td>@(r.ExcelBillingMonth ?? $"{r.BillingMonth} {r.BillingYear}")</td>
+                                <td>@(r.PaidOn?.ToString("dd-MMM-yyyy"))</td>
+                                <td>@r.PaymentMethod</td>
+                                <td>@r.PreviousStatus</td>
+                                <td>@r.CurrentStatus</td>
+                                <td>@r.DbPaymentStatus</td>
+                                <td>@r.AccountDept</td>
+                                <td>@r.Message</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
