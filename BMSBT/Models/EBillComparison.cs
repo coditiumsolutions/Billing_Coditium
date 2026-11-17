@@ -85,6 +85,9 @@ public partial class EBillComparison
 
     public decimal? TotalUnit { get; set; }
 
+    /// <summary>Tariff unit rate used with TotalUnit to calculate EnergyCoast (Units × Rate).</summary>
+    public decimal? UnitRate { get; set; }
+
     [Column("OPC")]
     public decimal? Opc { get; set; }
 

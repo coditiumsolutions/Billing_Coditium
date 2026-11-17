@@ -278,5 +278,16 @@
             previouslySelectedBlock = '';
             loadBlocks($(this).val(), false);
         });
+
+        $('#allBillsFilterForm').on('submit', function () {
+            var $bt = $('#btNoSearch');
+            if ($bt.length) {
+                $bt.val($.trim($bt.val() || ''));
+            }
+        });
+
+        $('#btNoSearch').on('blur', function () {
+            $(this).val($.trim($(this).val() || ''));
+        });
     });
 </script>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using OfficeOpenXml;
@@ -220,137 +221,366 @@ namespace BMSBT.Controllers
         }
 
 
+        private const string ReadingExcelPreviewSessionKey = "ReadingExcelPreviewRows";
+
         public IActionResult UploadExcel()
         {
             return View();
         }
 
+        /// <summary>Legacy direct-upload URL → same as Preview.</summary>
         [HttpPost]
-        public IActionResult UploadExcelFile(IFormFile file)
+        [ValidateAntiForgeryToken]
+        public IActionResult UploadExcelFile(IFormFile file) => PreviewUploadExcel(file);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult PreviewUploadExcel(IFormFile file)
         {
             if (file == null || file.Length == 0)
             {
-                TempData["Message"] = "Please select a valid Excel file!";
-                return RedirectToAction("UploadExcel");
+                TempData["ErrorMessage"] = "Please select a valid Excel file (.xlsx / .xls).";
+                return View("UploadExcel");
             }
 
-            using (var stream = new MemoryStream())
+            var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+            if (ext is not (".xlsx" or ".xls"))
             {
-                file.CopyTo(stream);
-                using (var package = new ExcelPackage(stream))
-                {
-                    ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
-                    
-                    ExcelWorksheet worksheet = package.Workbook.Worksheets[0];
-                    int rowCount = worksheet.Dimension.Rows;
-
-                    List<ReadingSheet> readingList = new List<ReadingSheet>();
-                    List<string> duplicateRecords = new List<string>();
-
-                    // Get the username from session
-                    string? username = HttpContext.Session.GetString("UserName") ?? "UnknownUser";
-                    string uploadInfo = $"Uploaded By: {username} - {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
-
-
-
-                    // Get the current date and time
-                    string currentDateTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-
-
-
-                    for (int row = 2; row <= rowCount; row++) // Start from row 2 to skip headers
-                    {
-                        string? btno = worksheet.Cells[row, 1].Value?.ToString();
-                        string? month = worksheet.Cells[row, 2].Value?.ToString();
-                        string? year = worksheet.Cells[row, 3].Value?.ToString();
-                        // Gate on Present1 (col 5). Empty Net Meter cols (6–9) may be "-" — never Convert.ToInt32 those.
-                        int? present1 = int.TryParse(
-                            worksheet.Cells[row, 5].Text?.Trim(),
-                            NumberStyles.Integer,
-                            CultureInfo.InvariantCulture,
-                            out int present1Val)
-                            ? present1Val
-                            : (int?)null;
-
-                        if (!string.IsNullOrEmpty(btno) && !string.IsNullOrEmpty(year) &&
-                                !string.IsNullOrEmpty(month) && present1.HasValue)
-                        {
-
-
-                            // Check if record already exists in the database
-                            bool exists = _context.ReadingSheets.Any(r => r.Btno == btno && r.Year == year && r.Month == month);
-                            if (!exists)
-                            {
-                                // Column J (10): MDI Reading — only set when cell has a value
-                                decimal? mdiReading = null;
-                                var mdiCell = worksheet.Cells[row, 10];
-                                var mdiText = mdiCell.Text?.Trim();
-                                if (!string.IsNullOrEmpty(mdiText)
-                                    && decimal.TryParse(
-                                        mdiText,
-                                        NumberStyles.Any,
-                                        CultureInfo.InvariantCulture,
-                                        out var mdiParsed))
-                                {
-                                    mdiReading = mdiParsed;
-                                }
-                                else if (mdiCell.Value != null
-                                         && decimal.TryParse(
-                                             Convert.ToString(mdiCell.Value, CultureInfo.InvariantCulture),
-                                             NumberStyles.Any,
-                                             CultureInfo.InvariantCulture,
-                                             out mdiParsed))
-                                {
-                                    mdiReading = mdiParsed;
-                                }
-
-                                readingList.Add(new ReadingSheet
-                                {
-                                    Btno = worksheet.Cells[row, 1].Text,
-                                    Month = worksheet.Cells[row, 2].Text,
-                                    Year = worksheet.Cells[row, 3].Text,
-                                    Previous1 = int.TryParse(worksheet.Cells[row, 4].Text, out int p1) ? p1 : (int?)null,
-                                    Present1 = int.TryParse(worksheet.Cells[row, 5].Text, out int pr1) ? pr1 : (int?)null,
-                                    Previous2 = int.TryParse(worksheet.Cells[row, 6].Text, out int p2) ? p2 : (int?)null,
-                                    Present2 = int.TryParse(worksheet.Cells[row, 7].Text, out int pr2) ? pr2 : (int?)null,
-                                    Previous3 = int.TryParse(worksheet.Cells[row, 8].Text, out int p3) ? p3 : (int?)null,
-                                    Present3 = int.TryParse(worksheet.Cells[row, 9].Text, out int pr3) ? pr3 : (int?)null,
-                                    MDIReading = mdiReading,
-                                    CustomerNo = uploadInfo
-                                });
-                            }
-
-                            else
-                            {
-                                // Append duplicate info
-                                duplicateRecords.Add($"Btno: {btno}, Month: {month}, Year: {year}");
-                            }
-
-                        }
-                    }
-
-                    // Save only new records
-                    if (readingList.Count > 0)
-                    {
-                        _context.ReadingSheets.AddRange(readingList);
-                        _context.SaveChanges();
-                    }
-                    // Message to show user
-                    string message = $"Data uploaded successfully! {readingList.Count} new records added.";
-                    if (duplicateRecords.Count > 0)
-                    {
-                        message += $" {duplicateRecords.Count} records were not uploaded because they already exist.";
-                    }
-                    TempData["Message"] = message;
-
-                    //_context.ReadingSheets.AddRange(readingList);
-                    //_context.SaveChanges();
-                }
+                TempData["ErrorMessage"] = "Only Excel files (.xlsx, .xls) are allowed.";
+                return View("UploadExcel");
             }
 
+            try
+            {
+                ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
+                using var stream = new MemoryStream();
+                file.CopyTo(stream);
+                using var package = new ExcelPackage(stream);
 
-            //TempData["Message"] = "Data uploaded successfully!";
-            return RedirectToAction("UploadExcel");
+                if (package.Workbook.Worksheets.Count == 0)
+                {
+                    TempData["ErrorMessage"] = "The Excel file has no worksheets.";
+                    return View("UploadExcel");
+                }
+
+                var worksheet = package.Workbook.Worksheets[0];
+                if (worksheet.Dimension == null)
+                {
+                    TempData["ErrorMessage"] = "The Excel worksheet is empty.";
+                    return View("UploadExcel");
+                }
+
+                var preview = BuildReadingExcelPreview(worksheet, file.FileName);
+                HttpContext.Session.SetString(
+                    ReadingExcelPreviewSessionKey,
+                    JsonSerializer.Serialize(preview.Rows));
+
+                return View("UploadExcel", preview);
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = $"Preview failed: {ex.Message}";
+                return View("UploadExcel");
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult ConfirmUploadExcel()
+        {
+            var json = HttpContext.Session.GetString(ReadingExcelPreviewSessionKey);
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                TempData["ErrorMessage"] = "Preview expired. Please upload the file again and preview first.";
+                return View("UploadExcel");
+            }
+
+            List<ReadingExcelPreviewRow>? rows;
+            try
+            {
+                rows = JsonSerializer.Deserialize<List<ReadingExcelPreviewRow>>(json);
+            }
+            catch
+            {
+                TempData["ErrorMessage"] = "Could not read preview data. Please upload again.";
+                HttpContext.Session.Remove(ReadingExcelPreviewSessionKey);
+                return View("UploadExcel");
+            }
+
+            var readyRows = (rows ?? new List<ReadingExcelPreviewRow>())
+                .Where(r => string.Equals(r.Status, "Ready", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (readyRows.Count == 0)
+            {
+                TempData["ErrorMessage"] = "No rows are ready to upload. Fix Fail/Skip rows and preview again.";
+                HttpContext.Session.Remove(ReadingExcelPreviewSessionKey);
+                return View("UploadExcel");
+            }
+
+            string username = HttpContext.Session.GetString("UserName") ?? "UnknownUser";
+            string uploadInfo = $"Uploaded By: {username} - {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
+
+            var result = new ReadingExcelUploadResultViewModel();
+            var toInsert = new List<ReadingSheet>();
+
+            // Re-check DB for duplicates (trim-safe keys)
+            var months = readyRows
+                .Select(r => (r.Month ?? string.Empty).Trim())
+                .Where(m => m.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var years = readyRows
+                .Select(r => (r.Year ?? string.Empty).Trim())
+                .Where(y => y.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var existingKeys = LoadExistingReadingKeys(months, years);
+
+            foreach (var row in readyRows)
+            {
+                var btno = (row.Btno ?? string.Empty).Trim();
+                var month = (row.Month ?? string.Empty).Trim();
+                var year = (row.Year ?? string.Empty).Trim();
+                var key = BuildReadingKey(btno, month, year);
+
+                if (string.IsNullOrEmpty(btno) || string.IsNullOrEmpty(month) || string.IsNullOrEmpty(year) || !row.Present1.HasValue)
+                {
+                    result.Failed++;
+                    result.Messages.Add($"Row {row.ExcelRow}: missing required fields.");
+                    continue;
+                }
+
+                if (existingKeys.Contains(key))
+                {
+                    result.Skipped++;
+                    result.Messages.Add($"Row {row.ExcelRow}: already exists ({btno} {month} {year}).");
+                    continue;
+                }
+
+                toInsert.Add(new ReadingSheet
+                {
+                    Btno = btno,
+                    Month = month,
+                    Year = year,
+                    Previous1 = row.Previous1,
+                    Present1 = row.Present1,
+                    Previous2 = row.Previous2,
+                    Present2 = row.Present2,
+                    Previous3 = row.Previous3,
+                    Present3 = row.Present3,
+                    MDIReading = row.MdiReading,
+                    CustomerNo = uploadInfo,
+                    CreatedBy = username,
+                    CreatedOn = DateTime.Now
+                });
+
+                existingKeys.Add(key);
+            }
+
+            if (toInsert.Count > 0)
+            {
+                _context.ReadingSheets.AddRange(toInsert);
+                _context.SaveChanges();
+            }
+
+            result.Applied = toInsert.Count;
+            HttpContext.Session.Remove(ReadingExcelPreviewSessionKey);
+            ViewBag.UploadResult = result;
+
+            TempData["SuccessMessage"] =
+                $"Upload complete. Added: {result.Applied}, Skipped: {result.Skipped}, Failed: {result.Failed}.";
+
+            return View("UploadExcel");
+        }
+
+        // Source Excel column map (1-based):
+        // BT No=A(1), Month=U(21), Year=V(22),
+        // Prev1=K(11), Curr1=B(2), Prev2=M(13), Curr2=C(3),
+        // Prev3=O(15), Curr3=D(4), MDI=J(10)
+        private const int ColBtno = 1;       // A
+        private const int ColMonth = 21;     // U
+        private const int ColYear = 22;      // V
+        private const int ColPrevious1 = 11; // K
+        private const int ColPresent1 = 2;   // B
+        private const int ColPrevious2 = 13; // M
+        private const int ColPresent2 = 3;   // C
+        private const int ColPrevious3 = 15; // O
+        private const int ColPresent3 = 4;   // D
+        private const int ColMdi = 10;       // J
+
+        private ReadingExcelPreviewViewModel BuildReadingExcelPreview(ExcelWorksheet worksheet, string fileName)
+        {
+            var preview = new ReadingExcelPreviewViewModel { FileName = fileName };
+            int rowCount = worksheet.Dimension.Rows;
+            var parsed = new List<ReadingExcelPreviewRow>();
+
+            for (int row = 2; row <= rowCount; row++)
+            {
+                var btno = GetReadingCellText(worksheet, row, ColBtno);
+                var month = GetReadingCellText(worksheet, row, ColMonth);
+                var year = GetReadingCellText(worksheet, row, ColYear);
+
+                // Skip completely blank trailing rows
+                if (string.IsNullOrEmpty(btno)
+                    && string.IsNullOrEmpty(month)
+                    && string.IsNullOrEmpty(year)
+                    && string.IsNullOrWhiteSpace(worksheet.Cells[row, ColPresent1].Text))
+                {
+                    continue;
+                }
+
+                parsed.Add(new ReadingExcelPreviewRow
+                {
+                    ExcelRow = row,
+                    Btno = btno,
+                    Month = month,
+                    Year = year,
+                    Previous1 = TryParseIntCell(worksheet, row, ColPrevious1),
+                    Present1 = TryParseIntCell(worksheet, row, ColPresent1),
+                    Previous2 = TryParseIntCell(worksheet, row, ColPrevious2),
+                    Present2 = TryParseIntCell(worksheet, row, ColPresent2),
+                    Previous3 = TryParseIntCell(worksheet, row, ColPrevious3),
+                    Present3 = TryParseIntCell(worksheet, row, ColPresent3),
+                    MdiReading = TryParseDecimalCell(worksheet, row, ColMdi)
+                });
+            }
+
+            var months = parsed.Select(r => r.Month).Where(m => !string.IsNullOrEmpty(m)).Distinct().ToList();
+            var years = parsed.Select(r => r.Year).Where(y => !string.IsNullOrEmpty(y)).Distinct().ToList();
+            var existingKeys = LoadExistingReadingKeys(months!, years!);
+            var fileKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var item in parsed)
+            {
+                var btno = item.Btno ?? string.Empty;
+                var month = item.Month ?? string.Empty;
+                var year = item.Year ?? string.Empty;
+
+                if (string.IsNullOrEmpty(btno) || string.IsNullOrEmpty(month) || string.IsNullOrEmpty(year))
+                {
+                    item.Status = "Fail";
+                    item.Message = "BT No, Billing Month and Billing Year are required.";
+                }
+                else if (!item.Present1.HasValue)
+                {
+                    item.Status = "Fail";
+                    item.Message = "Current Reading 1 (Excel column B) is required and must be a number.";
+                }
+                else
+                {
+                    var key = BuildReadingKey(btno, month, year);
+                    if (!fileKeys.Add(key))
+                    {
+                        item.Status = "Skip";
+                        item.Message = "Duplicate row in this Excel file.";
+                    }
+                    else if (existingKeys.Contains(key))
+                    {
+                        item.Status = "Skip";
+                        item.Message = "Reading already exists in database.";
+                    }
+                    else
+                    {
+                        item.Status = "Ready";
+                        item.Message = "Ready to upload.";
+                    }
+                }
+
+                preview.Rows.Add(item);
+            }
+
+            preview.TotalRows = preview.Rows.Count;
+            preview.ReadyCount = preview.Rows.Count(r => r.Status == "Ready");
+            preview.SkipCount = preview.Rows.Count(r => r.Status == "Skip");
+            preview.FailCount = preview.Rows.Count(r => r.Status == "Fail");
+
+            if (preview.TotalRows == 0)
+                preview.Messages.Add("No data rows found. Ensure row 1 is the header and data starts from row 2.");
+
+            return preview;
+        }
+
+        /// <summary>
+        /// Loads existing ReadingSheet keys for the given months/years.
+        /// Keys use trimmed BTNo|Month|Year (case-insensitive).
+        /// </summary>
+        private HashSet<string> LoadExistingReadingKeys(List<string> months, List<string> years)
+        {
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (months == null || months.Count == 0 || years == null || years.Count == 0)
+                return keys;
+
+            var rows = _context.ReadingSheets
+                .Where(r => r.Month != null && r.Year != null
+                            && months.Contains(r.Month) && years.Contains(r.Year))
+                .Select(r => new { r.Btno, r.Month, r.Year })
+                .ToList();
+
+            foreach (var r in rows)
+                keys.Add(BuildReadingKey(r.Btno, r.Month, r.Year));
+
+            return keys;
+        }
+
+        private static string BuildReadingKey(string? btno, string? month, string? year)
+            => $"{(btno ?? string.Empty).Trim()}|{(month ?? string.Empty).Trim()}|{(year ?? string.Empty).Trim()}";
+
+        private static string GetReadingCellText(ExcelWorksheet worksheet, int row, int col)
+        {
+            var text = worksheet.Cells[row, col].Text?.Trim();
+            if (!string.IsNullOrEmpty(text) && text != "-")
+                return text;
+
+            var val = worksheet.Cells[row, col].Value;
+            if (val == null)
+                return string.Empty;
+
+            var s = Convert.ToString(val, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+            return s == "-" ? string.Empty : s;
+        }
+
+        private static int? TryParseIntCell(ExcelWorksheet worksheet, int row, int col)
+        {
+            var text = GetReadingCellText(worksheet, row, col);
+            if (string.IsNullOrEmpty(text))
+                return null;
+
+            if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
+                return n;
+
+            // Excel may store 1234.0
+            if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)
+                && Math.Abs(d - Math.Round(d)) < 0.0001)
+            {
+                return (int)Math.Round(d);
+            }
+
+            return null;
+        }
+
+        private static decimal? TryParseDecimalCell(ExcelWorksheet worksheet, int row, int col)
+        {
+            var cell = worksheet.Cells[row, col];
+            var text = cell.Text?.Trim();
+            if (!string.IsNullOrEmpty(text) && text != "-"
+                && decimal.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var fromText))
+            {
+                return fromText;
+            }
+
+            if (cell.Value != null
+                && decimal.TryParse(
+                    Convert.ToString(cell.Value, CultureInfo.InvariantCulture),
+                    NumberStyles.Any,
+                    CultureInfo.InvariantCulture,
+                    out var fromVal))
+            {
+                return fromVal;
+            }
+
+            return null;
         }
 
 

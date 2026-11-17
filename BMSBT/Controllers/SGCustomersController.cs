@@ -185,8 +185,12 @@ namespace BMSBT.Controllers
             IPagedList<CustomersDetail> pagedCustomers =
                 new StaticPagedList<CustomersDetail>(Array.Empty<CustomersDetail>(), 1, GenerateBillPageSize, 0);
 
-            bool hasBtNoSearch = !string.IsNullOrWhiteSpace(btNoSearch);
-            bool hasProjectFilter = !string.IsNullOrWhiteSpace(selectedProject);
+            btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
+            selectedProject = string.IsNullOrWhiteSpace(selectedProject) ? null : selectedProject.Trim();
+            selectedBlock = string.IsNullOrWhiteSpace(selectedBlock) ? null : selectedBlock.Trim();
+
+            bool hasBtNoSearch = !string.IsNullOrEmpty(btNoSearch);
+            bool hasProjectFilter = !string.IsNullOrEmpty(selectedProject);
             bool canApplyStatusFilter = !string.IsNullOrWhiteSpace(billingMonth)
                                         && !string.IsNullOrWhiteSpace(billingYear);
 
@@ -197,20 +201,20 @@ namespace BMSBT.Controllers
 
                 if (hasProjectFilter)
                 {
-                    var trimProject = selectedProject.Trim();
+                    var trimProject = selectedProject!;
                     query = query.Where(c => c.Project != null && c.Project.Trim() == trimProject);
                 }
 
-                if (!string.IsNullOrWhiteSpace(selectedBlock))
+                if (!string.IsNullOrEmpty(selectedBlock))
                 {
-                    var trimBlock = selectedBlock.Trim();
+                    var trimBlock = selectedBlock!;
                     query = query.Where(c => c.Block != null && c.Block.Trim() == trimBlock);
                 }
 
                 if (hasBtNoSearch)
                 {
-                    var term = btNoSearch.Trim();
-                    query = query.Where(c => c.Btno != null && c.Btno.Contains(term));
+                    var term = btNoSearch!;
+                    query = query.Where(c => c.Btno != null && c.Btno.Trim().Contains(term));
                 }
 
                 // Generation status: comparison bills + Net Meter bills for operator month/year

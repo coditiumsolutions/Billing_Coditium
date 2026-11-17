@@ -289,6 +289,17 @@
             loadBlocks($(this).val(), false);
         });
 
+        $('#generateBillFilterForm').on('submit', function () {
+            var $bt = $('#btNoSearch');
+            if ($bt.length) {
+                $bt.val($.trim($bt.val() || ''));
+            }
+        });
+
+        $('#btNoSearch').on('blur', function () {
+            $(this).val($.trim($(this).val() || ''));
+        });
+
         $('#selectAllCustomers').on('change', function () {
             $('.customer-checkbox').prop('checked', this.checked);
         });

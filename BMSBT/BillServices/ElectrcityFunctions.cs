@@ -186,9 +186,13 @@ namespace BMSBT.BillServices
             }
 
 
-            // amount1 = Round(units × Rate1)  // GST-inclusive gross (use full Rate1, e.g. 60.00)
+            // Rate used for EnergyCoast / GST (saved on bill as UnitRate)
+            decimal unitRate = tariff.Rate1 ?? 0m;
+
+            // EnergyCoast (gross, GST-inclusive) = Units × Rate
+            // Example: 320 × 54.5 = 17440
             int amount1 = (int)Math.Round(
-                Convert.ToDouble(unitDifference1) * Convert.ToDouble(tariff.Rate1 ?? 0),
+                Convert.ToDouble(unitDifference1) * Convert.ToDouble(unitRate),
                 0,
                 MidpointRounding.AwayFromZero);
 
@@ -205,34 +209,44 @@ namespace BMSBT.BillServices
                 amount1 = 600;
             }
 
-            // FPA LOGIC: active FpaCharges → val1..val4 per period, sum into TotalFPA
-            // Only when bill.TotalUnit > 50; otherwise FPA for that period = 0
+            // FPA LOGIC: pick FpaCharges by current BillingMonth + BillingYear
+            // If no matching BillingMonth/BillingYear → FPA = 0
+            // Else use that row's FPARate; units from that row's FpaMonth/FpaYear
+            // Only when bill.TotalUnit > 50; otherwise FPA = 0
             // val1 = Round(TotalUnits * FPARate, 0)
             // val2 = Round(val1 * 1.5 / 100, 0)
             // val3 = Round((val1 + val2) * 18 / 100, 0)
             // val4 (FPA) = val1 + val2 + val3
             double TotalFPACHAR = 0;
-            var activeFpaCharges = dbContext.FpaCharges
+            var billingMonthKey = (currentBillingMonth ?? string.Empty).Trim();
+            var billingYearKey = (currentBillingYear ?? string.Empty).Trim();
+
+            var fpaCandidates = dbContext.FpaCharges
                 .Where(f => f.Status == true
-                            && f.FpaMonth != null
-                            && f.FpaMonth != ""
-                            && f.FpaYear != null
-                            && f.FpaYear != ""
+                            && f.BillingMonth != null
+                            && f.BillingMonth != ""
+                            && f.BillingYear != null
+                            && f.BillingYear != ""
                             && f.FpaRate != null)
-                .Select(f => new { f.FpaMonth, f.FpaYear, f.FpaRate })
+                .Select(f => new { f.BillingMonth, f.BillingYear, f.FpaMonth, f.FpaYear, f.FpaRate })
                 .ToList();
 
-            // Load this BTNo's bills once (SQL-filtered), then match FPA months in memory
-            var fpaBillUnitsByPeriod = LoadBillUnitsByPeriodForFpa(customer.Btno, isNetMeter);
+            var fpaSetup = fpaCandidates.FirstOrDefault(f =>
+                string.Equals(f.BillingMonth!.Trim(), billingMonthKey, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(f.BillingYear!.Trim(), billingYearKey, StringComparison.OrdinalIgnoreCase));
 
-            foreach (var fpaSetup in activeFpaCharges)
+            if (fpaSetup != null)
             {
-                var fpaMonth = fpaSetup.FpaMonth!.Trim();
-                var fpaYear = fpaSetup.FpaYear!.Trim();
+                var fpaMonth = (fpaSetup.FpaMonth ?? string.Empty).Trim();
+                var fpaYear = (fpaSetup.FpaYear ?? string.Empty).Trim();
                 var fpaRate = Convert.ToDouble(fpaSetup.FpaRate);
                 var periodKey = $"{fpaMonth}|{fpaYear}";
 
-                if (!fpaBillUnitsByPeriod.TryGetValue(periodKey, out var fpaBillUnits))
+                var fpaBillUnitsByPeriod = LoadBillUnitsByPeriodForFpa(customer.Btno, isNetMeter);
+
+                if (string.IsNullOrEmpty(fpaMonth)
+                    || string.IsNullOrEmpty(fpaYear)
+                    || !fpaBillUnitsByPeriod.TryGetValue(periodKey, out var fpaBillUnits))
                 {
                     return SetGenerationFailure(customer,
                         $"Bill for FPA not found for: {fpaMonth} {fpaYear}",
@@ -240,16 +254,13 @@ namespace BMSBT.BillServices
                 }
 
                 double totalUnits = Convert.ToDouble(fpaBillUnits);
-                double val4 = 0;
                 if (totalUnits > 50)
                 {
                     double val1 = Math.Round(totalUnits * fpaRate, 0);
                     double val2 = Math.Round(val1 * 1.5 / 100, 0);
                     double val3 = Math.Round((val1 + val2) * 18 / 100, 0);
-                    val4 = val1 + val2 + val3;
+                    TotalFPACHAR = val1 + val2 + val3;
                 }
-
-                TotalFPACHAR += val4;
             }
 
             //******************* FPA END HERE *****************// 
@@ -273,12 +284,17 @@ namespace BMSBT.BillServices
                     MidpointRounding.AwayFromZero);
             }
 
-            //GST & ENERGY COAST — Lotus Round (AwayFromZero)
-            // Calculate before FurtherTax so base can use EnergyCost
-            var gst = GetTaxAmount("GST", customer.PlotType);
-            double grossAmount = Convert.ToDouble(amount1);
-            double calcgst = Math.Round(grossAmount - (grossAmount / 1.18), 0, MidpointRounding.AwayFromZero);
-            double EnergyCoast = grossAmount - calcgst;
+            // GST & ENERGY COAST — 18% inclusive GST (Lotus Round / AwayFromZero)
+            // EnergyCoast = Units * Rate                         (amount1 / gross)
+            // calcGst     = ROUND(EnergyCoast - (EnergyCoast / 1.18))
+            // EnergyCoast = EnergyCoast - calcGst                (ex-GST)
+            // GST         = calcGst
+            // Example: 320*54.5=17440 → GST=2660 → EnergyCoast=14780
+            var gst = GetTaxAmount("GST", customer.PlotType); // loaded for config; split uses hard-coded 1.18
+            double EnergyCoast = Convert.ToDouble(amount1);
+            double calcGst = Math.Round(EnergyCoast - (EnergyCoast / 1.18), 0, MidpointRounding.AwayFromZero);
+            EnergyCoast = EnergyCoast - calcGst;
+            double calcgst = calcGst; // keep existing downstream variable name
 
             // FURTHERTAX — only when CustomersDetail.FurtherTax = Yes AND TariffName = Commercial
             // amountFurtherTax = EnergyCost
@@ -477,6 +493,7 @@ namespace BMSBT.BillServices
                     Difference1 = unitDifference1,
 
                     TotalUnit = TotalUNits,
+                    UnitRate = unitRate,
                     BillAmount = Convert.ToDecimal(billAmount),
                     Arrears = Convert.ToDecimal(arrears),
 

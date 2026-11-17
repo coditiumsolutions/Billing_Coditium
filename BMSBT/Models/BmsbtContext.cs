@@ -552,6 +552,15 @@ public partial class BmsbtContext : DbContext
                 .HasColumnName("FPARate")
                 .HasColumnType("decimal(18, 4)");
             entity.Property(e => e.Status);
+            entity.Property(e => e.BillingMonth)
+                .HasColumnName("BillingMonth")
+                .HasMaxLength(50);
+            entity.Property(e => e.BillingYear)
+                .HasColumnName("BillingYear")
+                .HasMaxLength(50);
+            entity.Property(e => e.FpaText)
+                .HasColumnName("FPAText")
+                .HasMaxLength(500);
         });
 
         modelBuilder.Entity<ReadingSheet>(entity =>

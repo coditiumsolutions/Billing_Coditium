@@ -1,74 +1,240 @@
-﻿
+﻿@model BMSBT.ViewModels.ReadingExcelPreviewViewModel?
 @{
     ViewData["Title"] = "Upload Excel";
     Layout = "~/Views/Shared/_LayoutReadingSheet.cshtml";
+    var result = ViewBag.UploadResult as BMSBT.ViewModels.ReadingExcelUploadResultViewModel;
+    var preview = Model;
 }
 
-<h3>Upload Excel File</h3>
-
-@if (TempData["Message"] != null)
-{
-    <div class="alert alert-info">@TempData["Message"]</div>
-}
 <style>
-    .form-group input[type="file"] {
-        width: 250px; /* Adjust width as needed */
-        padding: 5px;
-        font-size: 14px;
+    .import-card {
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,.08);
     }
-
-    button.btn-primary {
-        padding: 5px 15px;
-        font-size: 14px;
+    .import-card .card-header {
+        background: #101f63;
+        color: #fff;
+        font-weight: 400;
     }
-
+    .btn-theme {
+        background-color: #101f63;
+        border-color: #101f63;
+        color: #fff;
+    }
+    .btn-theme:hover {
+        background-color: #1a2f8a;
+        border-color: #1a2f8a;
+        color: #fff;
+    }
+    .preview-table th, .preview-table td {
+        font-size: 0.8rem;
+        font-weight: 400;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+    .status-ready { color: #1b7a3d; font-weight: 600; }
+    .status-skip { color: #9a6b00; font-weight: 600; }
+    .status-fail { color: #b00020; font-weight: 600; }
+    .preview-wrap {
+        max-height: 480px;
+        overflow: auto;
+        border: 1px solid #dee2e6;
+    }
+    .format-note code {
+        font-size: 0.78rem;
+    }
 </style>
 
-<form asp-controller="Reading" asp-action="UploadExcelFile" method="post" enctype="multipart/form-data">
-    <div class="form-group">
-        <input type="file" name="file" class="form-control" required />
+<div class="import-card card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-file-excel mr-1"></i> Upload Reading Excel</h5>
     </div>
-    
-    <button type="submit" class="btn btn-primary">Upload</button>
-</form>
+    <div class="card-body">
+        @if (TempData["SuccessMessage"] is string ok)
+        {
+            <div class="alert alert-success">@ok</div>
+        }
+        @if (TempData["ErrorMessage"] is string err)
+        {
+            <div class="alert alert-danger">@err</div>
+        }
+        @if (TempData["Message"] is string legacyMsg)
+        {
+            <div class="alert alert-info">@legacyMsg</div>
+        }
 
-<!-- Displaying Excel Format -->
-<h4>Recomended Excel Format:</h4>
-<table class="table table-bordered excel-format">
-    <thead>
-        <!-- Excel Column Names -->
-        <tr class="excel-columns">
-            <th>A</th>
-            <th>B</th>
-            <th>C</th>
-            <th>D</th>
-            <th>E</th>
-            <th>F</th>
-            <th>G</th>
-            <th>H</th>
-            <th>I</th>
-            <th>J</th>
-        </tr>
-        <!-- Column Headers -->
-        <tr>
-            <td>BT No</td>
-            <td>Billing Month</td>
-            <td>Billing Year</td>
-            <td>Previous Reading 1</td>
-            <td>Current Reading 1</td>
-            <td>Previous Reading 2</td>
-            <td>Current Reading 2</td>
-            <td>Previous Reading 3</td>
-            <td>Current Reading 3</td>
-            <td>MDI Reading</td>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td colspan="10" class="text-center">[Your Data Will Be Here]</td>
-        </tr>
-    </tbody>
-</table>
+        <p class="mb-2 text-muted">
+            Select your Excel file and click <strong>Preview Data</strong> first.
+            Review the rows, then click <strong>Confirm &amp; Upload</strong> only if everything looks correct.
+        </p>
 
+        <div class="format-note alert alert-light border mb-3 py-2">
+            Column mapping from your Excel file (row 1 = header, data from row 2):
+            <code>A → BT No</code>,
+            <code>U → Billing Month</code>,
+            <code>V → Billing Year</code>,
+            <code>K → Previous Reading 1</code>,
+            <code>B → Current Reading 1</code> (required),
+            <code>M → Previous Reading 2</code>,
+            <code>C → Current Reading 2</code>,
+            <code>O → Previous Reading 3</code>,
+            <code>D → Current Reading 3</code>,
+            <code>J → MDI Reading</code>
+        </div>
 
+        <form asp-action="PreviewUploadExcel" method="post" enctype="multipart/form-data" class="mb-3">
+            @Html.AntiForgeryToken()
+            <div class="form-row align-items-end">
+                <div class="form-group col-md-8 mb-2 mb-md-0">
+                    <label for="file">Excel file (.xlsx)</label>
+                    <input type="file" id="file" name="file" class="form-control-file" accept=".xlsx,.xls" required />
+                </div>
+                <div class="form-group col-md-4 mb-0">
+                    <button type="submit" class="btn btn-theme">
+                        <i class="fas fa-eye mr-1"></i> Preview Data
+                    </button>
+                </div>
+            </div>
+        </form>
 
+        @if (result != null)
+        {
+            <div class="alert alert-info mb-0">
+                Added: <strong>@result.Applied</strong> ·
+                Skipped: <strong>@result.Skipped</strong> ·
+                Failed: <strong>@result.Failed</strong>
+            </div>
+            @if (result.Messages.Count > 0)
+            {
+                <ul class="small mt-2 mb-0">
+                    @foreach (var msg in result.Messages.Take(40))
+                    {
+                        <li>@msg</li>
+                    }
+                    @if (result.Messages.Count > 40)
+                    {
+                        <li>…and @(result.Messages.Count - 40) more</li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+</div>
+
+@if (preview != null && preview.Rows.Count > 0)
+{
+    <div class="import-card card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+            <span>Preview — @preview.FileName</span>
+            <span class="small">
+                Total: @preview.TotalRows ·
+                <span class="status-ready">Ready: @preview.ReadyCount</span> ·
+                <span class="status-skip">Skip: @preview.SkipCount</span> ·
+                <span class="status-fail">Fail: @preview.FailCount</span>
+            </span>
+        </div>
+        <div class="card-body">
+            @if (preview.Messages.Count > 0)
+            {
+                <div class="alert alert-warning">
+                    @foreach (var msg in preview.Messages)
+                    {
+                        <div>@msg</div>
+                    }
+                </div>
+            }
+
+            @if (preview.ReadyCount > 0)
+            {
+                <form asp-action="ConfirmUploadExcel" method="post" class="mb-3"
+                      onsubmit="return confirm('Upload @preview.ReadyCount ready reading(s) to the database?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check mr-1"></i> Confirm &amp; Upload Readings (@preview.ReadyCount)
+                    </button>
+                    <a asp-action="UploadExcel" class="btn btn-outline-secondary ml-2">Cancel</a>
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-warning">
+                    No rows are ready to upload. Fix Fail/Skip issues in the Excel file and preview again.
+                </div>
+            }
+
+            <div class="preview-wrap">
+                <table class="table table-sm table-striped table-bordered mb-0 preview-table">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Excel Row</th>
+                            <th>Status</th>
+                            <th>BT No</th>
+                            <th>Month</th>
+                            <th>Year</th>
+                            <th>Prev 1</th>
+                            <th>Curr 1</th>
+                            <th>Prev 2</th>
+                            <th>Curr 2</th>
+                            <th>Prev 3</th>
+                            <th>Curr 3</th>
+                            <th>MDI</th>
+                            <th>Message</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in preview.Rows)
+                        {
+                            var statusClass = r.Status == "Ready" ? "status-ready"
+                                : r.Status == "Skip" ? "status-skip" : "status-fail";
+                            <tr>
+                                <td>@r.ExcelRow</td>
+                                <td class="@statusClass">@r.Status</td>
+                                <td>@r.Btno</td>
+                                <td>@r.Month</td>
+                                <td>@r.Year</td>
+                                <td>@r.Previous1</td>
+                                <td>@r.Present1</td>
+                                <td>@r.Previous2</td>
+                                <td>@r.Present2</td>
+                                <td>@r.Previous3</td>
+                                <td>@r.Present3</td>
+                                <td>@r.MdiReading</td>
+                                <td>@r.Message</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="import-card card mb-3">
+        <div class="card-header">Recommended Excel Format — Column Mapping</div>
+        <div class="card-body p-0">
+            <table class="table table-bordered mb-0 preview-table">
+                <thead class="thead-light">
+                    <tr>
+                        <th>Field</th>
+                        <th>Excel Column</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>BT No</td><td><strong>A</strong></td></tr>
+                    <tr><td>Billing Month</td><td><strong>U</strong></td></tr>
+                    <tr><td>Billing Year</td><td><strong>V</strong></td></tr>
+                    <tr><td>Previous Reading 1</td><td><strong>K</strong></td></tr>
+                    <tr><td>Current Reading 1</td><td><strong>B</strong></td></tr>
+                    <tr><td>Previous Reading 2</td><td><strong>M</strong></td></tr>
+                    <tr><td>Current Reading 2</td><td><strong>C</strong></td></tr>
+                    <tr><td>Previous Reading 3</td><td><strong>O</strong></td></tr>
+                    <tr><td>Current Reading 3</td><td><strong>D</strong></td></tr>
+                    <tr><td>MDI Reading</td><td><strong>J</strong></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

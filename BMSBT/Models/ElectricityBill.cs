@@ -73,6 +73,9 @@ public partial class ElectricityBill
 
     public decimal? TotalUnit { get; set; }
 
+    /// <summary>Tariff unit rate used with TotalUnit to calculate EnergyCoast.</summary>
+    public decimal? UnitRate { get; set; }
+
     public decimal? Opc { get; set; }
 
     public decimal? Gst { get; set; }

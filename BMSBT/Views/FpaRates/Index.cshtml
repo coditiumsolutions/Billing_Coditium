@@ -1,0 +1,113 @@
+@model IEnumerable<BMSBT.Models.FpaCharge>
+@{
+    ViewData["Title"] = "FPA Rates";
+    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
+    var rows = Model ?? Enumerable.Empty<BMSBT.Models.FpaCharge>();
+}
+
+<style>
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+    }
+    .btn-theme:hover, .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+        text-decoration: none;
+    }
+    .btn-outline-theme {
+        background: #fff;
+        border: 1px solid #00203F;
+        color: #00203F;
+        padding: 0.2rem 0.55rem;
+        font-size: 0.8rem;
+    }
+    .btn-outline-theme:hover {
+        background: #00203F;
+        color: #fff;
+        text-decoration: none;
+    }
+</style>
+
+@if (TempData["SuccessMessage"] is string ok)
+{
+    <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+        @ok
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+}
+@if (TempData["ErrorMessage"] is string err)
+{
+    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+        @err
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <span class="fw-bold text-primary">FPA Rates</span>
+        <span class="text-muted">| @rows.Count() record(s)</span>
+    </div>
+    <a asp-action="Create" class="btn btn-theme" style="min-width:120px">
+        <i class="fas fa-plus mr-1"></i> Add FPA Rate
+    </a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-bordered table-striped mb-0">
+        <thead class="thead-light">
+            <tr>
+                <th>Billing Month</th>
+                <th>Billing Year</th>
+                <th>FPA Month</th>
+                <th>FPA Year</th>
+                <th>FPA Rate</th>
+                <th>FPA Text</th>
+                <th>Status</th>
+                <th style="width:160px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (rows.Any())
+            {
+                foreach (var r in rows)
+                {
+                    <tr>
+                        <td>@(r.BillingMonth?.Trim())</td>
+                        <td>@(r.BillingYear?.Trim())</td>
+                        <td>@(r.FpaMonth?.Trim())</td>
+                        <td>@(r.FpaYear?.Trim())</td>
+                        <td>@(r.FpaRate?.ToString("0.####"))</td>
+                        <td>@(r.FpaText)</td>
+                        <td>
+                            @if (r.Status == true)
+                            {
+                                <span class="badge badge-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-secondary">Inactive</span>
+                            }
+                        </td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@r.Id" class="btn btn-outline-theme btn-sm">View</a>
+                            <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-outline-theme btn-sm">Edit</a>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">No FPA Rates found. Click Add FPA Rate to create one.</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

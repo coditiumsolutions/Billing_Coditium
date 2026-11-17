@@ -977,6 +977,8 @@ namespace BMSBT.Controllers
             }
 
             ViewBag.BackListAction = "AllBills";
+            ViewBag.BillSource = "ElectricityBills";
+            ViewBag.CanCancelBill = CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus);
             return View("PrintView", bill);
         }
 
@@ -991,7 +993,245 @@ namespace BMSBT.Controllers
             }
 
             ViewBag.BackListAction = "AllBillsComparison";
+            ViewBag.BillSource = "EBill_Comparison";
+            ViewBag.CanCancelBill = CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus);
             return View("PrintView", bill);
+        }
+
+        /// <summary>
+        /// Print one electricity bill PDF via ElectricitySingleBill API (BTNo + Month + Year).
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> PrintBillPdf(int id, string? billSource = null)
+        {
+            try
+            {
+                var bill = ResolveElectricityBillForActions(id, billSource);
+                if (bill == null)
+                    return NotFound("Bill not found.");
+
+                var btNo = (bill.Btno ?? string.Empty).Trim();
+                var month = (bill.BillingMonth ?? string.Empty).Trim();
+                var year = (bill.BillingYear ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(btNo) || string.IsNullOrWhiteSpace(month) || string.IsNullOrWhiteSpace(year))
+                    return BadRequest("BTNo, BillingMonth and BillingYear are required to print.");
+
+                return await FetchElectricitySingleBillPdfAsync(month, year, btNo);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// RDLC single-bill PDF via ElectricityBill GetSingleEBill API.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> PrintBillRdlc(int id, string? billSource = null)
+        {
+            try
+            {
+                var bill = ResolveElectricityBillForActions(id, billSource);
+                if (bill == null)
+                    return NotFound("Bill not found.");
+
+                var btNo = (bill.Btno ?? string.Empty).Trim();
+                var month = (bill.BillingMonth ?? string.Empty).Trim();
+                var year = (bill.BillingYear ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(btNo) || string.IsNullOrWhiteSpace(month) || string.IsNullOrWhiteSpace(year))
+                    return BadRequest("BTNo, BillingMonth and BillingYear are required to print RDLC.");
+
+                return await FetchElectricitySingleBillRdlcPdfAsync(month, year, btNo);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Cancel unpaid electricity bill: set PaymentStatus = Cancelled on live and comparison rows.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelBill(int id, string? reason, string? billSource = null)
+        {
+            var source = NormalizeElectricityBillSource(billSource);
+            var redirectAction = source == "EBill_Comparison" ? nameof(PrintViewComparison) : nameof(PrintView);
+
+            ElectricityBill? mapped = ResolveElectricityBillForActions(id, source);
+            if (mapped == null)
+                return NotFound();
+
+            var cancelReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            if (string.IsNullOrWhiteSpace(cancelReason))
+            {
+                TempData["ErrorMessage"] = "Please enter a reason before cancelling the bill.";
+                return RedirectToAction(redirectAction, new { id });
+            }
+
+            if (cancelReason.Length > 500)
+                cancelReason = cancelReason[..500];
+
+            if (!CustomersMaintenanceController.IsCancellablePaymentStatus(mapped.PaymentStatus))
+            {
+                TempData["ErrorMessage"] =
+                    $"Only unpaid bills can be cancelled. Current status: {mapped.PaymentStatus ?? "(empty)"}.";
+                return RedirectToAction(redirectAction, new { id });
+            }
+
+            var user = HttpContext.Session.GetString("UserName")
+                       ?? HttpContext.Session.GetString("Username")
+                       ?? "System";
+            var historyLine =
+                $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Cancelled by {user} | Reason: {cancelReason}";
+
+            var bt = (mapped.Btno ?? string.Empty).Trim();
+            var month = (mapped.BillingMonth ?? string.Empty).Trim();
+            var year = (mapped.BillingYear ?? string.Empty).Trim();
+
+            // Prefer exact Uid on the opened table; also sync the paired live/comparison row by BT+Month+Year.
+            if (source == "EBill_Comparison")
+            {
+                var comparison = await _dbContext.EBillComparisons.FirstOrDefaultAsync(b => b.Uid == id);
+                if (comparison != null)
+                {
+                    comparison.PaymentStatus = "Cancelled";
+                    comparison.History = string.IsNullOrWhiteSpace(comparison.History)
+                        ? historyLine
+                        : comparison.History.TrimEnd() + Environment.NewLine + historyLine;
+                    comparison.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
+                }
+            }
+            else
+            {
+                var live = await _dbContext.ElectricityBills.FirstOrDefaultAsync(b => b.Uid == id);
+                if (live != null)
+                {
+                    live.PaymentStatus = "Cancelled";
+                    live.History = string.IsNullOrWhiteSpace(live.History)
+                        ? historyLine
+                        : live.History.TrimEnd() + Environment.NewLine + historyLine;
+                    live.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(bt) && !string.IsNullOrWhiteSpace(month) && !string.IsNullOrWhiteSpace(year))
+            {
+                var liveMatch = await _dbContext.ElectricityBills
+                    .Where(b => b.Btno == bt && b.BillingMonth == month && b.BillingYear == year)
+                    .OrderByDescending(b => b.Uid)
+                    .FirstOrDefaultAsync();
+                if (liveMatch != null
+                    && CustomersMaintenanceController.IsCancellablePaymentStatus(liveMatch.PaymentStatus))
+                {
+                    liveMatch.PaymentStatus = "Cancelled";
+                    liveMatch.History = string.IsNullOrWhiteSpace(liveMatch.History)
+                        ? historyLine
+                        : liveMatch.History.TrimEnd() + Environment.NewLine + historyLine;
+                    liveMatch.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
+                }
+
+                var comparisonMatch = await _dbContext.EBillComparisons
+                    .Where(b => b.Btno == bt && b.BillingMonth == month && b.BillingYear == year)
+                    .OrderByDescending(b => b.Uid)
+                    .FirstOrDefaultAsync();
+                if (comparisonMatch != null
+                    && CustomersMaintenanceController.IsCancellablePaymentStatus(comparisonMatch.PaymentStatus))
+                {
+                    comparisonMatch.PaymentStatus = "Cancelled";
+                    comparisonMatch.History = string.IsNullOrWhiteSpace(comparisonMatch.History)
+                        ? historyLine
+                        : comparisonMatch.History.TrimEnd() + Environment.NewLine + historyLine;
+                    comparisonMatch.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
+                }
+            }
+
+            await _dbContext.SaveChangesAsync();
+
+            TempData["SuccessMessage"] =
+                $"Bill {bt} ({month} {year}) cancelled successfully.";
+            return RedirectToAction(redirectAction, new { id });
+        }
+
+        private ElectricityBill? ResolveElectricityBillForActions(int id, string? billSource)
+        {
+            var source = NormalizeElectricityBillSource(billSource);
+            return LoadBillForPrintView(id, source);
+        }
+
+        private static string NormalizeElectricityBillSource(string? billSource)
+        {
+            if (string.Equals(billSource?.Trim(), "EBill_Comparison", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(billSource?.Trim(), "Comparison", StringComparison.OrdinalIgnoreCase))
+            {
+                return "EBill_Comparison";
+            }
+
+            return "ElectricityBills";
+        }
+
+        private async Task<IActionResult> FetchElectricitySingleBillPdfAsync(string month, string year, string btNo)
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(120);
+            client.DefaultRequestHeaders.Accept.Clear();
+            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
+
+            var url =
+                "http://172.20.228.2:81/api/ElectricitySingleBill/GetEBill" +
+                $"?BillingMonths={Uri.EscapeDataString(month)}" +
+                $"&BillingYears={Uri.EscapeDataString(year)}" +
+                $"&BTNo={Uri.EscapeDataString(btNo)}";
+
+            var response = await client.GetAsync(url);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                return StatusCode((int)response.StatusCode, $"API Error: {errorContent}");
+            }
+
+            var pdfData = await response.Content.ReadAsByteArrayAsync();
+            if (pdfData == null || pdfData.Length == 0)
+                return BadRequest("Received empty PDF data.");
+
+            Response.Headers["Content-Disposition"] =
+                $"attachment; filename=ElectricityBill_{btNo}.pdf";
+            return File(pdfData, "application/pdf");
+        }
+
+        private async Task<IActionResult> FetchElectricitySingleBillRdlcPdfAsync(string month, string year, string btNo)
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(120);
+            client.DefaultRequestHeaders.Accept.Clear();
+            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/pdf"));
+
+            var url =
+                "http://172.20.228.2:88/api/ElectricityBill/GetSingleEBill" +
+                $"?BTNo={Uri.EscapeDataString(btNo)}" +
+                $"&BillingMonth={Uri.EscapeDataString(month)}" +
+                $"&BillingYear={Uri.EscapeDataString(year)}";
+
+            var response = await client.GetAsync(url);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                return StatusCode(
+                    (int)response.StatusCode,
+                    string.IsNullOrWhiteSpace(errorContent)
+                        ? $"RDLC API error ({(int)response.StatusCode})."
+                        : $"RDLC API error: {errorContent}");
+            }
+
+            var pdfData = await response.Content.ReadAsByteArrayAsync();
+            if (pdfData == null || pdfData.Length == 0)
+                return BadRequest("Received empty RDLC PDF data.");
+
+            Response.Headers["Content-Disposition"] =
+                $"attachment; filename=ElectricityBill_RDLC_{btNo}.pdf";
+            return File(pdfData, "application/pdf");
         }
 
         private ElectricityBill? LoadBillForPrintView(int id, string tableName)
@@ -1037,6 +1277,7 @@ SELECT
     b.CurrentSolarReading,
     b.DifferenceSolar,
     CAST(b.TotalUnit AS decimal(18,2)) AS TotalUnit,
+    CAST(b.UnitRate AS decimal(18,4)) AS UnitRate,
     CAST(b.OPC AS decimal(18,2)) AS Opc,
     CAST(b.GST AS decimal(18,2)) AS Gst,
     CAST(b.PTVFEE AS decimal(18,2)) AS Ptvfee,
@@ -1118,6 +1359,7 @@ WHERE b.uid = @id";
                         CurrentSolarReading = Int(reader["CurrentSolarReading"]),
                         DifferenceSolar = Int(reader["DifferenceSolar"]),
                         TotalUnit = Dec(reader["TotalUnit"]),
+                        UnitRate = Dec(reader["UnitRate"]),
                         Opc = Dec(reader["Opc"]),
                         Gst = Dec(reader["Gst"]),
                         Ptvfee = Dec(reader["Ptvfee"]),
@@ -1144,6 +1386,26 @@ WHERE b.uid = @id";
                 {
                     connection.Close();
                 }
+            }
+
+            // Comparison rows may have blank UnitRate — use the live ElectricityBills rate
+            // that was used when the bill was calculated (do not derive EnergyCoast / TotalUnit).
+            if (bill != null
+                && tableName == "EBill_Comparison"
+                && !bill.UnitRate.HasValue
+                && !string.IsNullOrWhiteSpace(bill.Btno)
+                && !string.IsNullOrWhiteSpace(bill.BillingMonth)
+                && !string.IsNullOrWhiteSpace(bill.BillingYear))
+            {
+                bill.UnitRate = _dbContext.ElectricityBills.AsNoTracking()
+                    .Where(e =>
+                        e.Btno == bill.Btno
+                        && e.BillingMonth == bill.BillingMonth
+                        && e.BillingYear == bill.BillingYear
+                        && e.UnitRate != null)
+                    .OrderByDescending(e => e.Uid)
+                    .Select(e => e.UnitRate)
+                    .FirstOrDefault();
             }
 
             return bill;
@@ -2025,7 +2287,7 @@ WHERE b.uid = @id";
             // BT No search overrides Project / Block / Month / Year
             if (hasBtNo)
             {
-                whereSql.Append(" AND b.BTNo LIKE @btNo ");
+                whereSql.Append(" AND LTRIM(RTRIM(b.BTNo)) LIKE @btNo ");
                 parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@btNo", "%" + btNoSearch + "%"));
             }
             else
@@ -2046,7 +2308,7 @@ WHERE b.uid = @id";
 
             var fromSql = @"
 FROM dbo.ElectricityBills b
-INNER JOIN dbo.CustomersDetail c ON b.BTNo = c.BTNo ";
+INNER JOIN dbo.CustomersDetail c ON LTRIM(RTRIM(b.BTNo)) = LTRIM(RTRIM(c.BTNo)) ";
 
             int pageNumber = page ?? 1;
             if (pageNumber < 1) pageNumber = 1;
@@ -2073,7 +2335,16 @@ SELECT
         ELSE CAST(b.EnergyCoast AS decimal(18,4)) / CAST(b.TotalUnit AS decimal(18,4))
     END AS UnitRate
 " + fromSql + whereSql + @"
-ORDER BY c.Project, c.Block, b.BTNo, b.BillingYear DESC, b.BillingMonth
+ORDER BY
+    TRY_CAST(LTRIM(RTRIM(b.BillingYear)) AS int) DESC,
+    CASE LTRIM(RTRIM(b.BillingMonth))
+        WHEN 'January' THEN 1 WHEN 'February' THEN 2 WHEN 'March' THEN 3
+        WHEN 'April' THEN 4 WHEN 'May' THEN 5 WHEN 'June' THEN 6
+        WHEN 'July' THEN 7 WHEN 'August' THEN 8 WHEN 'September' THEN 9
+        WHEN 'October' THEN 10 WHEN 'November' THEN 11 WHEN 'December' THEN 12
+        ELSE 0
+    END DESC,
+    b.uid DESC
 OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
 
             var pageParams = parameters

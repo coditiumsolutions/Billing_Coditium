@@ -27,10 +27,37 @@
         .sidebar {
             position: absolute; /* Allow normal scrolling behavior */
         }
-a {
+
+        .sidebar-home-logo {
+            display: block;
+            max-width: 100%;
+            width: 100%;
+            height: auto;
+            margin: 0 auto 12px auto;
+        }
+
+        a {
             text-decoration: none !important;
         }
-</style>
+
+        .sidebar h4 {
+            font-size: 1.25rem !important;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+        }
+
+        .sidebar ul li a,
+        .sidebar .nav-link {
+            font-size: 13px !important;
+            color: #fff !important;
+            font-weight: 600;
+        }
+
+        .sidebar ul li a i,
+        .sidebar .nav-link i {
+            font-size: 12px !important;
+        }
+    </style>
 </head>
 <body>
 
@@ -41,61 +68,62 @@ a {
 
             <!-- Left Sidebar -->
             <div class="col-md-3 col-lg-2 p-3 sidebar">
+                <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
                 <h4>Reading Sheets</h4>
 
                 <ul class="nav flex-column">
                     <li>
                         <a asp-controller="Reading" asp-action="Index">
-                            <i class='fas fa-users' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-users' style="color: yellowgreen;"></i>
                             Dashboard
                         </a>
                     </li>
 
                     <li>
                         <a asp-controller="Reading" asp-action="AddReading">
-                            <i class='fas fa-plus-circle' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-plus-circle' style="color: yellowgreen;"></i>
                             Add Reading
                         </a>
                     </li>
 
                     <li>
                         <a asp-controller="Reading" asp-action="SearchCustomer">
-                            <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-money-bill' style="color: yellowgreen;"></i>
                             Search Customer
                         </a>
                     </li>
 
                     <li>
                         <a asp-controller="Reading" asp-action="Search">
-                            <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-money-bill' style="color: yellowgreen;"></i>
                             Search
                         </a>
                     </li>
 
                     <li>
                         <a asp-controller="Reading" asp-action="ShowReading">
-                            <i class='fas fa-money-bill' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-money-bill' style="color: yellowgreen;"></i>
                             Reading Details
                         </a>
                     </li>
 
                     <li>
                         <a asp-controller="ReadingSheet" asp-action="ReadingDetails">
-                            <i class='fas fa-file-alt' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-file-alt' style="color: yellowgreen;"></i>
                             Reading
                         </a>
                     </li>
 
                    @*  <li>
                         <a asp-controller="ReadingSheet" asp-action="UploadReading">
-                            <i class='fas fa-bolt' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-bolt' style="color: yellowgreen;"></i>
                             Upload Reading
                         </a>
                     </li> *@
 
                     <li>
                         <a asp-controller="Reading" asp-action="UploadExcel">
-                            <i class='fas fa-bolt' style="color: yellowgreen; font-size: 14px;"></i>
+                            <i class='fas fa-bolt' style="color: yellowgreen;"></i>
                             Upload Reading
                         </a>
                     </li>
@@ -104,7 +132,7 @@ a {
                     <li>
                         <a asp-controller="EBillU" asp-action="Index">
                  
-                            <i class='fas fa-arrow-left' style="color: antiquewhite; font-size: 14px; font-weight: bold;"></i>
+                            <i class='fas fa-arrow-left' style="color: antiquewhite; font-weight: bold;"></i>
                             Click To: E-Bills
                         </a>
                     </li>

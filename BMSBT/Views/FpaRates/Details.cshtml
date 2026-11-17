@@ -1,0 +1,72 @@
+@model BMSBT.Models.FpaCharge
+@{
+    ViewData["Title"] = "View FPA Rate";
+    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
+}
+
+<style>
+    .btn-theme { background-color: #00203F; border-color: #00203F; color: #fff; }
+    .btn-theme:hover, .btn-theme:focus { background-color: #00335f; border-color: #00335f; color: #fff; text-decoration: none; }
+    .fpa-card {
+        border: 1px solid #dee2e6; border-radius: 6px; background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,.08); max-width: 720px;
+    }
+    .fpa-card .card-header { background: #00203F; color: #fff; }
+    .detail-table th { width: 35%; background: #f8f9fa; }
+</style>
+
+<div class="fpa-card card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-eye mr-1"></i> View FPA Rate</h5>
+    </div>
+    <div class="card-body">
+        <table class="table table-bordered detail-table mb-3">
+            <tbody>
+                <tr>
+                    <th>Id</th>
+                    <td>@Model.Id</td>
+                </tr>
+                <tr>
+                    <th>Billing Month</th>
+                    <td>@(Model.BillingMonth?.Trim())</td>
+                </tr>
+                <tr>
+                    <th>Billing Year</th>
+                    <td>@(Model.BillingYear?.Trim())</td>
+                </tr>
+                <tr>
+                    <th>FPA Month</th>
+                    <td>@(Model.FpaMonth?.Trim())</td>
+                </tr>
+                <tr>
+                    <th>FPA Year</th>
+                    <td>@(Model.FpaYear?.Trim())</td>
+                </tr>
+                <tr>
+                    <th>FPA Rate</th>
+                    <td>@(Model.FpaRate?.ToString("0.####"))</td>
+                </tr>
+                <tr>
+                    <th>FPA Text</th>
+                    <td>@(Model.FpaText)</td>
+                </tr>
+                <tr>
+                    <th>Status</th>
+                    <td>
+                        @if (Model.Status == true)
+                        {
+                            <span class="badge badge-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-secondary">Inactive</span>
+                        }
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-theme" style="min-width:120px">Edit</a>
+        <a asp-action="Index" class="btn btn-outline-secondary ml-2">Back to list</a>
+    </div>
+</div>

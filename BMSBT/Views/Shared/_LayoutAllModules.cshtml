@@ -84,6 +84,12 @@
                             Tariff
                         </a>
                     </li>
+                    <li>
+                        <a asp-controller="FpaRates" asp-action="Index">
+                            <i class="fas fa-bolt" style="color: yellowgreen;"></i>
+                            FPA Rates
+                        </a>
+                    </li>
                     @if (RoleHelper.CanAccessSoftwareSetup(RoleHelper.GetRolesFromHttpContext(Context)))
                     {
                         <li>

@@ -1,8 +1,10 @@
-﻿@model BMSBT.Models.ElectricityBill
+@model BMSBT.Models.ElectricityBill
 @{
     ViewData["Title"] = "Electricity Bill Details";
     Layout = "~/Views/Shared/_LayoutEBills.cshtml";
     var backListAction = ViewBag.BackListAction as string ?? "AllBills";
+    var billSource = ViewBag.BillSource as string ?? "ElectricityBills";
+    var canCancelBill = ViewBag.CanCancelBill is true;
 
     string Fmt(object? value)
     {
@@ -24,9 +26,54 @@
     }
 
     .bill-detail-page h4 {
-        margin-bottom: 1rem;
+        margin-bottom: 0.35rem;
         color: #000;
         font-weight: 400;
+    }
+
+    .bill-detail-headline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1.25rem;
+        margin-bottom: 1rem;
+        font-size: 1.05rem;
+        font-weight: 400;
+        color: #000;
+    }
+
+    .bill-detail-headline .headline-left {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 1.25rem;
+    }
+
+    .bill-detail-headline .headline-item {
+        font-size: 1.05rem;
+        font-weight: 400;
+    }
+
+    .bill-detail-headline .headline-label {
+        color: #000;
+        margin-right: 0.35rem;
+        font-weight: 400;
+    }
+
+    .bill-detail-headline .headline-value {
+        color: #663692;
+        font-weight: 700;
+        font-size: 1.12rem;
+    }
+
+    .bill-detail-headline .headline-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-left: auto;
     }
 
     .bill-summary-card {
@@ -157,54 +204,45 @@
         max-width: 90%;
     }
 
-    .bill-detail-actions {
-        display: flex;
-        justify-content: center;
-        gap: 0.75rem;
-        margin-top: 1rem;
-        padding-top: 0.75rem;
-    }
-
     .btn-bill {
         min-width: 110px;
-        padding: 0.3rem 0.9rem;
-        font-size: 0.875rem;
-        line-height: 1.3;
+        height: 28px;
+        padding: 0.15rem 0.85rem;
+        font-size: 0.85rem;
+        line-height: 1.2;
         border-radius: 4px;
         font-weight: 400;
-        border: 1px solid transparent;
+        border: 1px solid #5B4FC7;
+        background-color: #5B4FC7;
+        color: #fff !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
     }
 
-    .btn-bill-primary {
-        background-color: #00203F;
-        border-color: #00203F;
-        color: #fff;
-    }
-
-    .btn-bill-primary:hover,
-    .btn-bill-primary:focus {
-        background-color: #00335f;
-        border-color: #00335f;
-        color: #fff;
+    .btn-bill:hover,
+    .btn-bill:focus {
+        background-color: #4338CA;
+        border-color: #4338CA;
+        color: #fff !important;
         text-decoration: none;
     }
 
-    .btn-bill-secondary {
-        background-color: #fff;
-        border-color: #00203F;
-        color: #00203F;
+    .btn-bill.btn-bill-cancel {
+        background-color: #dc3545;
+        border-color: #dc3545;
     }
 
-    .btn-bill-secondary:hover,
-    .btn-bill-secondary:focus {
-        background-color: #f1f5f9;
-        border-color: #00203F;
-        color: #00203F;
-        text-decoration: none;
+    .btn-bill.btn-bill-cancel:hover,
+    .btn-bill.btn-bill-cancel:focus {
+        background-color: #c82333;
+        border-color: #bd2130;
+        color: #fff !important;
     }
 
     @@media print {
-        .bill-detail-actions,
+        .headline-actions,
         .sidebar,
         .navbar,
         .navbar1-top,
@@ -243,7 +281,45 @@
 </style>
 
 <div class="bill-detail-page">
+    @if (TempData["SuccessMessage"] is string successMsg)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @successMsg
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMsg)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @errorMsg
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        </div>
+    }
+
     <h4>Electricity Bill Details</h4>
+    <div class="bill-detail-headline">
+        <div class="headline-left">
+            <div class="headline-item">
+                <span class="headline-label">Payment Status:</span>
+                <span class="headline-value">@Fmt(Model.PaymentStatus)</span>
+            </div>
+            <div class="headline-item">
+                <span class="headline-label">BTNo:</span>
+                <span class="headline-value">@Fmt(Model.Btno)</span>
+            </div>
+        </div>
+        <div class="headline-actions">
+            <button type="button" class="btn btn-bill" id="printEBillBtn" data-uid="@Model.Uid">Print</button>
+            <button type="button" class="btn btn-bill" id="printEBillRdlcBtn" data-uid="@Model.Uid">RDLC</button>
+            <button type="button" class="btn btn-bill" onclick="history.back()">Back</button>
+            @if (canCancelBill)
+            {
+                <button type="button" class="btn btn-bill btn-bill-cancel" data-toggle="modal" data-target="#cancelBillModal">
+                    Cancel Bill
+                </button>
+            }
+        </div>
+    </div>
 
     <div class="bill-summary-card">
         <div class="summary-title">At a Glance</div>
@@ -281,6 +357,12 @@
         <div class="summary-title">Charges &amp; Dates</div>
         <table class="glance-table">
             <tbody>
+                <tr>
+                    <th>TUnit</th>
+                    <td>@Fmt(Model.TotalUnit)</td>
+                    <th>Unit Rate</th>
+                    <td>@(Model.UnitRate.HasValue ? Model.UnitRate.Value.ToString("0.####") : "—")</td>
+                </tr>
                 <tr>
                     <th>Energy Cost</th>
                     <td>@Fmt(Model.EnergyCoast)</td>
@@ -402,10 +484,19 @@
         <div class="form-row-pair">
             <div class="form-label-col">TUnit</div>
             <div class="form-field-col">@Fmt(Model.TotalUnit)</div>
+            <div class="form-label-col">Unit Rate</div>
+            <div class="form-field-col">@(Model.UnitRate.HasValue ? Model.UnitRate.Value.ToString("0.####") : "—")</div>
+            <div class="form-label-col">Energy Cost</div>
+            <div class="form-field-col">@Fmt(Model.EnergyCoast)</div>
+        </div>
+
+        <div class="form-row-pair">
             <div class="form-label-col">Bill-Paid</div>
             <div class="form-field-col">@Fmt(Model.AmountPaid)</div>
             <div class="form-label-col">Payment Date</div>
             <div class="form-field-col">@Fmt(Model.PaymentDate)</div>
+            <div class="form-label-col"></div>
+            <div class="form-field-col"></div>
         </div>
 
         <div class="form-row-pair">
@@ -430,10 +521,130 @@
             <div class="form-label-col">History</div>
             <div class="form-field-col">@Fmt(Model.History)</div>
         </div>
-
-        <div class="bill-detail-actions">
-            <button type="button" class="btn btn-bill btn-bill-primary" onclick="window.print()">Print</button>
-            <a asp-action="@backListAction" asp-controller="EBillU" class="btn btn-bill btn-bill-secondary">Back</a>
-        </div>
     </div>
 </div>
+
+@if (canCancelBill)
+{
+    <div class="modal fade" id="cancelBillModal" tabindex="-1" role="dialog" aria-labelledby="cancelBillModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <form asp-action="CancelBill" asp-controller="EBillU" method="post" id="cancelBillForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Uid" />
+                    <input type="hidden" name="billSource" value="@billSource" />
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="cancelBillModalLabel">Cancel Bill</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">Cancel this unpaid electricity bill? Status will be set to <strong>Cancelled</strong>.</p>
+                        <p class="mb-3 text-muted small">
+                            BT @Model.Btno · @Model.BillingMonth @Model.BillingYear · Status @Model.PaymentStatus
+                        </p>
+                        <div class="form-group mb-0">
+                            <label for="cancelReason" class="font-weight-bold">Reason <span class="text-danger">*</span></label>
+                            <textarea id="cancelReason"
+                                      name="reason"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="500"
+                                      required
+                                      placeholder="Enter the reason for cancelling this bill"></textarea>
+                            <small class="form-text text-muted">Required. Saved in bill History.</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-danger" id="confirmCancelBillBtn">
+                            <i class="fas fa-ban" aria-hidden="true"></i> Confirm Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        $(function () {
+            var billSource = '@billSource';
+
+            function openBillPdf(apiUrl, $btn, failLabel) {
+                $btn.prop('disabled', true);
+                $.ajax({
+                    url: apiUrl,
+                    method: 'GET',
+                    xhrFields: { responseType: 'blob' }
+                }).done(function (data, status, xhr) {
+                    var contentType = (xhr.getResponseHeader('Content-Type') || '').toLowerCase();
+                    if (contentType.indexOf('application/pdf') === -1) {
+                        var reader = new FileReader();
+                        reader.onload = function () {
+                            alert(failLabel + ': ' + (reader.result || 'Unexpected response'));
+                        };
+                        reader.readAsText(data);
+                        return;
+                    }
+                    var blob = new Blob([data], { type: 'application/pdf' });
+                    window.open(URL.createObjectURL(blob), '_blank');
+                }).fail(function (xhr) {
+                    var msg = failLabel;
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
+                    } else if (xhr.responseText) {
+                        msg = xhr.responseText;
+                    } else if (xhr.statusText) {
+                        msg = xhr.statusText;
+                    }
+                    if (xhr.response instanceof Blob) {
+                        var reader = new FileReader();
+                        reader.onload = function () { alert(reader.result || msg); };
+                        reader.readAsText(xhr.response);
+                        return;
+                    }
+                    alert(msg);
+                }).always(function () {
+                    $btn.prop('disabled', false);
+                });
+            }
+
+            $('#printEBillBtn').on('click', function () {
+                var $btn = $(this);
+                if (!$btn.data('uid')) {
+                    alert('Bill id is missing.');
+                    return;
+                }
+                openBillPdf(
+                    '@Url.Action("PrintBillPdf", "EBillU", new { id = Model.Uid })' + '?billSource=' + encodeURIComponent(billSource),
+                    $btn,
+                    'Print failed');
+            });
+
+            $('#printEBillRdlcBtn').on('click', function () {
+                var $btn = $(this);
+                if (!$btn.data('uid')) {
+                    alert('Bill id is missing.');
+                    return;
+                }
+                openBillPdf(
+                    '@Url.Action("PrintBillRdlc", "EBillU", new { id = Model.Uid })' + '?billSource=' + encodeURIComponent(billSource),
+                    $btn,
+                    'RDLC print failed');
+            });
+
+            $('#cancelBillForm').on('submit', function (e) {
+                var reason = $.trim($('#cancelReason').val() || '');
+                if (!reason) {
+                    e.preventDefault();
+                    alert('Please enter a reason before cancelling the bill.');
+                    $('#cancelReason').focus();
+                    return false;
+                }
+            });
+        });
+    </script>
+}
