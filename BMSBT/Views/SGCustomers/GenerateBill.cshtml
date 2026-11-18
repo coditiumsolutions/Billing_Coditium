@@ -13,6 +13,11 @@
     var statuses = ViewBag.Statuses as List<string> ?? new List<string> { "Not Generated", "Generated" };
     var billingMonth = ViewBag.BillingMonth as string;
     var billingYear = ViewBag.BillingYear as string;
+    var pageSize = ViewBag.PageSize as int? ?? 50;
+    var pageSizes = ViewBag.PageSizes as int[] ?? new[] { 50, 100, 150, 200 };
+    var isMultiBtSearch = ViewBag.IsMultiBtSearch as bool? ?? false;
+    var multiBtCount = ViewBag.MultiBtCount as int? ?? 0;
+    var generateBillAction = isMultiBtSearch ? "GenerateBillMSearch" : "GenerateBill";
 }
 
 @{
@@ -93,7 +98,17 @@
     <span class="fw-bold text-primary">Billing Year:</span> @billingYear
 </div>
 
-<form method="get" asp-action="GenerateBill" asp-controller="SGCustomers" id="generateBillFilterForm">
+@if (isMultiBtSearch)
+{
+    <h5 class="mb-2">Generate Bill MSearch</h5>
+    <p class="text-muted small mb-3">
+        Enter multiple BT Nos separated by comma, semicolon, or new line
+        (e.g. <code>BTK-10012, BTK-10013, BTK-10018</code>).
+    </p>
+}
+
+<form method="get" asp-action="@generateBillAction" asp-controller="SGCustomers" id="generateBillFilterForm">
+    <input type="hidden" name="pageSize" id="filterPageSize" value="@pageSize" />
     <div class="row g-2 mb-2 align-items-end">
         <div class="col-md-3">
             <label class="form-label fw-bold" for="selectedProject">Project</label>
@@ -148,9 +163,26 @@
             </select>
         </div>
 
-        <div class="col-md-3">
-            <label class="form-label fw-bold" for="btNoSearch">Search by BTNo</label>
-            <input type="text" name="btNoSearch" id="btNoSearch" value="@btNoSearch" class="form-control" placeholder="Enter BTNo..." />
+        <div class="@(isMultiBtSearch ? "col-md-12" : "col-md-3")">
+            <label class="form-label fw-bold" for="btNoSearch">
+                @(isMultiBtSearch ? "Search by BTNo (multiple)" : "Search by BTNo")
+            </label>
+            @if (isMultiBtSearch)
+            {
+                <textarea name="btNoSearch"
+                          id="btNoSearch"
+                          class="form-control"
+                          rows="3"
+                          placeholder="BTK-10012, BTK-10013, BTK-10018">@btNoSearch</textarea>
+                @if (multiBtCount > 0)
+                {
+                    <div class="form-text">Parsed @multiBtCount BT No(s)</div>
+                }
+            }
+            else
+            {
+                <input type="text" name="btNoSearch" id="btNoSearch" value="@btNoSearch" class="form-control" placeholder="Enter BTNo..." />
+            }
         </div>
     </div>
 
@@ -216,7 +248,9 @@
                 <tr>
                     <td colspan="7" class="text-center text-muted py-4">
                         @(string.IsNullOrEmpty(selectedProject) && string.IsNullOrWhiteSpace(btNoSearch)
-                            ? "Enter BTNo and/or select filters, then click Search to load customers."
+                            ? (isMultiBtSearch
+                                ? "Enter one or more BT Nos and/or select filters, then click Search."
+                                : "Enter BTNo and/or select filters, then click Search to load customers.")
                             : "No records found for the selected filters.")
                     </td>
                 </tr>
@@ -231,26 +265,45 @@
         <div class="text-muted small">
             Showing @Model.FirstItemOnPage–@Model.LastItemOnPage of @Model.TotalItemCount
         </div>
-        <div>
-            @Html.PagedListPager(Model, pageNumber => Url.Action("GenerateBill", new
-            {
-                selectedProject,
-                selectedBlock,
-                selectedStatus,
-                btNoSearch,
-                page = pageNumber
-            }),
-            new PagedListRenderOptions
-            {
-                LiElementClasses = new[] { "page-item" },
-                PageClasses = new[] { "page-link" },
-                UlElementClasses = new[] { "pagination mb-0" },
-                DisplayLinkToFirstPage = PagedListDisplayMode.Always,
-                DisplayLinkToLastPage = PagedListDisplayMode.Always,
-                DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
-                DisplayLinkToNextPage = PagedListDisplayMode.Always,
-                MaximumPageNumbersToDisplay = 5
-            })
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 small fw-bold" for="pageSizeSelect">Records</label>
+                <select id="pageSizeSelect" class="form-select form-select-sm" style="width:auto; min-width:80px;">
+                    @foreach (var size in pageSizes)
+                    {
+                        if (size == pageSize)
+                        {
+                            <option value="@size" selected>@size</option>
+                        }
+                        else
+                        {
+                            <option value="@size">@size</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div>
+                @Html.PagedListPager(Model, pageNumber => Url.Action(generateBillAction, new
+                {
+                    selectedProject,
+                    selectedBlock,
+                    selectedStatus,
+                    btNoSearch,
+                    pageSize,
+                    page = pageNumber
+                }),
+                new PagedListRenderOptions
+                {
+                    LiElementClasses = new[] { "page-item" },
+                    PageClasses = new[] { "page-link" },
+                    UlElementClasses = new[] { "pagination mb-0" },
+                    DisplayLinkToFirstPage = PagedListDisplayMode.Always,
+                    DisplayLinkToLastPage = PagedListDisplayMode.Always,
+                    DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
+                    DisplayLinkToNextPage = PagedListDisplayMode.Always,
+                    MaximumPageNumbersToDisplay = 5
+                })
+            </div>
         </div>
     </div>
 }
@@ -298,6 +351,18 @@
 
         $('#btNoSearch').on('blur', function () {
             $(this).val($.trim($(this).val() || ''));
+        });
+
+        $('#pageSizeSelect').on('change', function () {
+            var size = $(this).val();
+            var url = '@Url.Action(generateBillAction, "SGCustomers")'
+                + '?selectedProject=' + encodeURIComponent('@(selectedProject ?? "")')
+                + '&selectedBlock=' + encodeURIComponent('@(selectedBlock ?? "")')
+                + '&selectedStatus=' + encodeURIComponent('@(selectedStatus ?? "")')
+                + '&btNoSearch=' + encodeURIComponent(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(btNoSearch ?? "")))
+                + '&pageSize=' + encodeURIComponent(size)
+                + '&page=1';
+            window.location.href = url;
         });
 
         $('#selectAllCustomers').on('change', function () {

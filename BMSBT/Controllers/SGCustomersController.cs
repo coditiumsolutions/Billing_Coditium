@@ -11,7 +11,8 @@ namespace BMSBT.Controllers
     public class SGCustomersController : Controller
     {
         private readonly BmsbtContext _dbContext;
-        private const int GenerateBillPageSize = 50;
+        private static readonly int[] GenerateBillPageSizes = { 50, 100, 150, 200 };
+        private const int DefaultGenerateBillPageSize = 50;
 
         public SGCustomersController(BmsbtContext context)
         {
@@ -126,7 +127,39 @@ namespace BMSBT.Controllers
             string selectedBlock,
             string selectedStatus,
             string btNoSearch,
-            int? page)
+            int? page,
+            int? pageSize)
+        {
+            return BuildGenerateBillPage(
+                selectedProject, selectedBlock, selectedStatus, btNoSearch, page, pageSize,
+                isMultiBtSearch: false);
+        }
+
+        /// <summary>
+        /// Same as GenerateBill, but Search by BTNo accepts multiple values
+        /// (comma / semicolon / newline separated), e.g. BTK-10012, BTK-10013, BTK-10018.
+        /// </summary>
+        public IActionResult GenerateBillMSearch(
+            string selectedProject,
+            string selectedBlock,
+            string selectedStatus,
+            string btNoSearch,
+            int? page,
+            int? pageSize)
+        {
+            return BuildGenerateBillPage(
+                selectedProject, selectedBlock, selectedStatus, btNoSearch, page, pageSize,
+                isMultiBtSearch: true);
+        }
+
+        private IActionResult BuildGenerateBillPage(
+            string selectedProject,
+            string selectedBlock,
+            string selectedStatus,
+            string btNoSearch,
+            int? page,
+            int? pageSize,
+            bool isMultiBtSearch)
         {
             string userName = HttpContext.Session.GetString("UserName");
             string? operatorId = HttpContext.Session.GetString("OperatorId");
@@ -139,6 +172,10 @@ namespace BMSBT.Controllers
             ViewBag.OperatorName = operatorSetup?.OperatorName ?? userName;
             ViewBag.BillingMonth = billingMonth;
             ViewBag.BillingYear = billingYear;
+
+            int resolvedPageSize = pageSize.HasValue && GenerateBillPageSizes.Contains(pageSize.Value)
+                ? pageSize.Value
+                : DefaultGenerateBillPageSize;
 
             // Keep session aligned so Generate Bill API uses the same period
             if (operatorSetup != null && !string.IsNullOrWhiteSpace(operatorSetup.OperatorID))
@@ -183,13 +220,16 @@ namespace BMSBT.Controllers
             }
 
             IPagedList<CustomersDetail> pagedCustomers =
-                new StaticPagedList<CustomersDetail>(Array.Empty<CustomersDetail>(), 1, GenerateBillPageSize, 0);
+                new StaticPagedList<CustomersDetail>(Array.Empty<CustomersDetail>(), 1, resolvedPageSize, 0);
 
             btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
             selectedProject = string.IsNullOrWhiteSpace(selectedProject) ? null : selectedProject.Trim();
             selectedBlock = string.IsNullOrWhiteSpace(selectedBlock) ? null : selectedBlock.Trim();
 
-            bool hasBtNoSearch = !string.IsNullOrEmpty(btNoSearch);
+            var multiBtTerms = isMultiBtSearch ? ParseMultiBtNos(btNoSearch) : new List<string>();
+            bool hasBtNoSearch = isMultiBtSearch
+                ? multiBtTerms.Count > 0
+                : !string.IsNullOrEmpty(btNoSearch);
             bool hasProjectFilter = !string.IsNullOrEmpty(selectedProject);
             bool canApplyStatusFilter = !string.IsNullOrWhiteSpace(billingMonth)
                                         && !string.IsNullOrWhiteSpace(billingYear);
@@ -213,8 +253,16 @@ namespace BMSBT.Controllers
 
                 if (hasBtNoSearch)
                 {
-                    var term = btNoSearch!;
-                    query = query.Where(c => c.Btno != null && c.Btno.Trim().Contains(term));
+                    if (isMultiBtSearch)
+                    {
+                        // Exact match on trimmed BTNo for each entered value
+                        query = query.Where(c => c.Btno != null && multiBtTerms.Contains(c.Btno.Trim()));
+                    }
+                    else
+                    {
+                        var term = btNoSearch!;
+                        query = query.Where(c => c.Btno != null && c.Btno.Trim().Contains(term));
+                    }
                 }
 
                 // Generation status: comparison bills + Net Meter bills for operator month/year
@@ -248,7 +296,7 @@ namespace BMSBT.Controllers
                 pagedCustomers = query
                     .OrderBy(c => c.Block)
                     .ThenBy(c => c.Btno)
-                    .ToPagedList(pageNumber, GenerateBillPageSize);
+                    .ToPagedList(pageNumber, resolvedPageSize);
             }
 
             ViewBag.Projects = projects;
@@ -257,9 +305,29 @@ namespace BMSBT.Controllers
             ViewBag.SelectedBlock = selectedBlock;
             ViewBag.SelectedStatus = selectedStatus;
             ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.PageSize = resolvedPageSize;
+            ViewBag.PageSizes = GenerateBillPageSizes;
             ViewBag.Statuses = new List<string> { "Not Generated", "Generated" };
+            ViewBag.IsMultiBtSearch = isMultiBtSearch;
+            ViewBag.MultiBtCount = multiBtTerms.Count;
 
-            return View(pagedCustomers);
+            return View("GenerateBill", pagedCustomers);
+        }
+
+        /// <summary>
+        /// Splits multi BTNo input on comma, semicolon, newline, or whitespace.
+        /// </summary>
+        private static List<string> ParseMultiBtNos(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return new List<string>();
+
+            return raw
+                .Split(new[] { ',', ';', '\n', '\r', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim())
+                .Where(t => t.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         [HttpGet]

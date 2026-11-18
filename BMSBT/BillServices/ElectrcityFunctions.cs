@@ -197,9 +197,10 @@ namespace BMSBT.BillServices
                 MidpointRounding.AwayFromZero);
 
             // Minimum GST-inclusive amount before Energy/GST split
-            // Residential: floor 250; Commercial: if < 350 then 600
+            // Lotus: Residential SumAmount < 500 → 250; Commercial SumAmount < 350 → 600
+            // e.g. Residential 8 * 54.5 = 436 → BillAmount = 250
             if (string.Equals(customer.TariffName?.Trim(), "Residential", StringComparison.OrdinalIgnoreCase)
-                && amount1 < 250)
+                && amount1 < 500)
             {
                 amount1 = 250;
             }
