@@ -239,6 +239,11 @@ namespace BMSBT.Controllers
             {
                 var query = _dbContext.CustomersDetails.AsQueryable();
 
+                // Standard Generate Bill excludes Net Meter (handled under NetMeter Bills)
+                query = query.Where(c =>
+                    c.TariffType == null
+                    || c.TariffType.Trim() != "Net Meter");
+
                 if (hasProjectFilter)
                 {
                     var trimProject = selectedProject!;
@@ -265,7 +270,7 @@ namespace BMSBT.Controllers
                     }
                 }
 
-                // Generation status: comparison bills + Net Meter bills for operator month/year
+                // Generation status: comparison bills for operator month/year (non–Net Meter)
                 if (canApplyStatusFilter)
                 {
                     var billedBtNos = _dbContext.EBillComparisons
@@ -273,13 +278,6 @@ namespace BMSBT.Controllers
                                     && b.BillingYear == billingYear
                                     && b.Btno != null)
                         .Select(b => b.Btno!)
-                        .Union(
-                            _dbContext.ElectricityBillsNetMeters
-                                .Where(b => b.BillingMonth == billingMonth
-                                            && b.BillingYear == billingYear
-                                            && b.Btno != null)
-                                .Select(b => b.Btno!)
-                        )
                         .Distinct();
 
                     if (string.Equals(selectedStatus, "Generated", StringComparison.OrdinalIgnoreCase))
@@ -330,6 +328,95 @@ namespace BMSBT.Controllers
                 .ToList();
         }
 
+        /// <summary>
+        /// Customers with TariffType = Net Meter (NetMeter Bills module).
+        /// </summary>
+        public IActionResult CustomersNM(
+            string selectedProject,
+            string selectedBlock,
+            string btNoSearch,
+            int? page,
+            int? pageSize)
+        {
+            int resolvedPageSize = pageSize.HasValue && GenerateBillPageSizes.Contains(pageSize.Value)
+                ? pageSize.Value
+                : DefaultGenerateBillPageSize;
+
+            btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
+            selectedProject = string.IsNullOrWhiteSpace(selectedProject) ? null : selectedProject.Trim();
+            selectedBlock = string.IsNullOrWhiteSpace(selectedBlock) ? null : selectedBlock.Trim();
+
+            var projects = _dbContext.CustomersDetails
+                .Where(c => c.TariffType != null
+                            && c.TariffType.Trim() == "Net Meter"
+                            && c.Project != null
+                            && c.Project.Trim() != "")
+                .Select(c => c.Project!.Trim())
+                .Distinct()
+                .OrderBy(p => p)
+                .ToList();
+
+            var blocks = new List<string>();
+            if (!string.IsNullOrEmpty(selectedProject))
+            {
+                blocks = _dbContext.CustomersDetails
+                    .Where(c => c.TariffType != null
+                                && c.TariffType.Trim() == "Net Meter"
+                                && c.Project != null
+                                && c.Project.Trim() == selectedProject
+                                && c.Block != null
+                                && c.Block.Trim() != "")
+                    .Select(c => c.Block!.Trim())
+                    .Distinct()
+                    .OrderBy(b => b)
+                    .ToList();
+            }
+
+            IPagedList<CustomersDetail> pagedCustomers =
+                new StaticPagedList<CustomersDetail>(Array.Empty<CustomersDetail>(), 1, resolvedPageSize, 0);
+
+            bool hasBtNoSearch = !string.IsNullOrEmpty(btNoSearch);
+            bool hasProjectFilter = !string.IsNullOrEmpty(selectedProject);
+
+            if (hasBtNoSearch || hasProjectFilter)
+            {
+                var query = _dbContext.CustomersDetails
+                    .Where(c => c.TariffType != null && c.TariffType.Trim() == "Net Meter");
+
+                if (hasProjectFilter)
+                {
+                    query = query.Where(c => c.Project != null && c.Project.Trim() == selectedProject);
+                }
+
+                if (!string.IsNullOrEmpty(selectedBlock))
+                {
+                    query = query.Where(c => c.Block != null && c.Block.Trim() == selectedBlock);
+                }
+
+                if (hasBtNoSearch)
+                {
+                    var term = btNoSearch!;
+                    query = query.Where(c => c.Btno != null && c.Btno.Trim().Contains(term));
+                }
+
+                int pageNumber = page ?? 1;
+                pagedCustomers = query
+                    .OrderBy(c => c.Block)
+                    .ThenBy(c => c.Btno)
+                    .ToPagedList(pageNumber, resolvedPageSize);
+            }
+
+            ViewBag.Projects = projects;
+            ViewBag.Blocks = blocks;
+            ViewBag.SelectedProject = selectedProject;
+            ViewBag.SelectedBlock = selectedBlock;
+            ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.PageSize = resolvedPageSize;
+            ViewBag.PageSizes = GenerateBillPageSizes;
+
+            return View(pagedCustomers);
+        }
+
         [HttpGet]
         public JsonResult GetBlocksByProject(string project)
         {
@@ -341,6 +428,30 @@ namespace BMSBT.Controllers
             var trimProject = project.Trim();
             var blocks = _dbContext.CustomersDetails
                 .Where(c => c.Project != null
+                            && c.Project.Trim() == trimProject
+                            && c.Block != null
+                            && c.Block.Trim() != "")
+                .Select(c => c.Block!.Trim())
+                .Distinct()
+                .OrderBy(b => b)
+                .ToList();
+
+            return Json(blocks);
+        }
+
+        [HttpGet]
+        public JsonResult GetNetMeterBlocksByProject(string project)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+            {
+                return Json(new List<string>());
+            }
+
+            var trimProject = project.Trim();
+            var blocks = _dbContext.CustomersDetails
+                .Where(c => c.TariffType != null
+                            && c.TariffType.Trim() == "Net Meter"
+                            && c.Project != null
                             && c.Project.Trim() == trimProject
                             && c.Block != null
                             && c.Block.Trim() != "")

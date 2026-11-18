@@ -1,0 +1,227 @@
+@model X.PagedList.IPagedList<BMSBT.Models.CustomersDetail>
+@using X.PagedList
+@using X.PagedList.Mvc.Core
+@{
+    Layout = "~/Views/Shared/_LayoutEBills.cshtml";
+    ViewData["Title"] = "Customers NM";
+    var selectedProject = ViewBag.SelectedProject as string;
+    var selectedBlock = ViewBag.SelectedBlock as string;
+    var btNoSearch = ViewBag.BTNoSearch as string;
+    var projects = ViewBag.Projects as List<string> ?? new List<string>();
+    var blocks = ViewBag.Blocks as List<string> ?? new List<string>();
+    var pageSize = ViewBag.PageSize as int? ?? 50;
+    var pageSizes = ViewBag.PageSizes as int[] ?? new[] { 50, 100, 150, 200 };
+}
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+<style>
+    .btn-theme {
+        background-color: #00203F;
+        border-color: #00203F;
+        color: #fff;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.3;
+    }
+    .btn-theme:hover,
+    .btn-theme:focus {
+        background-color: #00335f;
+        border-color: #00335f;
+        color: #fff;
+    }
+</style>
+
+<h5 class="mb-2">Customers NM</h5>
+<p class="text-muted small mb-3">Customers where <strong>TariffType = Net Meter</strong>.</p>
+
+<form method="get" asp-action="CustomersNM" asp-controller="SGCustomers" id="customersNmFilterForm">
+    <input type="hidden" name="pageSize" value="@pageSize" />
+    <div class="row g-2 mb-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label fw-bold" for="selectedProject">Project</label>
+            <select name="selectedProject" id="selectedProject" class="form-select">
+                <option value="">-- Select Project --</option>
+                @foreach (var project in projects)
+                {
+                    if (project == selectedProject)
+                    {
+                        <option value="@project" selected>@project</option>
+                    }
+                    else
+                    {
+                        <option value="@project">@project</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label fw-bold" for="selectedBlock">Block</label>
+            <select name="selectedBlock" id="selectedBlock" class="form-select">
+                <option value="">-- All Blocks --</option>
+                @foreach (var blk in blocks)
+                {
+                    if (string.Equals(blk, selectedBlock, StringComparison.Ordinal))
+                    {
+                        <option value="@blk" selected>@blk</option>
+                    }
+                    else
+                    {
+                        <option value="@blk">@blk</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label fw-bold" for="btNoSearch">Search by BTNo</label>
+            <input type="text" name="btNoSearch" id="btNoSearch" value="@btNoSearch" class="form-control" placeholder="Enter BTNo..." />
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-theme" style="min-width:120px">Search</button>
+        </div>
+    </div>
+</form>
+
+<div class="table-responsive mt-3">
+    <table class="table table-bordered table-striped mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>BT Number</th>
+                <th>Customer Name</th>
+                <th>Plot No</th>
+                <th>Sector</th>
+                <th>Block</th>
+                <th>Project</th>
+                <th>Tariff Type</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model != null && Model.Any())
+            {
+                @foreach (var customer in Model)
+                {
+                    <tr ondblclick="window.location.href='@Url.Action("ViewCustomer", "SGCustomers", new { id = customer.Uid })'"
+                        style="cursor: pointer;">
+                        <td>@customer.Btno</td>
+                        <td>@customer.CustomerName</td>
+                        <td>@customer.PloNo</td>
+                        <td>@customer.Sector</td>
+                        <td>@customer.Block</td>
+                        <td>@customer.Project</td>
+                        <td>@customer.TariffType</td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        @(string.IsNullOrEmpty(selectedProject) && string.IsNullOrWhiteSpace(btNoSearch)
+                            ? "Select Project and/or enter BTNo, then click Search."
+                            : "No Net Meter customers found for the selected filters.")
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (Model != null && Model.TotalItemCount > 0)
+{
+    <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+        <div class="text-muted small">
+            Showing @Model.FirstItemOnPage–@Model.LastItemOnPage of @Model.TotalItemCount
+        </div>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 small fw-bold" for="pageSizeSelect">Records</label>
+                <select id="pageSizeSelect" class="form-select form-select-sm" style="width:auto; min-width:80px;">
+                    @foreach (var size in pageSizes)
+                    {
+                        if (size == pageSize)
+                        {
+                            <option value="@size" selected>@size</option>
+                        }
+                        else
+                        {
+                            <option value="@size">@size</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div>
+                @Html.PagedListPager(Model, pageNumber => Url.Action("CustomersNM", new
+                {
+                    selectedProject,
+                    selectedBlock,
+                    btNoSearch,
+                    pageSize,
+                    page = pageNumber
+                }),
+                new PagedListRenderOptions
+                {
+                    LiElementClasses = new[] { "page-item" },
+                    PageClasses = new[] { "page-link" },
+                    UlElementClasses = new[] { "pagination mb-0" },
+                    DisplayLinkToFirstPage = PagedListDisplayMode.Always,
+                    DisplayLinkToLastPage = PagedListDisplayMode.Always,
+                    DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
+                    DisplayLinkToNextPage = PagedListDisplayMode.Always,
+                    MaximumPageNumbersToDisplay = 5
+                })
+            </div>
+        </div>
+    </div>
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"
+        integrity="sha256-/xUj+3OJ+Y3TSLRmXX2mY+6pLDcXul5/6p1w5IBXtk=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    $(document).ready(function () {
+        var blocksUrl = '@Url.Action("GetNetMeterBlocksByProject", "SGCustomers")';
+        var previouslySelectedBlock = '@(selectedBlock ?? "")';
+
+        function loadBlocks(project, keepSelectedBlock) {
+            var $block = $('#selectedBlock');
+            $block.empty().append($('<option>', { value: '', text: '-- All Blocks --' }));
+            if (!project) return;
+
+            $.getJSON(blocksUrl, { project: project }, function (blocks) {
+                (blocks || []).forEach(function (blk) {
+                    var opt = $('<option>', { value: blk, text: blk });
+                    if (keepSelectedBlock && blk === previouslySelectedBlock) {
+                        opt.prop('selected', true);
+                    }
+                    $block.append(opt);
+                });
+            });
+        }
+
+        $('#selectedProject').on('change', function () {
+            previouslySelectedBlock = '';
+            loadBlocks($(this).val(), false);
+        });
+
+        $('#customersNmFilterForm').on('submit', function () {
+            var $bt = $('#btNoSearch');
+            if ($bt.length) {
+                $bt.val($.trim($bt.val() || ''));
+            }
+        });
+
+        $('#btNoSearch').on('blur', function () {
+            $(this).val($.trim($(this).val() || ''));
+        });
+
+        $('#pageSizeSelect').on('change', function () {
+            var size = $(this).val();
+            window.location.href = '@Url.Action("CustomersNM", "SGCustomers")'
+                + '?selectedProject=' + encodeURIComponent('@(selectedProject ?? "")')
+                + '&selectedBlock=' + encodeURIComponent('@(selectedBlock ?? "")')
+                + '&btNoSearch=' + encodeURIComponent('@(btNoSearch ?? "")')
+                + '&pageSize=' + encodeURIComponent(size)
+                + '&page=1';
+        });
+    });
+</script>
