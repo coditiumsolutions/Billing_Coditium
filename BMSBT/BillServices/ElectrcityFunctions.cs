@@ -73,14 +73,18 @@ namespace BMSBT.BillServices
 
                     if (previousNmBill != null)
                     {
-                        var billStatus = previousNmBill.PaymentStatus;
-                        if (billStatus == "Partially Paid" || billStatus == "partially paid")
+                        var billStatus = (previousNmBill.PaymentStatus ?? string.Empty).Trim();
+                        // Partially Paid: arrears = AmountAfterDueDate − AmountPaid (e.g. 49000 − 40000 = 9000)
+                        if (string.Equals(billStatus, "Partially Paid", StringComparison.OrdinalIgnoreCase))
                         {
-                            arrears = Convert.ToDouble(previousNmBill.BillAmountInDueDate) - Convert.ToDouble(previousNmBill.AmountPaid);
+                            arrears = Math.Max(0,
+                                Convert.ToDouble(previousNmBill.BillAmountAfterDueDate ?? 0)
+                                - Convert.ToDouble(previousNmBill.AmountPaid ?? 0));
                         }
-                        else if (billStatus == "UnPaid" || billStatus == "unpaid")
+                        else if (string.Equals(billStatus, "UnPaid", StringComparison.OrdinalIgnoreCase)
+                                 || string.Equals(billStatus, "Unpaid", StringComparison.OrdinalIgnoreCase))
                         {
-                            arrears = Convert.ToDouble(previousNmBill.BillAmountAfterDueDate);
+                            arrears = Convert.ToDouble(previousNmBill.BillAmountAfterDueDate ?? 0);
                         }
                         else
                         {
@@ -107,15 +111,18 @@ namespace BMSBT.BillServices
 
                     if (previousBill != null)
                     {
-                        var billStatus = previousBill.PaymentStatus;
-                        if (billStatus == "Partially Paid" || billStatus == "partially paid")
+                        var billStatus = (previousBill.PaymentStatus ?? string.Empty).Trim();
+                        // Partially Paid: arrears = AmountAfterDueDate − AmountPaid (e.g. 49000 − 40000 = 9000)
+                        if (string.Equals(billStatus, "Partially Paid", StringComparison.OrdinalIgnoreCase))
                         {
-                            arrears = Convert.ToDouble(previousBill.BillAmountInDueDate) - Convert.ToDouble(previousBill.AmountPaid);
+                            arrears = Math.Max(0,
+                                Convert.ToDouble(previousBill.BillAmountAfterDueDate ?? 0)
+                                - Convert.ToDouble(previousBill.AmountPaid ?? 0));
                         }
-
-                        else if (billStatus == "UnPaid" || billStatus == "unpaid")
+                        else if (string.Equals(billStatus, "UnPaid", StringComparison.OrdinalIgnoreCase)
+                                 || string.Equals(billStatus, "Unpaid", StringComparison.OrdinalIgnoreCase))
                         {
-                            arrears = Convert.ToDouble(previousBill.BillAmountAfterDueDate);
+                            arrears = Convert.ToDouble(previousBill.BillAmountAfterDueDate ?? 0);
                         }
                         else
                         {
@@ -171,7 +178,14 @@ namespace BMSBT.BillServices
                     $"Wrong Reading for customer {customer.CustomerName}.");
             }
 
+            // Special Discount (e.g. BTL-10178): TotalUnits = TotalUnits - 300; if < 0 then 0
+            // Difference1 stays as raw meter difference; billable TotalUnit / amount use discounted units
+            if (IsSpecialDiscountTariff(customer.TariffName))
+            {
+                TotalUNits = Math.Max(0m, (TotalUNits ?? 0m) - 300m);
+            }
 
+            int billableUnits = Convert.ToInt32(TotalUNits ?? 0m);
 
             //Tarrif rate multiply units  to calculate Bill Amount 
 
@@ -189,15 +203,15 @@ namespace BMSBT.BillServices
             // Rate used for EnergyCoast / GST (saved on bill as UnitRate)
             decimal unitRate = tariff.Rate1 ?? 0m;
 
-            // EnergyCoast (gross, GST-inclusive) = Units × Rate
+            // EnergyCoast (gross, GST-inclusive) = Billable Units × Rate
             // Example: 320 × 54.5 = 17440
             int amount1 = (int)Math.Round(
-                Convert.ToDouble(unitDifference1) * Convert.ToDouble(unitRate),
+                Convert.ToDouble(billableUnits) * Convert.ToDouble(unitRate),
                 0,
                 MidpointRounding.AwayFromZero);
 
-            // Minimum GST-inclusive amount before Energy/GST split
-            // Lotus: Residential SumAmount < 500 → 250; Commercial SumAmount < 350 → 600
+            // Minimum GST-inclusive amount before Energy/GST split (Lotus)
+            // Residential < 500 → 250; Commercial < 350 → 600; Special Discount < 350 → 350
             // e.g. Residential 8 * 54.5 = 436 → BillAmount = 250
             if (string.Equals(customer.TariffName?.Trim(), "Residential", StringComparison.OrdinalIgnoreCase)
                 && amount1 < 500)
@@ -208,6 +222,11 @@ namespace BMSBT.BillServices
                 && amount1 < 350)
             {
                 amount1 = 600;
+            }
+            else if (IsSpecialDiscountTariff(customer.TariffName)
+                && amount1 < 350)
+            {
+                amount1 = 350;
             }
 
             // FPA LOGIC: pick FpaCharges by current BillingMonth + BillingYear
@@ -267,8 +286,9 @@ namespace BMSBT.BillServices
             //******************* FPA END HERE *****************// 
 
             //OPC — Round like Lotus (AwayFromZero); e.g. 5 × 9.9 → 50, not 49.5
+            // Uses billable units (Special Discount already applied to TotalUNits)
             double? opcRate = GetTaxAmount("OPC", tariff.TarrifType);
-            double opc = Math.Round(Convert.ToDouble(unitDifference1) * Convert.ToDouble(opcRate ?? 0), 0, MidpointRounding.AwayFromZero);
+            double opc = Math.Round(Convert.ToDouble(billableUnits) * Convert.ToDouble(opcRate ?? 0), 0, MidpointRounding.AwayFromZero);
 
             //PTV FEES
             double? ptvFee = GetTaxAmount("PTVFee", customer.PlotType);
@@ -519,6 +539,16 @@ namespace BMSBT.BillServices
             dbContext.SaveChanges();
 
             return $"Bill created successfully for customer {customer.CustomerName}.";
+        }
+
+        /// <summary>
+        /// TariffName "Special Discount" (also accepts common misspelling "Special Disount").
+        /// </summary>
+        private static bool IsSpecialDiscountTariff(string? tariffName)
+        {
+            var name = (tariffName ?? string.Empty).Trim();
+            return string.Equals(name, "Special Discount", StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(name, "Special Disount", StringComparison.OrdinalIgnoreCase);
         }
 
         private string SetGenerationFailure(CustomersDetail customer, string statusMessage, string returnMessage)
