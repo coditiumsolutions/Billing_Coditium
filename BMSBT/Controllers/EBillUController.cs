@@ -1051,7 +1051,9 @@ namespace BMSBT.Controllers
         }
 
         /// <summary>
-        /// Cancel unpaid electricity bill: set PaymentStatus = Cancelled on live and comparison rows.
+        /// Cancel unpaid electricity bill.
+        /// EBill_Comparison (PrintViewComparison): DELETE the comparison row only — do not touch ElectricityBills.
+        /// ElectricityBills (PrintView): set PaymentStatus = Cancelled (and sync matching comparison if present).
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -1091,48 +1093,49 @@ namespace BMSBT.Controllers
             var month = (mapped.BillingMonth ?? string.Empty).Trim();
             var year = (mapped.BillingYear ?? string.Empty).Trim();
 
-            // Prefer exact Uid on the opened table; also sync the paired live/comparison row by BT+Month+Year.
+            // PrintViewComparison: delete from EBillComparisons only — never touch ElectricityBills
             if (source == "EBill_Comparison")
             {
                 var comparison = await _dbContext.EBillComparisons.FirstOrDefaultAsync(b => b.Uid == id);
-                if (comparison != null)
+                if (comparison == null)
+                    return NotFound();
+
+                comparison.History = string.IsNullOrWhiteSpace(comparison.History)
+                    ? historyLine
+                    : comparison.History.TrimEnd() + Environment.NewLine + historyLine;
+
+                _dbContext.EBillComparisons.Remove(comparison);
+
+                // Allow Generate Bill to recreate this period
+                var customer = await _dbContext.CustomersDetails
+                    .FirstOrDefaultAsync(c => c.Btno != null && c.Btno.Trim() == bt);
+                if (customer != null)
                 {
-                    comparison.PaymentStatus = "Cancelled";
-                    comparison.History = string.IsNullOrWhiteSpace(comparison.History)
-                        ? historyLine
-                        : comparison.History.TrimEnd() + Environment.NewLine + historyLine;
-                    comparison.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
+                    customer.BillGenerationStatus = null;
+                    customer.BillStatus =
+                        $"Bill Cancelled (Comparison) for {month} {year} by {user}";
                 }
+
+                await _dbContext.SaveChangesAsync();
+
+                TempData["SuccessMessage"] =
+                    $"Bill {bt} ({month} {year}) deleted from E-Bills Comparison.";
+                return RedirectToAction(nameof(AllBillsComparison));
             }
-            else
+
+            // PrintView (ElectricityBills): mark Cancelled; sync matching comparison row if present
+            var live = await _dbContext.ElectricityBills.FirstOrDefaultAsync(b => b.Uid == id);
+            if (live != null)
             {
-                var live = await _dbContext.ElectricityBills.FirstOrDefaultAsync(b => b.Uid == id);
-                if (live != null)
-                {
-                    live.PaymentStatus = "Cancelled";
-                    live.History = string.IsNullOrWhiteSpace(live.History)
-                        ? historyLine
-                        : live.History.TrimEnd() + Environment.NewLine + historyLine;
-                    live.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
-                }
+                live.PaymentStatus = "Cancelled";
+                live.History = string.IsNullOrWhiteSpace(live.History)
+                    ? historyLine
+                    : live.History.TrimEnd() + Environment.NewLine + historyLine;
+                live.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
             }
 
             if (!string.IsNullOrWhiteSpace(bt) && !string.IsNullOrWhiteSpace(month) && !string.IsNullOrWhiteSpace(year))
             {
-                var liveMatch = await _dbContext.ElectricityBills
-                    .Where(b => b.Btno == bt && b.BillingMonth == month && b.BillingYear == year)
-                    .OrderByDescending(b => b.Uid)
-                    .FirstOrDefaultAsync();
-                if (liveMatch != null
-                    && CustomersMaintenanceController.IsCancellablePaymentStatus(liveMatch.PaymentStatus))
-                {
-                    liveMatch.PaymentStatus = "Cancelled";
-                    liveMatch.History = string.IsNullOrWhiteSpace(liveMatch.History)
-                        ? historyLine
-                        : liveMatch.History.TrimEnd() + Environment.NewLine + historyLine;
-                    liveMatch.LastUpdated = DateTime.Now.ToString("dd-MMM-yyyy HH:mm");
-                }
-
                 var comparisonMatch = await _dbContext.EBillComparisons
                     .Where(b => b.Btno == bt && b.BillingMonth == month && b.BillingYear == year)
                     .OrderByDescending(b => b.Uid)
@@ -1259,6 +1262,7 @@ SELECT
     b.MeterNo,
     b.PaymentStatus,
     CAST(b.AmountPaid AS decimal(18,2)) AS AmountPaid,
+    b.AdvanceAmount,
     b.PaymentDate,
     b.PaymentMethod,
     b.BankDetail,
@@ -1341,6 +1345,7 @@ WHERE b.uid = @id";
                         MeterNo = Str(reader["MeterNo"]),
                         PaymentStatus = Str(reader["PaymentStatus"]),
                         AmountPaid = Dec(reader["AmountPaid"]),
+                        AdvanceAmount = Int(reader["AdvanceAmount"]),
                         PaymentDate = Date(reader["PaymentDate"]),
                         PaymentMethod = Str(reader["PaymentMethod"]),
                         BankDetail = Str(reader["BankDetail"]),

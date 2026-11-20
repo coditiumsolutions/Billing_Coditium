@@ -37,6 +37,9 @@ public partial class ElectricityBill
     public string? PaymentStatus { get; set; }
     public decimal? AmountPaid { get; set; }
 
+    /// <summary>Advance / overpayment carried to next bill (DB: AdvanceAmount).</summary>
+    public int? AdvanceAmount { get; set; }
+
     public DateOnly? PaymentDate { get; set; }
 
     public string? PaymentMethod { get; set; }

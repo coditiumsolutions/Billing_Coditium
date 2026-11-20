@@ -1,5 +1,6 @@
 ﻿using BMSBT.Models.MyObjects;
 using BMSBT.Models;
+using BMSBT.Services;
 using System.Data.Entity;
 using Microsoft.VisualBasic;
 using DevExpress.XtraRichEdit.Commands;
@@ -424,6 +425,40 @@ namespace BMSBT.BillServices
                     return intValue - remainder;        // round down
             }
 
+            int amountInDueDate = RoundToNearestTen(Convert.ToDecimal(billAmount) + Convert.ToDecimal(arrears));
+            int amountAfterDueDate = RoundToNearestTen(
+                Convert.ToDecimal(billAmount) + Convert.ToDecimal(surcharge) + Convert.ToDecimal(arrears));
+            int surchargeInt = (int)surcharge;
+
+            // Previous month AdvanceAmount (> 0) reduces / pays the current bill
+            // If advance >= AmountInDueDate → Paid, RemainingAdvance = advance - AmountInDueDate
+            // If advance < AmountInDueDate → AmountInDueDate -= advance, AdvanceAmount = 0, Unpaid
+            int previousAdvance = GetPreviousAdvanceAmount(
+                customer.Btno, PreviousMonth, previousYear, isNetMeter);
+
+            var advanceResult = MaintenanceAdvanceAmountApplier.Apply(
+                amountInDueDate, surchargeInt, amountAfterDueDate, previousAdvance);
+
+            amountInDueDate = advanceResult.AmountInDueDate;
+            surchargeInt = advanceResult.Surcharge;
+            amountAfterDueDate = advanceResult.AmountAfterDueDate;
+
+            string paymentStatus = advanceResult.FullyCoveredByAdvance ? "Paid" : "Unpaid";
+            int amountPaid = advanceResult.FullyCoveredByAdvance ? amountInDueDate : 0;
+            int? currentAdvanceAmount = previousAdvance > 0
+                ? (advanceResult.FullyCoveredByAdvance
+                    ? Math.Max(0, advanceResult.RemainingAdvance)
+                    : 0)
+                : null;
+
+            string? advanceHistory = null;
+            if (previousAdvance > 0)
+            {
+                advanceHistory = advanceResult.FullyCoveredByAdvance
+                    ? $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Advance {previousAdvance} applied; bill Paid; RemainingAdvance={currentAdvanceAmount ?? 0}"
+                    : $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Advance {previousAdvance} applied; AmountInDue reduced; AdvanceAmount=0";
+                ClearPreviousAdvanceAmount(customer.Btno, PreviousMonth, previousYear, isNetMeter);
+            }
 
             // Create the new bill: Net Meter → ElectricityBillsNetMeter; else → EBill_Comparison
             string invoiceMonth = DateTime.ParseExact(currentBillingMonth, "MMMM", null).ToString("MM");
@@ -442,9 +477,9 @@ namespace BMSBT.BillServices
                     BillingYear = currentBillingYear,
                     EnergyCoast = Convert.ToInt32(EnergyCoast),
                     CurrentBill = Math.Round(Convert.ToDecimal(billAmount)),
-                    BillAmountInDueDate = RoundToNearestTen(Convert.ToDecimal(billAmount) + Convert.ToDecimal(arrears)),
-                    BillSurcharge = (int?)surcharge,
-                    BillAmountAfterDueDate = RoundToNearestTen(Convert.ToDecimal(billAmount) + Convert.ToDecimal(surcharge) + Convert.ToDecimal(arrears)),
+                    BillAmountInDueDate = amountInDueDate,
+                    BillSurcharge = surchargeInt,
+                    BillAmountAfterDueDate = amountAfterDueDate,
                     CustomerName = customer.CustomerName,
                     IssueDate = IssueDate,
                     DueDate = DueDate,
@@ -468,8 +503,11 @@ namespace BMSBT.BillServices
                     BillAmount = Convert.ToDecimal(billAmount),
                     Arrears = Convert.ToDecimal(arrears),
                     FPACHARGES = Convert.ToDecimal(TotalFPACHAR),
-                    AmountPaid = 0,
-                    PaymentStatus = "Unpaid",
+                    AmountPaid = amountPaid,
+                    AdvanceAmount = currentAdvanceAmount,
+                    PaymentStatus = paymentStatus,
+                    PaymentDate = advanceResult.FullyCoveredByAdvance ? DateOnly.FromDateTime(DateTime.Today) : null,
+                    History = advanceHistory,
                     CreatedBy = UserName,
                     CreateOn = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                     TariffType = customer.TariffType,
@@ -489,9 +527,9 @@ namespace BMSBT.BillServices
                     BillingYear = currentBillingYear,
                     EnergyCoast = Convert.ToInt32(EnergyCoast),
                     CurrentBill = Math.Round(Convert.ToDecimal(billAmount)),
-                    BillAmountInDueDate = RoundToNearestTen(Convert.ToDecimal(billAmount) + Convert.ToDecimal(arrears)),
-                    BillSurcharge = (int?)surcharge,
-                    BillAmountAfterDueDate = RoundToNearestTen(Convert.ToDecimal(billAmount) + Convert.ToDecimal(surcharge) + Convert.ToDecimal(arrears)),
+                    BillAmountInDueDate = amountInDueDate,
+                    BillSurcharge = surchargeInt,
+                    BillAmountAfterDueDate = amountAfterDueDate,
 
                     CustomerName = customer.CustomerName,
                     IssueDate = IssueDate,
@@ -523,8 +561,11 @@ namespace BMSBT.BillServices
                     SalesTax = Convert.ToDecimal(salesTaxAmount),
                     ExtraTax = Convert.ToDecimal(extraTaxAmount),
                     IncomeTax = Convert.ToDecimal(incomeTaxAmount),
-                    AmountPaid = 0,
-                    PaymentStatus = "Unpaid",
+                    AmountPaid = amountPaid,
+                    AdvanceAmount = currentAdvanceAmount,
+                    PaymentStatus = paymentStatus,
+                    PaymentDate = advanceResult.FullyCoveredByAdvance ? DateOnly.FromDateTime(DateTime.Today) : null,
+                    History = advanceHistory,
                     CreatedBy = UserName,
                     CreateOn = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                     InvoiceNo = invoiceNo,
@@ -549,6 +590,109 @@ namespace BMSBT.BillServices
             var name = (tariffName ?? string.Empty).Trim();
             return string.Equals(name, "Special Discount", StringComparison.OrdinalIgnoreCase)
                    || string.Equals(name, "Special Disount", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Reads AdvanceAmount from previous billing period (live / comparison / net meter).
+        /// </summary>
+        private int GetPreviousAdvanceAmount(string? btno, string previousMonth, string previousYear, bool isNetMeter)
+        {
+            if (string.IsNullOrWhiteSpace(btno)
+                || string.IsNullOrWhiteSpace(previousMonth)
+                || string.IsNullOrWhiteSpace(previousYear))
+            {
+                return 0;
+            }
+
+            var bt = btno.Trim();
+            var month = previousMonth.Trim();
+            var year = previousYear.Trim();
+
+            if (isNetMeter)
+            {
+                var nm = dbContext.ElectricityBillsNetMeters
+                    .Where(b => b.Btno != null && b.Btno.Trim() == bt
+                                && b.BillingMonth != null && b.BillingMonth.Trim() == month
+                                && b.BillingYear != null && b.BillingYear.Trim() == year
+                                && b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                    .OrderByDescending(b => b.Uid)
+                    .Select(b => b.AdvanceAmount)
+                    .FirstOrDefault();
+                return nm ?? 0;
+            }
+
+            var live = dbContext.ElectricityBills
+                .Where(b => b.Btno != null && b.Btno.Trim() == bt
+                            && b.BillingMonth != null && b.BillingMonth.Trim() == month
+                            && b.BillingYear != null && b.BillingYear.Trim() == year
+                            && b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                .OrderByDescending(b => b.Uid)
+                .Select(b => b.AdvanceAmount)
+                .FirstOrDefault();
+            if (live.HasValue && live.Value > 0)
+                return live.Value;
+
+            var comparison = dbContext.EBillComparisons
+                .Where(b => b.Btno != null && b.Btno.Trim() == bt
+                            && b.BillingMonth != null && b.BillingMonth.Trim() == month
+                            && b.BillingYear != null && b.BillingYear.Trim() == year
+                            && b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                .OrderByDescending(b => b.Uid)
+                .Select(b => b.AdvanceAmount)
+                .FirstOrDefault();
+            return comparison ?? 0;
+        }
+
+        /// <summary>
+        /// Clears previous period AdvanceAmount after it has been applied to the new bill.
+        /// </summary>
+        private void ClearPreviousAdvanceAmount(string? btno, string previousMonth, string previousYear, bool isNetMeter)
+        {
+            if (string.IsNullOrWhiteSpace(btno)
+                || string.IsNullOrWhiteSpace(previousMonth)
+                || string.IsNullOrWhiteSpace(previousYear))
+            {
+                return;
+            }
+
+            var bt = btno.Trim();
+            var month = previousMonth.Trim();
+            var year = previousYear.Trim();
+
+            if (isNetMeter)
+            {
+                foreach (var row in dbContext.ElectricityBillsNetMeters
+                    .Where(b => b.Btno != null && b.Btno.Trim() == bt
+                                && b.BillingMonth != null && b.BillingMonth.Trim() == month
+                                && b.BillingYear != null && b.BillingYear.Trim() == year
+                                && b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                    .ToList())
+                {
+                    row.AdvanceAmount = 0;
+                }
+
+                return;
+            }
+
+            foreach (var row in dbContext.ElectricityBills
+                .Where(b => b.Btno != null && b.Btno.Trim() == bt
+                            && b.BillingMonth != null && b.BillingMonth.Trim() == month
+                            && b.BillingYear != null && b.BillingYear.Trim() == year
+                            && b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                .ToList())
+            {
+                row.AdvanceAmount = 0;
+            }
+
+            foreach (var row in dbContext.EBillComparisons
+                .Where(b => b.Btno != null && b.Btno.Trim() == bt
+                            && b.BillingMonth != null && b.BillingMonth.Trim() == month
+                            && b.BillingYear != null && b.BillingYear.Trim() == year
+                            && b.AdvanceAmount != null && b.AdvanceAmount > 0)
+                .ToList())
+            {
+                row.AdvanceAmount = 0;
+            }
         }
 
         private string SetGenerationFailure(CustomersDetail customer, string statusMessage, string returnMessage)

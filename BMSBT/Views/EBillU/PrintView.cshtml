@@ -349,6 +349,12 @@
                     <th>Late-Bill</th>
                     <td>@Fmt(Model.BillAmountAfterDueDate)</td>
                 </tr>
+                <tr>
+                    <th>Advance Amount</th>
+                    <td>@Fmt(Model.AdvanceAmount)</td>
+                    <th>Amount Paid</th>
+                    <td>@Fmt(Model.AmountPaid)</td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -540,7 +546,14 @@
                         </button>
                     </div>
                     <div class="modal-body">
-                        <p class="mb-2">Cancel this unpaid electricity bill? Status will be set to <strong>Cancelled</strong>.</p>
+                        @if (string.Equals(billSource, "EBill_Comparison", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <p class="mb-2">Cancel this unpaid comparison bill? It will be <strong>deleted from E-Bills Comparison</strong> only (ElectricityBills is not changed).</p>
+                        }
+                        else
+                        {
+                            <p class="mb-2">Cancel this unpaid electricity bill? Status will be set to <strong>Cancelled</strong>.</p>
+                        }
                         <p class="mb-3 text-muted small">
                             BT @Model.Btno · @Model.BillingMonth @Model.BillingYear · Status @Model.PaymentStatus
                         </p>

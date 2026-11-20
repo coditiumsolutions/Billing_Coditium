@@ -47,6 +47,9 @@ public partial class EBillComparison
 
     public int? AmountPaid { get; set; }
 
+    /// <summary>Advance / overpayment carried to next bill (DB: AdvanceAmount).</summary>
+    public int? AdvanceAmount { get; set; }
+
     public DateOnly? PaymentDate { get; set; }
 
     public string? PaymentMethod { get; set; }
