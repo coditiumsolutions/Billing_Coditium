@@ -130,9 +130,10 @@ namespace BMSBT.Controllers
             int? page,
             int? pageSize)
         {
+            // Multi BTNo: comma / semicolon / newline separated (same as GenerateBillMSearch)
             return BuildGenerateBillPage(
                 selectedProject, selectedBlock, selectedStatus, btNoSearch, page, pageSize,
-                isMultiBtSearch: false);
+                isMultiBtSearch: true);
         }
 
         /// <summary>

@@ -112,4 +112,8 @@ public partial class CustomersDetail
 
     [Display(Name = "Income Tax")]
     public string? IncomeTax { get; set; }
+
+    /// <summary>Multiplication / meter factor used for Commercial MDIAmount (MF × 1250 × MDIReading).</summary>
+    [Display(Name = "MF")]
+    public int? MF { get; set; }
 }

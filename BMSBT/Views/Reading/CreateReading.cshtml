@@ -283,6 +283,15 @@
                 </div>
             </div>
 
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="MDIReading">MDI Reading</label>
+                <div class="form-field-col">
+                    <input asp-for="MDIReading" type="number" step="0.01" class="form-control" />
+                </div>
+                <div class="form-label-col"></div>
+                <div class="form-field-col"></div>
+            </div>
+
             <div class="reading-form-actions">
                 <button type="submit" id="readingSubmitBtn" class="btn btn-reading btn-reading-save">@(ViewBag.IsExistingReading == true ? "Update" : "Save")</button>
                 <a asp-controller="SGCustomers" asp-action="GenerateBill" class="btn btn-reading btn-reading-cancel">Cancel</a>

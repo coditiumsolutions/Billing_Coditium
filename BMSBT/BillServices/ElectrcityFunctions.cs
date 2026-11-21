@@ -139,8 +139,12 @@ namespace BMSBT.BillServices
                 }
             }
 
-
-
+            // BSC (Bahria Self Consumption): Arrears always 0
+            bool isBsc = IsBscTariff(customer.TariffName);
+            if (isBsc)
+            {
+                arrears = 0;
+            }
 
             //Reading Fetch from Db (trim-safe BTNo + Month + Year)
             var btno = (customer.Btno ?? string.Empty).Trim();
@@ -159,9 +163,13 @@ namespace BMSBT.BillServices
                     $"Reading sheet not found for customer {customer.CustomerName}.");
             }
 
-            //Units Diffrence calculation by reading subtraction Here 
-            int unitDifference1 =Convert.ToInt32(reading.Present1) - Convert.ToInt32(reading.Previous1);
-            decimal ? TotalUNits  = unitDifference1;
+            // Units = (ReadingCurrent − ReadingPrevious) × MultiFactor
+            // MultiFactor = CustomersDetail.MF (null / <= 0 → 1)
+            // Difference1 = raw meter difference (without MF); TotalUnit = Round(Units × MultiFactor, 0)
+            int unitDifference1 = Convert.ToInt32(reading.Present1) - Convert.ToInt32(reading.Previous1);
+            int mfFromCustomer = customer.MF ?? 0;
+            int multiFactor = mfFromCustomer > 0 ? mfFromCustomer : 1;
+            decimal? TotalUNits = (decimal)RoundPlaces((double)unitDifference1 * multiFactor, 0);
 
             if (reading.Previous1 < 0 || reading.Present1 < 0)
             {
@@ -169,8 +177,6 @@ namespace BMSBT.BillServices
                     $"Previous Or Present Reading cannot be Negative for {month} {year}",
                     $"Wrong Reading for customer {customer.CustomerName}.");
             }
-
-
 
             if (unitDifference1 < 0)
             {
@@ -183,10 +189,10 @@ namespace BMSBT.BillServices
             // Difference1 stays as raw meter difference; billable TotalUnit / amount use discounted units
             if (IsSpecialDiscountTariff(customer.TariffName))
             {
-                TotalUNits = Math.Max(0m, (TotalUNits ?? 0m) - 300m);
+                TotalUNits = (decimal)RoundPlaces((double)Math.Max(0m, (TotalUNits ?? 0m) - 300m), 0);
             }
 
-            int billableUnits = Convert.ToInt32(TotalUNits ?? 0m);
+            int billableUnits = (int)(TotalUNits ?? 0m);
 
             //Tarrif rate multiply units  to calculate Bill Amount 
 
@@ -231,6 +237,7 @@ namespace BMSBT.BillServices
             }
 
             // FPA LOGIC: pick FpaCharges by current BillingMonth + BillingYear
+            // BSC: FPA always 0 (no FPA lookup / no missing-FPA failure)
             // If no matching BillingMonth/BillingYear → FPA = 0
             // Else use that row's FPARate; units from that row's FpaMonth/FpaYear
             // Only when bill.TotalUnit > 50; otherwise FPA = 0
@@ -239,154 +246,163 @@ namespace BMSBT.BillServices
             // val3 = Round((val1 + val2) * 18 / 100, 0)
             // val4 (FPA) = val1 + val2 + val3
             double TotalFPACHAR = 0;
-            var billingMonthKey = (currentBillingMonth ?? string.Empty).Trim();
-            var billingYearKey = (currentBillingYear ?? string.Empty).Trim();
-
-            var fpaCandidates = dbContext.FpaCharges
-                .Where(f => f.Status == true
-                            && f.BillingMonth != null
-                            && f.BillingMonth != ""
-                            && f.BillingYear != null
-                            && f.BillingYear != ""
-                            && f.FpaRate != null)
-                .Select(f => new { f.BillingMonth, f.BillingYear, f.FpaMonth, f.FpaYear, f.FpaRate })
-                .ToList();
-
-            var fpaSetup = fpaCandidates.FirstOrDefault(f =>
-                string.Equals(f.BillingMonth!.Trim(), billingMonthKey, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(f.BillingYear!.Trim(), billingYearKey, StringComparison.OrdinalIgnoreCase));
-
-            if (fpaSetup != null)
+            if (!isBsc)
             {
-                var fpaMonth = (fpaSetup.FpaMonth ?? string.Empty).Trim();
-                var fpaYear = (fpaSetup.FpaYear ?? string.Empty).Trim();
-                var fpaRate = Convert.ToDouble(fpaSetup.FpaRate);
-                var periodKey = $"{fpaMonth}|{fpaYear}";
+                var billingMonthKey = (currentBillingMonth ?? string.Empty).Trim();
+                var billingYearKey = (currentBillingYear ?? string.Empty).Trim();
 
-                var fpaBillUnitsByPeriod = LoadBillUnitsByPeriodForFpa(customer.Btno, isNetMeter);
+                var fpaCandidates = dbContext.FpaCharges
+                    .Where(f => f.Status == true
+                                && f.BillingMonth != null
+                                && f.BillingMonth != ""
+                                && f.BillingYear != null
+                                && f.BillingYear != ""
+                                && f.FpaRate != null)
+                    .Select(f => new { f.BillingMonth, f.BillingYear, f.FpaMonth, f.FpaYear, f.FpaRate })
+                    .ToList();
 
-                if (string.IsNullOrEmpty(fpaMonth)
-                    || string.IsNullOrEmpty(fpaYear)
-                    || !fpaBillUnitsByPeriod.TryGetValue(periodKey, out var fpaBillUnits))
+                var fpaSetup = fpaCandidates.FirstOrDefault(f =>
+                    string.Equals(f.BillingMonth!.Trim(), billingMonthKey, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(f.BillingYear!.Trim(), billingYearKey, StringComparison.OrdinalIgnoreCase));
+
+                if (fpaSetup != null)
                 {
-                    return SetGenerationFailure(customer,
-                        $"Bill for FPA not found for: {fpaMonth} {fpaYear}",
-                        $"Bill for FPA not found for: {fpaMonth} {fpaYear} (BT No {customer.Btno}).");
-                }
+                    var fpaMonth = (fpaSetup.FpaMonth ?? string.Empty).Trim();
+                    var fpaYear = (fpaSetup.FpaYear ?? string.Empty).Trim();
+                    var fpaRate = Convert.ToDouble(fpaSetup.FpaRate);
+                    var periodKey = $"{fpaMonth}|{fpaYear}";
 
-                double totalUnits = Convert.ToDouble(fpaBillUnits);
-                if (totalUnits > 50)
-                {
-                    double val1 = Math.Round(totalUnits * fpaRate, 0);
-                    double val2 = Math.Round(val1 * 1.5 / 100, 0);
-                    double val3 = Math.Round((val1 + val2) * 18 / 100, 0);
-                    TotalFPACHAR = val1 + val2 + val3;
+                    var fpaBillUnitsByPeriod = LoadBillUnitsByPeriodForFpa(customer.Btno, isNetMeter);
+
+                    if (string.IsNullOrEmpty(fpaMonth)
+                        || string.IsNullOrEmpty(fpaYear)
+                        || !fpaBillUnitsByPeriod.TryGetValue(periodKey, out var fpaBillUnits))
+                    {
+                        return SetGenerationFailure(customer,
+                            $"Bill for FPA not found for: {fpaMonth} {fpaYear}",
+                            $"Bill for FPA not found for: {fpaMonth} {fpaYear} (BT No {customer.Btno}).");
+                    }
+
+                    double totalUnits = Convert.ToDouble(fpaBillUnits);
+                    if (totalUnits > 50)
+                    {
+                        double val1 = Math.Round(totalUnits * fpaRate, 0);
+                        double val2 = Math.Round(val1 * 1.5 / 100, 0);
+                        double val3 = Math.Round((val1 + val2) * 18 / 100, 0);
+                        TotalFPACHAR = val1 + val2 + val3;
+                    }
                 }
             }
 
             //******************* FPA END HERE *****************// 
 
-            //OPC — Round like Lotus (AwayFromZero); e.g. 5 × 9.9 → 50, not 49.5
-            // Uses billable units (Special Discount already applied to TotalUNits)
-            double? opcRate = GetTaxAmount("OPC", tariff.TarrifType);
-            double opc = Math.Round(Convert.ToDouble(billableUnits) * Convert.ToDouble(opcRate ?? 0), 0, MidpointRounding.AwayFromZero);
-
-            //PTV FEES
-            double? ptvFee = GetTaxAmount("PTVFee", customer.PlotType);
-
-            // MDIAmount — Commercial only: MultiFactor × 1250 × ReadingSheet.MDIReading (MultiFactor = 1 for now)
-            const double multiFactor = 1;
-            double mdiAmount = 0;
-            if (string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
-                && reading.MDIReading.HasValue)
+            // OPC = Round(Units × OPC Rate, 0); BSC: OPC = 0
+            double opc = 0;
+            if (!isBsc)
             {
-                mdiAmount = Math.Round(
-                    multiFactor * 1250 * Convert.ToDouble(reading.MDIReading.Value),
-                    0,
-                    MidpointRounding.AwayFromZero);
+                double? opcRate = GetTaxAmount("OPC", tariff.TarrifType);
+                opc = RoundPlaces(Convert.ToDouble(billableUnits) * Convert.ToDouble(opcRate ?? 0), 0);
             }
 
-            // GST & ENERGY COAST — 18% inclusive GST (Lotus Round / AwayFromZero)
-            // EnergyCoast = Units * Rate                         (amount1 / gross)
-            // calcGst     = ROUND(EnergyCoast - (EnergyCoast / 1.18))
-            // EnergyCoast = EnergyCoast - calcGst                (ex-GST)
-            // GST         = calcGst
-            // Example: 320*54.5=17440 → GST=2660 → EnergyCoast=14780
+            //PTV FEES (tax config — used in bill total)
+            // BSC: PTVFee = 0 (Lotus Else branch when TariffName is not Res/Comm/Special Discount)
+            double? ptvFee = isBsc ? 0 : GetTaxAmount("PTVFee", customer.PlotType);
+
+            // MDIAmount — Commercial only (Plot_Category ≈ TariffName / Category / PlotType):
+            // MultiFactor = CustomersDetail.MF (null/empty → 1)
+            // MDIReading  = ReadingSheet.MDIReading (null → 0)
+            // MDIAmount   = MultiFactor × 1250 × MDIReading
+            // Same calculated value is written to EBill_Comparison.PTVFee and EBill_Comparison.MDIAmount
+            bool isCommercial = string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(customer.Category?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(customer.PlotType?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase);
+
+            double mdiAmount = 0;
+            if (isCommercial)
+            {
+                // Same MultiFactor as units (CustomersDetail.MF; null/<=0 → 1)
+                double mdiMultiFactor = multiFactor;
+                double mdiReading = reading.MDIReading.HasValue
+                    ? Convert.ToDouble(reading.MDIReading.Value)
+                    : 0;
+
+                mdiAmount = mdiMultiFactor * 1250 * mdiReading;
+            }
+
+            // GST = Round(SumAmount − (SumAmount/1.18), 0); EnergyCoast = SumAmount − GST
+            // BSC: GST = 0 and EnergyCoast stays as full SumAmount (no 1.18 split)
             var gst = GetTaxAmount("GST", customer.PlotType); // loaded for config; split uses hard-coded 1.18
             double EnergyCoast = Convert.ToDouble(amount1);
-            double calcGst = Math.Round(EnergyCoast - (EnergyCoast / 1.18), 0, MidpointRounding.AwayFromZero);
-            EnergyCoast = EnergyCoast - calcGst;
+            double calcGst = 0;
+            if (!isBsc)
+            {
+                calcGst = RoundPlaces(EnergyCoast - (EnergyCoast / 1.18), 0);
+                EnergyCoast = EnergyCoast - calcGst;
+            }
             double calcgst = calcGst; // keep existing downstream variable name
 
-            // FURTHERTAX — only when CustomersDetail.FurtherTax = Yes AND TariffName = Commercial
-            // amountFurtherTax = EnergyCost
-            // amountLess = Round(amountFurtherTax * 18/100, 0)
-            // FurtherTax = Round((amountFurtherTax - amountLess) * 4/100, 0)
+            // FURTHERTAX = Round((Amount − 18%) × 4%, 0) — Commercial + FurtherTax=Yes only
             double furtherTax = 0;
-            if (string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
+            if (!isBsc
+                && string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(customer.FurtherTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase))
             {
                 double amountFurtherTax = EnergyCoast;
-                double amountLess = Math.Round(amountFurtherTax * 18 / 100, 0, MidpointRounding.AwayFromZero);
+                double amountLess = RoundPlaces(amountFurtherTax * 18 / 100, 0);
                 amountFurtherTax = amountFurtherTax - amountLess;
-                furtherTax = Math.Round(amountFurtherTax * 4 / 100, 0, MidpointRounding.AwayFromZero);
+                furtherTax = RoundPlaces(amountFurtherTax * 4 / 100, 0);
             }
 
             // ExtraTax / IncomeTax base = EnergyCoast; SalesTax base = EnergyCoast + FPA
             double sumAmountTax = Convert.ToDouble(amount1);
             double taxBaseEnergy = EnergyCoast;
 
-            // SALESTAX — Commercial + CustomersDetail.SalesTax = Yes
-            // SumAmount <= 600 → 0
-            // else base = EnergyCoast + FPA, strip 18%, then: base > 15000 → 7.5%, else → 5%
+            // SalesTax = Round((Amount − 18%) × 7.5% / 5%, 0) — Commercial + SalesTax=Yes
             double salesTaxAmount = 0;
-            if (string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
+            if (!isBsc
+                && string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(customer.SalesTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase)
                 && sumAmountTax > 600)
             {
                 double salesTaxBase = EnergyCoast + TotalFPACHAR;
                 double billAmountForSalesTax = salesTaxBase;
-                double amountLess = Math.Round(billAmountForSalesTax * 18 / 100, 0, MidpointRounding.AwayFromZero);
+                double amountLess = RoundPlaces(billAmountForSalesTax * 18 / 100, 0);
                 billAmountForSalesTax = billAmountForSalesTax - amountLess;
                 // Threshold uses original base (before strip)
                 if (salesTaxBase > 15000)
-                    salesTaxAmount = Math.Round(billAmountForSalesTax * 7.5 / 100, 0, MidpointRounding.AwayFromZero);
+                    salesTaxAmount = RoundPlaces(billAmountForSalesTax * 7.5 / 100, 0);
                 else
-                    salesTaxAmount = Math.Round(billAmountForSalesTax * 5 / 100, 0, MidpointRounding.AwayFromZero);
+                    salesTaxAmount = RoundPlaces(billAmountForSalesTax * 5 / 100, 0);
             }
 
-            // EXTRATAX — Commercial + CustomersDetail.ExtraTax = Yes
-            // SumAmount <= 600 → 0
-            // else base = EnergyCoast, strip 18%, then: <=15000 → 7%; >15000 & <=50000 → 15%; >50000 → 17%
+            // ExtraTax = Round((Amount − 18%) × 7% / 15% / 17%, 0) — Commercial + ExtraTax=Yes
             double extraTaxAmount = 0;
-            if (string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
+            if (!isBsc
+                && string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(customer.ExtraTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase)
                 && sumAmountTax > 600)
             {
                 double billAmountForExtraTax = taxBaseEnergy;
-                double amountLess = Math.Round(billAmountForExtraTax * 18 / 100, 0, MidpointRounding.AwayFromZero);
+                double amountLess = RoundPlaces(billAmountForExtraTax * 18 / 100, 0);
                 double taxableBase = billAmountForExtraTax - amountLess;
 
                 if (taxBaseEnergy <= 15000)
-                    extraTaxAmount = Math.Round(taxableBase * 7 / 100, 0, MidpointRounding.AwayFromZero);
+                    extraTaxAmount = RoundPlaces(taxableBase * 7 / 100, 0);
                 else if (taxBaseEnergy <= 50000)
-                    extraTaxAmount = Math.Round(taxableBase * 15 / 100, 0, MidpointRounding.AwayFromZero);
+                    extraTaxAmount = RoundPlaces(taxableBase * 15 / 100, 0);
                 else
-                    extraTaxAmount = Math.Round(taxableBase * 17 / 100, 0, MidpointRounding.AwayFromZero);
+                    extraTaxAmount = RoundPlaces(taxableBase * 17 / 100, 0);
             }
 
-            // INCOMETAX — CustomersDetail.IncomeTax = Yes; SumAmount <= 600 → 0
-            // Commercial: TaxableAmount = EnergyCoast − Round(EnergyCoast×18%,0)
-            //   <= 500 → 0; >500 & <=20000 → Round(Taxable×10%,0);
-            //   >20000 → 1950 + Round((Taxable−20000)×12%,0)
-            // Residential (NTN empty): 0 for now (no residential rate provided)
+            // IncomeTax = Round(Amount × 10%, 0) / Round((Amount−20000) × 12%, 0) + 1950
             double incomeTaxAmount = 0;
-            if (string.Equals(customer.IncomeTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase)
+            if (!isBsc
+                && string.Equals(customer.IncomeTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase)
                 && sumAmountTax > 600
                 && string.Equals(customer.TariffName?.Trim(), "Commercial", StringComparison.OrdinalIgnoreCase))
             {
                 double taxableAmount = taxBaseEnergy;
-                double amountLess = Math.Round(taxableAmount * 18 / 100, 0, MidpointRounding.AwayFromZero);
+                double amountLess = RoundPlaces(taxableAmount * 18 / 100, 0);
                 taxableAmount = taxableAmount - amountLess;
 
                 if (taxableAmount <= 500)
@@ -395,39 +411,29 @@ namespace BMSBT.BillServices
                 }
                 else if (taxableAmount <= 20000)
                 {
-                    incomeTaxAmount = Math.Round(taxableAmount * 10 / 100, 0, MidpointRounding.AwayFromZero);
+                    incomeTaxAmount = RoundPlaces(taxableAmount * 10 / 100, 0);
                 }
                 else
                 {
-                    incomeTaxAmount = Math.Round((taxableAmount - 20000) * 12 / 100, 0, MidpointRounding.AwayFromZero);
+                    incomeTaxAmount = RoundPlaces((taxableAmount - 20000) * 12 / 100, 0);
                     incomeTaxAmount = 1950 + incomeTaxAmount;
                 }
             }
 
-            // BillAmount / TotalBill
-            double billAmount = Math.Round(
+            // CurrentBill (tax PTV + MDI both included when applicable)
+            double billAmount = RoundPlaces(
                 EnergyCoast + opc + Convert.ToDouble(ptvFee ?? 0) + calcgst + TotalFPACHAR
                 + furtherTax + mdiAmount + salesTaxAmount + extraTaxAmount + incomeTaxAmount,
-                0,
-                MidpointRounding.AwayFromZero);
+                0);
 
-            // Calculate surcharge as 10% of EnergyCoast and round that as well
-            double surcharge = Math.Round(EnergyCoast * 10 / 100, 0, MidpointRounding.AwayFromZero);
+            // BillSurcharge = Round(AmountSurcharge × 10%, 0)
+            double surcharge = RoundPlaces(EnergyCoast * 10 / 100, 0);
 
-
-            int RoundToNearestTen(decimal value)
-            {
-                int intValue = (int)Math.Floor(value);
-                int remainder = intValue % 10;
-                if (remainder >= 5)
-                    return intValue + (10 - remainder); // round up
-                else
-                    return intValue - remainder;        // round down
-            }
-
-            int amountInDueDate = RoundToNearestTen(Convert.ToDecimal(billAmount) + Convert.ToDecimal(arrears));
-            int amountAfterDueDate = RoundToNearestTen(
-                Convert.ToDecimal(billAmount) + Convert.ToDecimal(surcharge) + Convert.ToDecimal(arrears));
+            // BillAmountInDueDate = Round(CurrentBill + Arrears, -1) → nearest 10
+            int amountInDueDate = (int)RoundPlaces(
+                Convert.ToDouble(billAmount) + Convert.ToDouble(arrears ?? 0), -1);
+            int amountAfterDueDate = (int)RoundPlaces(
+                Convert.ToDouble(billAmount) + Convert.ToDouble(surcharge) + Convert.ToDouble(arrears ?? 0), -1);
             int surchargeInt = (int)surcharge;
 
             // Previous month AdvanceAmount (> 0) reduces / pays the current bill
@@ -540,7 +546,7 @@ namespace BMSBT.BillServices
                     Sector = customer.Sector,
                     Block = customer.Block,
                     Opc = Convert.ToDecimal(opc),
-                    Ptvfee = Convert.ToDecimal(ptvFee),
+                    Ptvfee = Convert.ToDecimal(ptvFee ?? 0),
                     Furthertax = Convert.ToDecimal(furtherTax),
                     Gst = Convert.ToDecimal(calcgst),
                     PreviousReading1 = reading.Previous1,
@@ -561,6 +567,8 @@ namespace BMSBT.BillServices
                     SalesTax = Convert.ToDecimal(salesTaxAmount),
                     ExtraTax = Convert.ToDecimal(extraTaxAmount),
                     IncomeTax = Convert.ToDecimal(incomeTaxAmount),
+                    // MF@ = CustomersDetail.MF (factor used in Units formula)
+                    MfAt = multiFactor,
                     AmountPaid = amountPaid,
                     AdvanceAmount = currentAdvanceAmount,
                     PaymentStatus = paymentStatus,
@@ -570,6 +578,14 @@ namespace BMSBT.BillServices
                     CreateOn = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                     InvoiceNo = invoiceNo,
                 };
+
+                // MDI calculated value must be stored in BOTH PTVFee and MDIAmount
+                if (mdiAmount != 0)
+                {
+                    var mdiDecimal = Convert.ToDecimal(mdiAmount);
+                    newBill.MDIAmount = mdiDecimal;
+                    newBill.Ptvfee = mdiDecimal;
+                }
 
                 dbContext.EBillComparisons.Add(newBill);
                 customer.BillStatus = $"Bill Generated (Comparison) for {currentBillingMonth} {currentBillingYear}";
@@ -583,6 +599,16 @@ namespace BMSBT.BillServices
         }
 
         /// <summary>
+        /// VB/Lotus-style Round(number, places).
+        /// places = 0 → nearest integer; places = -1 → nearest 10.
+        /// </summary>
+        private static double RoundPlaces(double number, int places)
+        {
+            double scale = Math.Pow(10, places);
+            return Math.Round(number * scale, MidpointRounding.AwayFromZero) / scale;
+        }
+
+        /// <summary>
         /// TariffName "Special Discount" (also accepts common misspelling "Special Disount").
         /// </summary>
         private static bool IsSpecialDiscountTariff(string? tariffName)
@@ -590,6 +616,15 @@ namespace BMSBT.BillServices
             var name = (tariffName ?? string.Empty).Trim();
             return string.Equals(name, "Special Discount", StringComparison.OrdinalIgnoreCase)
                    || string.Equals(name, "Special Disount", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// TariffName BSC / Bahria Self Consumption (also "BSC  -  Multi Meter").
+        /// </summary>
+        private static bool IsBscTariff(string? tariffName)
+        {
+            var name = (tariffName ?? string.Empty).Trim();
+            return name.StartsWith("BSC", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

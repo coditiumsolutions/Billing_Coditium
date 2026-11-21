@@ -24,13 +24,19 @@ namespace BMSBT.Controllers
         private readonly ElectrcityFunctions ElectrcityFunctions;
         private readonly ICurrentOperatorService _operatorService;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IEBillComparisonArchiveService _comparisonArchiveService;
 
-        public EBillUController(IHttpClientFactory httpClientFactory, BmsbtContext dbContext, ICurrentOperatorService operatorService)
+        public EBillUController(
+            IHttpClientFactory httpClientFactory,
+            BmsbtContext dbContext,
+            ICurrentOperatorService operatorService,
+            IEBillComparisonArchiveService comparisonArchiveService)
         {
             _dbContext = dbContext;
             ElectrcityFunctions = new ElectrcityFunctions(_dbContext);
             _operatorService = operatorService;
             _httpClientFactory = httpClientFactory;
+            _comparisonArchiveService = comparisonArchiveService;
         }
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -1052,7 +1058,7 @@ namespace BMSBT.Controllers
 
         /// <summary>
         /// Cancel unpaid electricity bill.
-        /// EBill_Comparison (PrintViewComparison): DELETE the comparison row only — do not touch ElectricityBills.
+        /// EBill_Comparison (PrintViewComparison): archive to EBill_ComparisonArchived, remove from live comparison — do not touch ElectricityBills.
         /// ElectricityBills (PrintView): set PaymentStatus = Cancelled (and sync matching comparison if present).
         /// </summary>
         [HttpPost]
@@ -1093,34 +1099,36 @@ namespace BMSBT.Controllers
             var month = (mapped.BillingMonth ?? string.Empty).Trim();
             var year = (mapped.BillingYear ?? string.Empty).Trim();
 
-            // PrintViewComparison: delete from EBillComparisons only — never touch ElectricityBills
+            // PrintViewComparison: archive then remove from EBill_Comparison — never touch ElectricityBills
             if (source == "EBill_Comparison")
             {
-                var comparison = await _dbContext.EBillComparisons.FirstOrDefaultAsync(b => b.Uid == id);
+                var comparison = await _dbContext.EBillComparisons.AsNoTracking()
+                    .FirstOrDefaultAsync(b => b.Uid == id);
                 if (comparison == null)
                     return NotFound();
 
-                comparison.History = string.IsNullOrWhiteSpace(comparison.History)
-                    ? historyLine
-                    : comparison.History.TrimEnd() + Environment.NewLine + historyLine;
-
-                _dbContext.EBillComparisons.Remove(comparison);
+                var archived = await _comparisonArchiveService.ArchiveAndRemoveAsync(
+                    comparison, user, cancelReason);
 
                 // Allow Generate Bill to recreate this period
                 var customer = await _dbContext.CustomersDetails
                     .FirstOrDefaultAsync(c => c.Btno != null && c.Btno.Trim() == bt);
                 if (customer != null)
                 {
+                    var customerHistory =
+                        $"[{DateTime.Now:dd-MMM-yyyy HH:mm}] Cancelled & archived (Comparison) by {user} | Reason: {cancelReason}";
                     customer.BillGenerationStatus = null;
                     customer.BillStatus =
                         $"Bill Cancelled (Comparison) for {month} {year} by {user}";
+                    customer.History = string.IsNullOrWhiteSpace(customer.History)
+                        ? customerHistory
+                        : customer.History.TrimEnd() + Environment.NewLine + customerHistory;
+                    await _dbContext.SaveChangesAsync();
                 }
 
-                await _dbContext.SaveChangesAsync();
-
                 TempData["SuccessMessage"] =
-                    $"Bill {bt} ({month} {year}) deleted from E-Bills Comparison.";
-                return RedirectToAction(nameof(AllBillsComparison));
+                    $"Bill {bt} ({month} {year}) cancelled and moved to Archived Bills.";
+                return RedirectToAction(nameof(ArchivedBillDetails), new { id = archived.Uid });
             }
 
             // PrintView (ElectricityBills): mark Cancelled; sync matching comparison row if present
@@ -1156,6 +1164,72 @@ namespace BMSBT.Controllers
             TempData["SuccessMessage"] =
                 $"Bill {bt} ({month} {year}) cancelled successfully.";
             return RedirectToAction(redirectAction, new { id });
+        }
+
+        /// <summary>Cancelled / archived E-Bill Comparison bills (dbo.EBill_ComparisonArchived).</summary>
+        [HttpGet]
+        public async Task<IActionResult> ArchivedBills(
+            string? selectedMonth,
+            string? selectedYear,
+            string? btNoSearch,
+            int? page)
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+                return RedirectToAction("Index", "Login");
+
+            await _comparisonArchiveService.EnsureSchemaAsync();
+
+            var query = _dbContext.EBillComparisonArchived.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(selectedMonth))
+                query = query.Where(b => b.BillingMonth == selectedMonth);
+
+            if (!string.IsNullOrWhiteSpace(selectedYear))
+                query = query.Where(b => b.BillingYear == selectedYear);
+
+            if (!string.IsNullOrWhiteSpace(btNoSearch))
+            {
+                var term = btNoSearch.Trim();
+                query = query.Where(b => b.Btno != null && b.Btno.Contains(term));
+            }
+
+            var pageNumber = page ?? 1;
+            const int pageSize = 50;
+            var list = await query
+                .OrderByDescending(b => b.CancelledAt)
+                .ThenByDescending(b => b.Uid)
+                .ToListAsync();
+            var bills = list.ToPagedList(pageNumber, pageSize);
+
+            ViewBag.SelectedMonth = selectedMonth;
+            ViewBag.SelectedYear = selectedYear;
+            ViewBag.BTNoSearch = btNoSearch;
+            ViewBag.Months = new List<string>
+            {
+                "January","February","March","April","May","June",
+                "July","August","September","October","November","December"
+            };
+            ViewBag.Years = Enumerable.Range(DateTime.Now.Year - 5, 8)
+                .Select(y => y.ToString())
+                .Reverse()
+                .ToList();
+
+            return View(bills);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ArchivedBillDetails(int id)
+        {
+            if (HttpContext.Session.GetString("UserName") == null)
+                return RedirectToAction("Index", "Login");
+
+            await _comparisonArchiveService.EnsureSchemaAsync();
+            var bill = await _dbContext.EBillComparisonArchived.AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Uid == id);
+            if (bill == null)
+                return NotFound();
+
+            return View(bill);
         }
 
         private ElectricityBill? ResolveElectricityBillForActions(int id, string? billSource)
@@ -1298,7 +1372,8 @@ SELECT
     CAST(b.MDIAmount AS decimal(18,2)) AS MDIAmount,
     CAST(b.SalesTax AS decimal(18,2)) AS SalesTax,
     CAST(b.ExtraTax AS decimal(18,2)) AS ExtraTax,
-    CAST(b.IncomeTax AS decimal(18,2)) AS IncomeTax
+    CAST(b.IncomeTax AS decimal(18,2)) AS IncomeTax,
+    b.[MF@] AS MfAt
 FROM dbo.{tableName} b
 WHERE b.uid = @id";
 
@@ -1381,7 +1456,8 @@ WHERE b.uid = @id";
                         MDIAmount = Dec(reader["MDIAmount"]),
                         SalesTax = Dec(reader["SalesTax"]),
                         ExtraTax = Dec(reader["ExtraTax"]),
-                        IncomeTax = Dec(reader["IncomeTax"])
+                        IncomeTax = Dec(reader["IncomeTax"]),
+                        MfAt = Int(reader["MfAt"])
                     };
                 }
             }
@@ -1410,6 +1486,16 @@ WHERE b.uid = @id";
                         && e.UnitRate != null)
                     .OrderByDescending(e => e.Uid)
                     .Select(e => e.UnitRate)
+                    .FirstOrDefault();
+            }
+
+            // If bill.MF@ is empty, fall back to CustomersDetail.MF for display
+            if (bill != null && !bill.MfAt.HasValue && !string.IsNullOrWhiteSpace(bill.Btno))
+            {
+                var bt = bill.Btno.Trim();
+                bill.MfAt = _dbContext.CustomersDetails.AsNoTracking()
+                    .Where(c => c.Btno != null && c.Btno.Trim() == bt)
+                    .Select(c => c.MF)
                     .FirstOrDefault();
             }
 

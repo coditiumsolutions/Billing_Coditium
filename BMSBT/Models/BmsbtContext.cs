@@ -62,6 +62,8 @@ public partial class BmsbtContext : DbContext
 
     public virtual DbSet<EBillComparison> EBillComparisons { get; set; }
 
+    public virtual DbSet<EBillComparisonArchived> EBillComparisonArchived { get; set; }
+
     public virtual DbSet<MBillComparison> MBillComparisons { get; set; }
 
     public virtual DbSet<MaintenanceBill> MaintenanceBills { get; set; }
@@ -256,6 +258,7 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.IncomeTax)
                 .HasMaxLength(10)
                 .IsUnicode(false);
+            entity.Property(e => e.MF);
             entity.Property(e => e.TelephoneNo)
                 .HasMaxLength(50)
                 .IsUnicode(false)
@@ -316,6 +319,7 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.Arrears).HasColumnType("decimal(18, 1)");
             entity.Property(e => e.FPACHARGES).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.MDIAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.MfAt).HasColumnName("MF@");
 
             entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
             entity.Property(e => e.Gst).HasColumnName("GST");
@@ -369,6 +373,7 @@ public partial class BmsbtContext : DbContext
             entity.Property(e => e.Ptvfee).HasColumnName("PTVFEE");
             entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
             entity.Property(e => e.MDIAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.MfAt).HasColumnName("MF@");
             entity.Property(e => e.SalesTax).HasConversion(
                 new ValueConverter<decimal?, int?>(
                     v => v.HasValue ? Convert.ToInt32(Math.Round(v.Value, MidpointRounding.AwayFromZero)) : null,
@@ -448,6 +453,24 @@ public partial class BmsbtContext : DbContext
                 .HasConversion(
                     v => v.HasValue ? (decimal)v.Value : (decimal?)null,
                     v => v.HasValue ? (int)Math.Round(v.Value, MidpointRounding.AwayFromZero) : (int?)null);
+        });
+
+        modelBuilder.Entity<EBillComparisonArchived>(entity =>
+        {
+            entity.ToTable("EBill_ComparisonArchived");
+            entity.HasKey(e => e.Uid);
+            entity.Property(e => e.Btno).HasMaxLength(50).HasColumnName("BTNo");
+            entity.Property(e => e.BillingMonth).HasMaxLength(50);
+            entity.Property(e => e.BillingYear).HasMaxLength(50);
+            entity.Property(e => e.SourceTable).HasMaxLength(40);
+            entity.Property(e => e.CancelledBy).HasMaxLength(100);
+            entity.Property(e => e.CancelReason).HasMaxLength(500);
+            entity.Property(e => e.MfAt).HasColumnName("MF@");
+            entity.Property(e => e.Opc).HasColumnName("OPC");
+            entity.Property(e => e.Gst).HasColumnName("GST");
+            entity.Property(e => e.Ptvfee).HasColumnName("PTVFEE");
+            entity.Property(e => e.Furthertax).HasColumnName("FURTHERTAX");
+            entity.Property(e => e.FPACHARGES).HasColumnName("FPACHARGES");
         });
 
         modelBuilder.Entity<MaintenanceBillArchived>(entity =>

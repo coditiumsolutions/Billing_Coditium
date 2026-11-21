@@ -519,8 +519,8 @@
             <div class="form-field-col">@Fmt(Model.CreatedBy)</div>
             <div class="form-label-col">Created On</div>
             <div class="form-field-col">@Fmt(Model.CreateOn)</div>
-            <div class="form-label-col"></div>
-            <div class="form-field-col"></div>
+            <div class="form-label-col">MF</div>
+            <div class="form-field-col">@Fmt(Model.MfAt)</div>
         </div>
 
         <div class="form-row-full">
@@ -548,7 +548,7 @@
                     <div class="modal-body">
                         @if (string.Equals(billSource, "EBill_Comparison", StringComparison.OrdinalIgnoreCase))
                         {
-                            <p class="mb-2">Cancel this unpaid comparison bill? It will be <strong>deleted from E-Bills Comparison</strong> only (ElectricityBills is not changed).</p>
+                            <p class="mb-2">Cancel this unpaid comparison bill? It will be <strong>moved to Archived Bills</strong> and removed from live E-Bills Comparison (ElectricityBills is not changed).</p>
                         }
                         else
                         {
@@ -566,7 +566,7 @@
                                       maxlength="500"
                                       required
                                       placeholder="Enter the reason for cancelling this bill"></textarea>
-                            <small class="form-text text-muted">Required. Saved in bill History.</small>
+                            <small class="form-text text-muted">@(string.Equals(billSource, "EBill_Comparison", StringComparison.OrdinalIgnoreCase) ? "Required. Saved with the archived bill." : "Required. Saved in bill History.")</small>
                         </div>
                     </div>
                     <div class="modal-footer">

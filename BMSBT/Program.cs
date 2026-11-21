@@ -69,6 +69,7 @@ builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
 builder.Services.AddScoped<IMaintenanceBillInsertService, MaintenanceBillInsertService>();
 builder.Services.AddScoped<IMaintenanceBillArchiveService, MaintenanceBillArchiveService>();
+builder.Services.AddScoped<IEBillComparisonArchiveService, EBillComparisonArchiveService>();
 builder.Services.AddScoped<IMaintenanceCancellationListService, MaintenanceCancellationListService>();
 builder.Services.AddScoped<IBillingLogicReader, BillingLogicReaderService>();
 builder.Services.AddScoped<IMdBillingService, MdBillingService>();
@@ -101,6 +102,9 @@ try
             .LogInformation("Migrated {Count} cancelled maintenance bill(s) into MaintenanceBillsArchived.", migrated);
     }
 
+    var eBillComparisonArchive = scope.ServiceProvider.GetRequiredService<IEBillComparisonArchiveService>();
+    await eBillComparisonArchive.EnsureSchemaAsync();
+
     var cancellationList = scope.ServiceProvider.GetRequiredService<IMaintenanceCancellationListService>();
     await cancellationList.EnsureSchemaAsync();
 }
@@ -108,7 +112,7 @@ catch (Exception ex)
 {
     app.Services.GetRequiredService<ILoggerFactory>()
         .CreateLogger("Startup")
-        .LogError(ex, "Could not ensure/migrate MaintenanceBillsArchived or MaintenanceCancellationList.");
+        .LogError(ex, "Could not ensure/migrate MaintenanceBillsArchived, EBill_ComparisonArchived, or MaintenanceCancellationList.");
 }
 
 if (!app.Environment.IsDevelopment())

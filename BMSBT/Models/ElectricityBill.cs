@@ -101,4 +101,9 @@ public partial class ElectricityBill
     public decimal? SalesTax { get; set; }
     public decimal? ExtraTax { get; set; }
     public decimal? IncomeTax { get; set; }
+
+    /// <summary>DB column MF@ (multiplication factor).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.Column("MF@")]
+    [System.ComponentModel.DataAnnotations.Display(Name = "MF@")]
+    public int? MfAt { get; set; }
 }

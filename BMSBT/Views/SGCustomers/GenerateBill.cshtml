@@ -98,15 +98,6 @@
     <span class="fw-bold text-primary">Billing Year:</span> @billingYear
 </div>
 
-@if (isMultiBtSearch)
-{
-    <h5 class="mb-2">Generate Bill MSearch</h5>
-    <p class="text-muted small mb-3">
-        Enter multiple BT Nos separated by comma, semicolon, or new line
-        (e.g. <code>BTK-10012, BTK-10013, BTK-10018</code>).
-    </p>
-}
-
 <form method="get" asp-action="@generateBillAction" asp-controller="SGCustomers" id="generateBillFilterForm">
     <input type="hidden" name="pageSize" id="filterPageSize" value="@pageSize" />
     <div class="row g-2 mb-2 align-items-end">
@@ -163,27 +154,15 @@
             </select>
         </div>
 
-        <div class="@(isMultiBtSearch ? "col-md-12" : "col-md-3")">
-            <label class="form-label fw-bold" for="btNoSearch">
-                @(isMultiBtSearch ? "Search by BTNo (multiple)" : "Search by BTNo")
-            </label>
-            @if (isMultiBtSearch)
-            {
-                <textarea name="btNoSearch"
-                          id="btNoSearch"
-                          class="form-control"
-                          rows="2"
-                          style="min-height: 2.4rem; max-height: 4.2rem; padding-top: 0.35rem; padding-bottom: 0.35rem; line-height: 1.3;"
-                          placeholder="BTK-10012, BTK-10013, BTK-10018">@btNoSearch</textarea>
-                @if (multiBtCount > 0)
-                {
-                    <div class="form-text">Parsed @multiBtCount BT No(s)</div>
-                }
-            }
-            else
-            {
-                <input type="text" name="btNoSearch" id="btNoSearch" value="@btNoSearch" class="form-control" placeholder="Enter BTNo..." />
-            }
+        <div class="col-md-3">
+            <label class="form-label fw-bold" for="btNoSearch">Search by BTNo</label>
+            <input type="text"
+                   name="btNoSearch"
+                   id="btNoSearch"
+                   value="@(btNoSearch?.Replace("\r\n", ",").Replace("\n", ",").Replace("\r", ","))"
+                   class="form-control"
+                   placeholder="Enter BTNo..."
+                   title="One BTNo, or multiple separated by comma / paste from Excel" />
         </div>
     </div>
 
@@ -343,15 +322,39 @@
             loadBlocks($(this).val(), false);
         });
 
+        function normalizeBtNoSearchValue(raw) {
+            return $.trim((raw || '')
+                .replace(/\r\n/g, ',')
+                .replace(/[\n\r;]+/g, ',')
+                .replace(/,+/g, ',')
+                .replace(/^,|,$/g, ''));
+        }
+
+        // Multi-line paste (Excel / list) → comma-separated in the same single-line field
+        $('#btNoSearch').on('paste', function (e) {
+            var clipboard = (e.originalEvent || e).clipboardData;
+            if (!clipboard) return;
+            var text = clipboard.getData('text');
+            if (!text || (text.indexOf('\n') < 0 && text.indexOf('\r') < 0 && text.indexOf(';') < 0)) return;
+            e.preventDefault();
+            var input = this;
+            var start = input.selectionStart || 0;
+            var end = input.selectionEnd || 0;
+            var current = input.value || '';
+            var inserted = normalizeBtNoSearchValue(text);
+            input.value = normalizeBtNoSearchValue(
+                current.slice(0, start) + inserted + current.slice(end));
+        });
+
         $('#generateBillFilterForm').on('submit', function () {
             var $bt = $('#btNoSearch');
             if ($bt.length) {
-                $bt.val($.trim($bt.val() || ''));
+                $bt.val(normalizeBtNoSearchValue($bt.val()));
             }
         });
 
         $('#btNoSearch').on('blur', function () {
-            $(this).val($.trim($(this).val() || ''));
+            $(this).val(normalizeBtNoSearchValue($(this).val()));
         });
 
         $('#pageSizeSelect').on('change', function () {

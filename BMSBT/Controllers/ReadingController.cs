@@ -824,6 +824,7 @@ namespace BMSBT.Controllers
                         model.Previous3 = existingReading.Previous3;
                         model.Present3 = existingReading.Present3;
                         model.Difference3 = existingReading.Difference3;
+                        model.MDIReading = existingReading.MDIReading;
                         model.CreatedBy = existingReading.CreatedBy;
                         model.CreatedOn = existingReading.CreatedOn;
                         model.History = existingReading.History;
@@ -920,7 +921,8 @@ namespace BMSBT.Controllers
                     $"[{updatedOn:yyyy-MM-dd HH:mm}] " +
                     $"R1: {existingReading.Previous1}/{existingReading.Present1} → {model.Previous1}/{model.Present1}, " +
                     $"R2: {existingReading.Previous2}/{existingReading.Present2} → {model.Previous2}/{model.Present2}, " +
-                    $"R3: {existingReading.Previous3}/{existingReading.Present3} → {model.Previous3}/{model.Present3} " +
+                    $"R3: {existingReading.Previous3}/{existingReading.Present3} → {model.Previous3}/{model.Present3}, " +
+                    $"MDI: {existingReading.MDIReading} → {model.MDIReading} " +
                     $"by {modifiedBy}";
 
                 existingReading.Previous1 = model.Previous1;
@@ -932,6 +934,7 @@ namespace BMSBT.Controllers
                 existingReading.Previous3 = model.Previous3;
                 existingReading.Present3 = model.Present3;
                 existingReading.Difference3 = model.Difference3;
+                existingReading.MDIReading = model.MDIReading;
                 existingReading.CustomerNo = model.CustomerNo ?? existingReading.CustomerNo;
                 existingReading.TarrifName = model.TarrifName ?? existingReading.TarrifName;
                 existingReading.MeterType = model.MeterType ?? existingReading.MeterType;
@@ -1068,6 +1071,7 @@ namespace BMSBT.Controllers
                 ["Previous3"] = reading.Previous3,
                 ["Present3"] = reading.Present3,
                 ["Difference3"] = reading.Difference3,
+                ["MDIReading"] = reading.MDIReading,
                 ["CreatedBy"] = reading.CreatedBy,
                 ["CreatedOn"] = reading.CreatedOn,
                 ["History"] = reading.History

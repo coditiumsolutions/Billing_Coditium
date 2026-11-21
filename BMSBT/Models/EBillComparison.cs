@@ -124,4 +124,9 @@ public partial class EBillComparison
     public decimal? ExtraTax { get; set; }
 
     public decimal? IncomeTax { get; set; }
+
+    /// <summary>DB column MF@ (multiplication factor).</summary>
+    [Column("MF@")]
+    [Display(Name = "MF@")]
+    public int? MfAt { get; set; }
 }
