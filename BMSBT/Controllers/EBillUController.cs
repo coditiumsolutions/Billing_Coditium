@@ -2277,6 +2277,62 @@ WHERE b.uid = @id";
 
         private const int AllBillsPageSize = 50;
 
+        /// <summary>
+        /// Distinct years without SQL TRIM (TRIM on ~870k ElectricityBills rows caused AllBills timeouts).
+        /// </summary>
+        private static List<string> NormalizeYearList(IEnumerable<string?> rawYears)
+        {
+            var years = rawYears
+                .Where(y => !string.IsNullOrWhiteSpace(y))
+                .Select(y => y!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(y => y)
+                .ToList();
+
+            if (years.Count == 0)
+            {
+                years = Enumerable.Range(DateTime.Now.Year - 5, 8)
+                    .Select(y => y.ToString())
+                    .Reverse()
+                    .ToList();
+            }
+
+            return years;
+        }
+
+        private List<string> LoadCustomerProjectOptions()
+        {
+            return _dbContext.CustomersDetails
+                .AsNoTracking()
+                .Where(c => c.Project != null && c.Project != "")
+                .Select(c => c.Project!)
+                .Distinct()
+                .AsEnumerable()
+                .Select(p => p.Trim())
+                .Where(p => p.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(p => p)
+                .ToList();
+        }
+
+        private List<string> LoadCustomerBlocksForProject(string project)
+        {
+            return _dbContext.CustomersDetails
+                .AsNoTracking()
+                .Where(c => c.Project != null
+                            && c.Project == project
+                            && c.Block != null
+                            && c.Block != "")
+                .Select(c => c.Block!)
+                .Distinct()
+                .AsEnumerable()
+                .Select(b => b.Trim())
+                .Where(b => b.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(b => b)
+                .ToList();
+        }
+
         [HttpGet]
         public IActionResult AllBills(
             string? selectedProject,
@@ -2297,13 +2353,7 @@ WHERE b.uid = @id";
             selectedYear = string.IsNullOrWhiteSpace(selectedYear) ? null : selectedYear.Trim();
             btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
 
-            var projects = _dbContext.CustomersDetails
-                .AsNoTracking()
-                .Where(c => c.Project != null && c.Project.Trim() != "")
-                .Select(c => c.Project!.Trim())
-                .Distinct()
-                .OrderBy(p => p)
-                .ToList();
+            var projects = LoadCustomerProjectOptions();
 
             var months = new List<string>
             {
@@ -2311,35 +2361,19 @@ WHERE b.uid = @id";
                 "July", "August", "September", "October", "November", "December"
             };
 
-            var years = _dbContext.ElectricityBills
-                .AsNoTracking()
-                .Where(b => b.BillingYear != null && b.BillingYear.Trim() != "")
-                .Select(b => b.BillingYear!.Trim())
-                .Distinct()
-                .OrderByDescending(y => y)
-                .ToList();
-
-            if (!years.Any())
-            {
-                years = Enumerable.Range(DateTime.Now.Year - 5, 8)
-                    .Select(y => y.ToString())
-                    .Reverse()
-                    .ToList();
-            }
+            // Avoid BillingYear.Trim() in SQL — full scan + TRIM on 870k+ rows times out the page
+            var years = NormalizeYearList(
+                _dbContext.ElectricityBills
+                    .AsNoTracking()
+                    .Where(b => b.BillingYear != null && b.BillingYear != "")
+                    .Select(b => b.BillingYear!)
+                    .Distinct()
+                    .ToList());
 
             List<string> blocks = new();
             if (!string.IsNullOrEmpty(selectedProject))
             {
-                blocks = _dbContext.CustomersDetails
-                    .AsNoTracking()
-                    .Where(c => c.Project != null
-                                && c.Project.Trim() == selectedProject
-                                && c.Block != null
-                                && c.Block.Trim() != "")
-                    .Select(c => c.Block!.Trim())
-                    .Distinct()
-                    .OrderBy(b => b)
-                    .ToList();
+                blocks = LoadCustomerBlocksForProject(selectedProject);
             }
 
             ViewBag.Projects = projects;
@@ -2376,14 +2410,15 @@ WHERE b.uid = @id";
             var parameters = new List<Microsoft.Data.SqlClient.SqlParameter>();
 
             // BT No search overrides Project / Block / Month / Year
+            // Do not wrap BTNo/Project/Block in LTRIM(RTRIM(...)) — that prevents index use and times out on ~870k bills
             if (hasBtNo)
             {
-                whereSql.Append(" AND LTRIM(RTRIM(b.BTNo)) LIKE @btNo ");
+                whereSql.Append(" AND b.BTNo LIKE @btNo ");
                 parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@btNo", "%" + btNoSearch + "%"));
             }
             else
             {
-                whereSql.Append(" AND LTRIM(RTRIM(c.Project)) = @project ");
+                whereSql.Append(" AND c.Project = @project ");
                 whereSql.Append(" AND b.BillingMonth = @month ");
                 whereSql.Append(" AND b.BillingYear = @year ");
                 parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@project", selectedProject));
@@ -2392,14 +2427,14 @@ WHERE b.uid = @id";
 
                 if (hasBlock)
                 {
-                    whereSql.Append(" AND LTRIM(RTRIM(c.Block)) = @block ");
+                    whereSql.Append(" AND c.Block = @block ");
                     parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@block", selectedBlock));
                 }
             }
 
             var fromSql = @"
 FROM dbo.ElectricityBills b
-INNER JOIN dbo.CustomersDetail c ON LTRIM(RTRIM(b.BTNo)) = LTRIM(RTRIM(c.BTNo)) ";
+INNER JOIN dbo.CustomersDetail c ON b.BTNo = c.BTNo ";
 
             int pageNumber = page ?? 1;
             if (pageNumber < 1) pageNumber = 1;
@@ -2427,8 +2462,8 @@ SELECT
     END AS UnitRate
 " + fromSql + whereSql + @"
 ORDER BY
-    TRY_CAST(LTRIM(RTRIM(b.BillingYear)) AS int) DESC,
-    CASE LTRIM(RTRIM(b.BillingMonth))
+    TRY_CAST(b.BillingYear AS int) DESC,
+    CASE b.BillingMonth
         WHEN 'January' THEN 1 WHEN 'February' THEN 2 WHEN 'March' THEN 3
         WHEN 'April' THEN 4 WHEN 'May' THEN 5 WHEN 'June' THEN 6
         WHEN 'July' THEN 7 WHEN 'August' THEN 8 WHEN 'September' THEN 9
@@ -2539,13 +2574,7 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
             selectedYear = string.IsNullOrWhiteSpace(selectedYear) ? null : selectedYear.Trim();
             btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
 
-            var projects = _dbContext.CustomersDetails
-                .AsNoTracking()
-                .Where(c => c.Project != null && c.Project.Trim() != "")
-                .Select(c => c.Project!.Trim())
-                .Distinct()
-                .OrderBy(p => p)
-                .ToList();
+            var projects = LoadCustomerProjectOptions();
 
             var months = new List<string>
             {
@@ -2553,35 +2582,18 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
                 "July", "August", "September", "October", "November", "December"
             };
 
-            var years = _dbContext.EBillComparisons
-                .AsNoTracking()
-                .Where(b => b.BillingYear != null && b.BillingYear.Trim() != "")
-                .Select(b => b.BillingYear!.Trim())
-                .Distinct()
-                .OrderByDescending(y => y)
-                .ToList();
-
-            if (!years.Any())
-            {
-                years = Enumerable.Range(DateTime.Now.Year - 5, 8)
-                    .Select(y => y.ToString())
-                    .Reverse()
-                    .ToList();
-            }
+            var years = NormalizeYearList(
+                _dbContext.EBillComparisons
+                    .AsNoTracking()
+                    .Where(b => b.BillingYear != null && b.BillingYear != "")
+                    .Select(b => b.BillingYear!)
+                    .Distinct()
+                    .ToList());
 
             List<string> blocks = new();
             if (!string.IsNullOrEmpty(selectedProject))
             {
-                blocks = _dbContext.CustomersDetails
-                    .AsNoTracking()
-                    .Where(c => c.Project != null
-                                && c.Project.Trim() == selectedProject
-                                && c.Block != null
-                                && c.Block.Trim() != "")
-                    .Select(c => c.Block!.Trim())
-                    .Distinct()
-                    .OrderBy(b => b)
-                    .ToList();
+                blocks = LoadCustomerBlocksForProject(selectedProject);
             }
 
             ViewBag.Projects = projects;
@@ -2624,7 +2636,7 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
             }
             else
             {
-                whereSql.Append(" AND LTRIM(RTRIM(c.Project)) = @project ");
+                whereSql.Append(" AND c.Project = @project ");
                 whereSql.Append(" AND b.BillingMonth = @month ");
                 whereSql.Append(" AND b.BillingYear = @year ");
                 parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@project", selectedProject));
@@ -2633,7 +2645,7 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
 
                 if (hasBlock)
                 {
-                    whereSql.Append(" AND LTRIM(RTRIM(c.Block)) = @block ");
+                    whereSql.Append(" AND c.Block = @block ");
                     parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@block", selectedBlock));
                 }
             }
@@ -2771,13 +2783,7 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
             selectedYear = string.IsNullOrWhiteSpace(selectedYear) ? null : selectedYear.Trim();
             btNoSearch = string.IsNullOrWhiteSpace(btNoSearch) ? null : btNoSearch.Trim();
 
-            var projects = _dbContext.CustomersDetails
-                .AsNoTracking()
-                .Where(c => c.Project != null && c.Project.Trim() != "")
-                .Select(c => c.Project!.Trim())
-                .Distinct()
-                .OrderBy(p => p)
-                .ToList();
+            var projects = LoadCustomerProjectOptions();
 
             var months = new List<string>
             {
@@ -2785,35 +2791,18 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
                 "July", "August", "September", "October", "November", "December"
             };
 
-            var years = _dbContext.ElectricityBillsNetMeters
-                .AsNoTracking()
-                .Where(b => b.BillingYear != null && b.BillingYear.Trim() != "")
-                .Select(b => b.BillingYear!.Trim())
-                .Distinct()
-                .OrderByDescending(y => y)
-                .ToList();
-
-            if (!years.Any())
-            {
-                years = Enumerable.Range(DateTime.Now.Year - 5, 8)
-                    .Select(y => y.ToString())
-                    .Reverse()
-                    .ToList();
-            }
+            var years = NormalizeYearList(
+                _dbContext.ElectricityBillsNetMeters
+                    .AsNoTracking()
+                    .Where(b => b.BillingYear != null && b.BillingYear != "")
+                    .Select(b => b.BillingYear!)
+                    .Distinct()
+                    .ToList());
 
             List<string> blocks = new();
             if (!string.IsNullOrEmpty(selectedProject))
             {
-                blocks = _dbContext.CustomersDetails
-                    .AsNoTracking()
-                    .Where(c => c.Project != null
-                                && c.Project.Trim() == selectedProject
-                                && c.Block != null
-                                && c.Block.Trim() != "")
-                    .Select(c => c.Block!.Trim())
-                    .Distinct()
-                    .OrderBy(b => b)
-                    .ToList();
+                blocks = LoadCustomerBlocksForProject(selectedProject);
             }
 
             ViewBag.Projects = projects;
@@ -2856,7 +2845,7 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
             }
             else
             {
-                whereSql.Append(" AND LTRIM(RTRIM(c.Project)) = @project ");
+                whereSql.Append(" AND c.Project = @project ");
                 whereSql.Append(" AND b.BillingMonth = @month ");
                 whereSql.Append(" AND b.BillingYear = @year ");
                 parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@project", selectedProject));
@@ -2865,7 +2854,7 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
 
                 if (hasBlock)
                 {
-                    whereSql.Append(" AND LTRIM(RTRIM(c.Block)) = @block ");
+                    whereSql.Append(" AND c.Block = @block ");
                     parameters.Add(new Microsoft.Data.SqlClient.SqlParameter("@block", selectedBlock));
                 }
             }
@@ -2991,19 +2980,7 @@ OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY";
                 return Json(new List<string>());
             }
 
-            var trimProject = project.Trim();
-            var blocks = _dbContext.CustomersDetails
-                .AsNoTracking()
-                .Where(c => c.Project != null
-                            && c.Project.Trim() == trimProject
-                            && c.Block != null
-                            && c.Block.Trim() != "")
-                .Select(c => c.Block!.Trim())
-                .Distinct()
-                .OrderBy(b => b)
-                .ToList();
-
-            return Json(blocks);
+            return Json(LoadCustomerBlocksForProject(project.Trim()));
         }
 
         public IActionResult BillReport()

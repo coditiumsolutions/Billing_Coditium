@@ -1,15 +1,17 @@
 @model List<BMSBT.Models.Fine>
+@using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
     ViewData["Title"] = "Fine Records";
-    Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
+    Layout = "~/Views/Shared/_LayoutFine.cshtml";
 
     var queryMonth = Context.Request.Query["FineMonth"].ToString();
     var queryYear = Context.Request.Query["FineYear"].ToString();
     var queryBtNo = Context.Request.Query["BTNo"].ToString();
-    var queryService = Context.Request.Query["FineService"].ToString();
+    var queryFineService = Context.Request.Query["FineService"].ToString();
     var hasFilter = Context.Request.Query.Any(q => !string.IsNullOrEmpty(q.Value.ToString()));
     var fines = Model ?? new List<BMSBT.Models.Fine>();
+    var fineServices = ViewBag.FineServices as SelectList;
 }
 
 <style>
@@ -311,32 +313,30 @@
                         </select>
                     </div>
 
-                    <div class="form-group col-md-2 mb-2 mb-md-0">
-                        <label class="font-weight-bold small text-muted mb-1" for="BTNo">BT No</label>
-                        <input id="BTNo" type="text" name="BTNo" class="form-control" value="@queryBtNo" placeholder="BT No" />
-                    </div>
-
                     <div class="form-group col-md-3 mb-2 mb-md-0">
                         <label class="font-weight-bold small text-muted mb-1" for="FineService">Fine Service</label>
                         <select id="FineService" name="FineService" class="form-control">
                             <option value="">-- Fine Service --</option>
-                            @if (queryService == "Electricity")
+                            @if (fineServices != null)
                             {
-                                <option value="Electricity" selected="selected">Electricity</option>
-                            }
-                            else
-                            {
-                                <option value="Electricity">Electricity</option>
-                            }
-                            @if (queryService == "Maintenance")
-                            {
-                                <option value="Maintenance" selected="selected">Maintenance</option>
-                            }
-                            else
-                            {
-                                <option value="Maintenance">Maintenance</option>
+                                foreach (var item in fineServices)
+                                {
+                                    if (item.Selected)
+                                    {
+                                        <option value="@item.Value" selected="selected">@item.Text</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@item.Value">@item.Text</option>
+                                    }
+                                }
                             }
                         </select>
+                    </div>
+
+                    <div class="form-group col-md-2 mb-2 mb-md-0">
+                        <label class="font-weight-bold small text-muted mb-1" for="BTNo">BT No</label>
+                        <input id="BTNo" type="text" name="BTNo" class="form-control" value="@queryBtNo" placeholder="BT No" autocomplete="off" />
                     </div>
 
                     <div class="form-group col-md-3 mb-0 d-flex flex-wrap align-items-end">

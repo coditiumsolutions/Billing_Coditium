@@ -13,6 +13,9 @@
     <style>
         .sidebar {
             position: absolute;
+            min-height: 100vh;
+            height: auto !important;
+            background-color: #00203FFF;
         }
 
         .sidebar-home-logo {
@@ -24,16 +27,31 @@
         }
 
         .sidebar h4 {
-            color: #fff !important;
-            font-size: 1.15rem !important;
+            color: #5EB8E0 !important;
+            font-size: 1.35rem !important;
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
         }
 
         .sidebar ul li a {
             font-size: 13px !important;
+            padding: 7px 10px;
+            color: #fff !important;
+            font-weight: 600;
+        }
+
+        .sidebar ul li a:hover {
+            color: #fff !important;
         }
 
         .sidebar ul li a i {
             font-size: 12px !important;
+        }
+
+        .sidebar ul li a.active {
+            background: rgba(37, 99, 235, 0.35);
+            font-weight: 600;
+            border-radius: 6px;
         }
 
         a {
@@ -43,32 +61,47 @@
 </head>
 <body>
 
-    @await Html.PartialAsync("_TopBars", "All Charges")
+    @await Html.PartialAsync("_TopBars", "Fines")
 
     <div class="container-fluid">
         <div class="row">
 
             <div class="col-md-3 col-lg-2 p-3 sidebar">
                 <img src="~/images/homelogo03.png" alt="Home Logo" class="sidebar-home-logo" />
-                <h4>All Charges</h4>
+                <h4>Fines</h4>
+
+                @{
+                    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+                    var isAllFines = currentAction.Equals("Index", StringComparison.OrdinalIgnoreCase)
+                        || currentAction.Equals("Details", StringComparison.OrdinalIgnoreCase)
+                        || currentAction.Equals("Create", StringComparison.OrdinalIgnoreCase)
+                        || currentAction.Equals("Edit", StringComparison.OrdinalIgnoreCase)
+                        || currentAction.Equals("Delete", StringComparison.OrdinalIgnoreCase);
+                    var isImport = currentAction.Equals("ImportExcel", StringComparison.OrdinalIgnoreCase)
+                        || currentAction.Equals("PreviewImportExcel", StringComparison.OrdinalIgnoreCase)
+                        || currentAction.Equals("ConfirmImportExcel", StringComparison.OrdinalIgnoreCase)
+                        || currentAction.Equals("ExportImportPreviewExcel", StringComparison.OrdinalIgnoreCase);
+                }
 
                 <ul class="nav flex-column">
                     <li>
-                        <a asp-controller="Fine" asp-action="Index">
-                            <i class="fas fa-cog" style="color: yellowgreen;"></i>
+                        <a asp-controller="Fine" asp-action="Index"
+                           class="@(isAllFines ? "active" : null)">
+                            <i class="fas fa-list" style="color: yellowgreen;"></i>
                             All Fines
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Discount" asp-action="Index">
-                            <i class="fas fa-sliders-h" style="color: yellowgreen;"></i>
-                            Discounts &amp; Waivers
+                        <a asp-controller="Fine" asp-action="ImportExcel"
+                           class="@(isImport ? "active" : null)">
+                            <i class="fas fa-file-excel" style="color: yellowgreen;"></i>
+                            Import Excel
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="AdditionalCharges" asp-action="Index">
-                            <i class="fas fa-plus-circle" style="color: yellowgreen;"></i>
-                            Additional Charges
+                        <a asp-controller="AllModules" asp-action="Index">
+                            <i class="fas fa-arrow-left" style="color: antiquewhite;"></i>
+                            Back to All Modules
                         </a>
                     </li>
                 </ul>
@@ -80,6 +113,9 @@
 
         </div>
     </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     @RenderSection("Scripts", required: false)
 </body>
 </html>

@@ -1903,7 +1903,95 @@ namespace BMSBT.Controllers
                 }
             }
 
-            return cell.Text?.Trim() ?? string.Empty;
+            // Large IDs (MeterNo etc.) must not use Excel's scientific display like "5.55E+10".
+            if (IsNumericIdentifierKey(normalizedKey)
+                && TryFormatExcelIdentifier(cell.Value, out var identifier))
+            {
+                return identifier;
+            }
+
+            var text = cell.Text?.Trim() ?? string.Empty;
+            if (IsNumericIdentifierKey(normalizedKey)
+                && TryExpandScientificNotation(text, out var expanded))
+            {
+                return expanded;
+            }
+
+            return text;
+        }
+
+        private static bool IsNumericIdentifierKey(string normalizedKey) =>
+            normalizedKey is "meterno" or "btno" or "customerno"
+                or "mobileno" or "cnicno" or "locationseqno" or "ntnnumber" or "bankno";
+
+        /// <summary>
+        /// Formats Excel numeric cell values as full digit strings (no scientific notation).
+        /// </summary>
+        private static bool TryFormatExcelIdentifier(object? value, out string formatted)
+        {
+            formatted = string.Empty;
+            if (value == null)
+                return false;
+
+            switch (value)
+            {
+                case long l:
+                    formatted = l.ToString(CultureInfo.InvariantCulture);
+                    return true;
+                case int i:
+                    formatted = i.ToString(CultureInfo.InvariantCulture);
+                    return true;
+                case decimal m:
+                    formatted = FormatWholeOrDecimal(m);
+                    return true;
+                case double d when !double.IsNaN(d) && !double.IsInfinity(d):
+                    // Whole numbers within long range → exact digit string
+                    if (Math.Abs(d % 1) < 1e-9 && d >= long.MinValue && d <= long.MaxValue)
+                    {
+                        formatted = Convert.ToInt64(Math.Round(d, MidpointRounding.AwayFromZero))
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    }
+                    formatted = d.ToString("0.############################", CultureInfo.InvariantCulture);
+                    return true;
+                case float f when !float.IsNaN(f) && !float.IsInfinity(f):
+                    return TryFormatExcelIdentifier((double)f, out formatted);
+                case string s when TryExpandScientificNotation(s.Trim(), out var expanded):
+                    formatted = expanded;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static string FormatWholeOrDecimal(decimal m)
+        {
+            if (m == decimal.Truncate(m))
+                return decimal.Truncate(m).ToString("0", CultureInfo.InvariantCulture);
+            return m.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static bool TryExpandScientificNotation(string? text, out string expanded)
+        {
+            expanded = string.Empty;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+
+            text = text.Trim();
+            if (text.IndexOf('E', StringComparison.OrdinalIgnoreCase) < 0)
+                return false;
+
+            if (!decimal.TryParse(
+                    text,
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out var dec))
+            {
+                return false;
+            }
+
+            expanded = FormatWholeOrDecimal(dec);
+            return true;
         }
 
         private static string? NullIfEmpty(string? value) =>
