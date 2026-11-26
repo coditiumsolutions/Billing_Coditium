@@ -985,6 +985,7 @@ namespace BMSBT.Controllers
             ViewBag.BackListAction = "AllBills";
             ViewBag.BillSource = "ElectricityBills";
             ViewBag.CanCancelBill = CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus);
+            ViewBag.MDIReading = LoadMdiReadingForBill(bill);
             return View("PrintView", bill);
         }
 
@@ -1001,6 +1002,7 @@ namespace BMSBT.Controllers
             ViewBag.BackListAction = "AllBillsComparison";
             ViewBag.BillSource = "EBill_Comparison";
             ViewBag.CanCancelBill = CustomersMaintenanceController.IsCancellablePaymentStatus(bill.PaymentStatus);
+            ViewBag.MDIReading = LoadMdiReadingForBill(bill);
             return View("PrintView", bill);
         }
 
@@ -1500,6 +1502,31 @@ WHERE b.uid = @id";
             }
 
             return bill;
+        }
+
+        /// <summary>
+        /// MDI Reading for PrintView — ReadingSheet by BTNo + BillingMonth + BillingYear
+        /// (CustomersDetail has no MDIReading column).
+        /// </summary>
+        private decimal? LoadMdiReadingForBill(ElectricityBill bill)
+        {
+            if (bill == null || string.IsNullOrWhiteSpace(bill.Btno)
+                || string.IsNullOrWhiteSpace(bill.BillingMonth)
+                || string.IsNullOrWhiteSpace(bill.BillingYear))
+            {
+                return null;
+            }
+
+            var bt = bill.Btno.Trim();
+            var month = bill.BillingMonth.Trim();
+            var year = bill.BillingYear.Trim();
+
+            return _dbContext.ReadingSheets.AsNoTracking()
+                .Where(r => r.Btno != null && r.Btno.Trim() == bt
+                            && r.Month != null && r.Month.Trim() == month
+                            && r.Year != null && r.Year.Trim() == year)
+                .Select(r => r.MDIReading)
+                .FirstOrDefault();
         }
 
 

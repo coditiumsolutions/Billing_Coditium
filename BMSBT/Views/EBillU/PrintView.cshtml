@@ -382,14 +382,14 @@
                     <td>@Fmt(Model.Ptvfee)</td>
                 </tr>
                 <tr>
-                    <th>Further Tax</th>
-                    <td>@Fmt(Model.Furthertax)</td>
+                    <th>Surcharge</th>
+                    <td>@Fmt(Model.BillSurcharge)</td>
                     <th>FPA Charges</th>
                     <td>@Fmt(Model.FPACHARGES)</td>
                 </tr>
                 <tr>
-                    <th>MDI Amount</th>
-                    <td>@Fmt(Model.MDIAmount)</td>
+                    <th>Further Tax</th>
+                    <td>@Fmt(Model.Furthertax)</td>
                     <th>Sales Tax</th>
                     <td>@Fmt(Model.SalesTax)</td>
                 </tr>
@@ -400,10 +400,10 @@
                     <td>@Fmt(Model.IncomeTax)</td>
                 </tr>
                 <tr>
-                    <th>Surcharge</th>
-                    <td>@Fmt(Model.BillSurcharge)</td>
-                    <th>Billing Date</th>
-                    <td>@Fmt(Model.BillingDate)</td>
+                    <th>MDI Reading</th>
+                    <td>@Fmt(ViewBag.MDIReading)</td>
+                    <th>MDI Amount</th>
+                    <td>@Fmt(Model.MDIAmount)</td>
                 </tr>
                 <tr>
                     <th>Reading Date</th>
@@ -414,6 +414,12 @@
                 <tr>
                     <th>Due Date</th>
                     <td>@Fmt(Model.DueDate)</td>
+                    <th>Billing Date</th>
+                    <td>@Fmt(Model.BillingDate)</td>
+                </tr>
+                <tr>
+                    <th>Payment Date</th>
+                    <td>@Fmt(Model.PaymentDate)</td>
                     <th>Valid Date</th>
                     <td>@Fmt(Model.ValidDate)</td>
                 </tr>
