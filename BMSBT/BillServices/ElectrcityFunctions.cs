@@ -342,39 +342,8 @@ namespace BMSBT.BillServices
             }
             double calcgst = calcGst; // keep existing downstream variable name
 
-            // --- Further Tax components (Lotus AddFurtherTax) ---
-            // SumAQTA = Round(Units × 1.5965, 0); BSC: 0
-            // ExciseDuty = Round((SumAmount + SumAQTA) × 1.5 / 100, 0); BSC: 0
-            // FinancialCost = Round(Units × 1.43, 0); BSC: 0
-            // MDIFixedCharges = Round(MDIRate × MDIFactor × MultiFactor, 0); only A-2-c, else 0
-            // Base = SumAmount + ExciseDuty + MDIFixedCharges + FinancialCost + SumAQTA
-            // FurtherTax = Round((Base − Round(Base×18%,0)) × 4%, 0)
-            const double AqtaRate = 1.5965;
-            const double FinancialCostRate = 1.43;
-            const double MdiRate = 1250; // Lotus MDIRate
-
-            double sumAqta = 0;
-            double financialCost = 0;
-            double exciseDuty = 0;
-            double mdiFixedCharges = 0;
-
-            if (!isBsc)
-            {
-                sumAqta = RoundPlaces(Convert.ToDouble(billableUnits) * AqtaRate, 0);
-                financialCost = RoundPlaces(Convert.ToDouble(billableUnits) * FinancialCostRate, 0);
-                exciseDuty = RoundPlaces((EnergyCoast + sumAqta) * 1.5 / 100, 0);
-
-                if (IsA2cCategory(customer.Category, customer.TariffName, customer.PlotType))
-                {
-                    double mdiFactor = reading.MDIReading.HasValue
-                        ? Convert.ToDouble(reading.MDIReading.Value)
-                        : 0;
-                    mdiFixedCharges = RoundPlaces(MdiRate * mdiFactor * multiFactor, 0);
-                }
-            }
-
-            // FurtherTax only when:
-            //   SumAmount > 600 AND TariffName = Commercial AND FurtherTax_Flag = Yes
+            // FurtherTax = Round((SumAmount − Round(SumAmount × 18%, 0)) × 4%, 0)
+            // Only when: SumAmount > 600 AND Commercial AND FurtherTax_Flag = Yes
             // SumAmount = EnergyCoast (after GST split)
             double furtherTax = 0;
             bool isCommercialTariff = string.Equals(
@@ -386,13 +355,8 @@ namespace BMSBT.BillServices
                 && isCommercialTariff
                 && string.Equals(customer.FurtherTax?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase))
             {
-                // Step 1: Base
-                double furtherTaxBase = EnergyCoast + exciseDuty + mdiFixedCharges + financialCost + sumAqta;
-                // Step 2: amountLess = Round(Base × 18%, 0)
-                double amountLess = RoundPlaces(furtherTaxBase * 18 / 100, 0);
-                // Step 3: amountFurtherTax = Base − amountLess
-                double amountFurtherTax = furtherTaxBase - amountLess;
-                // Step 4: FurtherTax = Round(amountFurtherTax × 4%, 0)
+                double amountLess = RoundPlaces(EnergyCoast * 18 / 100, 0);
+                double amountFurtherTax = EnergyCoast - amountLess;
                 furtherTax = RoundPlaces(amountFurtherTax * 4 / 100, 0);
             }
 
@@ -649,24 +613,6 @@ namespace BMSBT.BillServices
         {
             double scale = Math.Pow(10, places);
             return Math.Round(number * scale, MidpointRounding.AwayFromZero) / scale;
-        }
-
-        /// <summary>
-        /// MDIFixedCharges apply only for A-2-c (Category / TariffName / PlotType).
-        /// </summary>
-        private static bool IsA2cCategory(string? category, string? tariffName, string? plotType)
-        {
-            static bool IsA2c(string? value)
-            {
-                var v = (value ?? string.Empty).Trim();
-                if (v.Length == 0) return false;
-                return string.Equals(v, "A-2-c", StringComparison.OrdinalIgnoreCase)
-                       || string.Equals(v, "A2-c", StringComparison.OrdinalIgnoreCase)
-                       || string.Equals(v, "A2c", StringComparison.OrdinalIgnoreCase)
-                       || v.Contains("A-2-c", StringComparison.OrdinalIgnoreCase);
-            }
-
-            return IsA2c(category) || IsA2c(tariffName) || IsA2c(plotType);
         }
 
         /// <summary>
