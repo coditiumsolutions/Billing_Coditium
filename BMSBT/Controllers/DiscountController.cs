@@ -1,3 +1,4 @@
+using System.Globalization;
 using BMSBT.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -25,7 +26,7 @@ namespace BMSBT.Controllers
 
         private void LoadAdjustmentTitleOptions(string? selectedValue = null)
         {
-            var titles = SplitConfigValues("DiscountNames");
+            var titles = SplitConfigValues("DiscountTypes");
             ViewBag.AdjustmentTitles = titles
                 .Select(v => new SelectListItem
                 {
@@ -106,6 +107,7 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            PopulateMonthYearFromDates(item);
             return View(item);
         }
 
@@ -113,8 +115,10 @@ namespace BMSBT.Controllers
         public IActionResult Create()
         {
             LoadAdjustmentTitleOptions();
+            LoadMonthYearOptions();
             return View(new Adjustment
             {
+                DiscountName = "Discount",
                 DiscountEnteredBy = HttpContext.Session.GetString("UserName") ?? User.Identity?.Name,
                 DiscountEnteredDate = DateTime.Today
             });
@@ -125,6 +129,12 @@ namespace BMSBT.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Adjustment model)
         {
+            if (string.IsNullOrWhiteSpace(model.DiscountName))
+                model.DiscountName = "Discount";
+
+            ApplyPeriodFromMonthYear(model);
+            ValidateFrequencyPeriod(model);
+
             if (ModelState.IsValid)
             {
                 model.DiscountEnteredBy ??= HttpContext.Session.GetString("UserName") ?? User.Identity?.Name ?? "System";
@@ -136,6 +146,7 @@ namespace BMSBT.Controllers
             }
 
             LoadAdjustmentTitleOptions(model.DiscountTitle);
+            LoadMonthYearOptions();
             return View(model);
         }
 
@@ -153,7 +164,9 @@ namespace BMSBT.Controllers
                 return NotFound();
             }
 
+            PopulateMonthYearFromDates(item);
             LoadAdjustmentTitleOptions(item.DiscountTitle);
+            LoadMonthYearOptions();
             return View(item);
         }
 
@@ -166,6 +179,9 @@ namespace BMSBT.Controllers
             {
                 return NotFound();
             }
+
+            ApplyPeriodFromMonthYear(model);
+            ValidateFrequencyPeriod(model);
 
             if (ModelState.IsValid)
             {
@@ -188,6 +204,7 @@ namespace BMSBT.Controllers
             }
 
             LoadAdjustmentTitleOptions(model.DiscountTitle);
+            LoadMonthYearOptions();
             return View(model);
         }
 
@@ -249,28 +266,19 @@ namespace BMSBT.Controllers
                 bool preferElectricity = string.Equals(billingType, "Electricity", StringComparison.OrdinalIgnoreCase);
                 bool preferMaintenance = string.Equals(billingType, "Maintenance", StringComparison.OrdinalIgnoreCase);
 
-                if (!preferMaintenance)
+                // Search preferred source first, then always fall back to the other
+                // so a wrong Billing Type selection does not hide a real customer.
+                if (preferMaintenance)
                 {
-                    var elec = _dbContext.CustomersDetails.AsNoTracking()
-                        .FirstOrDefault(c => c.Btno == btNo);
-                    if (elec != null)
-                    {
-                        customerName = elec.CustomerName;
-                        address = BuildAddress(elec.Project, elec.Block, elec.Sector, elec.PloNo, elec.City);
-                        matchedBillingType = "Electricity";
-                    }
+                    TryFindMaintenanceCustomer(btNo, ref customerName, ref address, ref matchedBillingType);
+                    if (customerName == null)
+                        TryFindElectricityCustomer(btNo, ref customerName, ref address, ref matchedBillingType);
                 }
-
-                if (customerName == null && !preferElectricity)
+                else
                 {
-                    var maint = _dbContext.CustomersMaintenance.AsNoTracking()
-                        .FirstOrDefault(c => c.BTNo == btNo);
-                    if (maint != null)
-                    {
-                        customerName = maint.CustomerName;
-                        address = BuildAddress(maint.Project, maint.Block, maint.Sector, maint.PloNo, maint.City);
-                        matchedBillingType = "Maintenance";
-                    }
+                    TryFindElectricityCustomer(btNo, ref customerName, ref address, ref matchedBillingType);
+                    if (customerName == null)
+                        TryFindMaintenanceCustomer(btNo, ref customerName, ref address, ref matchedBillingType);
                 }
 
                 if (customerName == null && address == null)
@@ -292,6 +300,42 @@ namespace BMSBT.Controllers
             }
         }
 
+        private void TryFindElectricityCustomer(
+            string btNo,
+            ref string? customerName,
+            ref string? address,
+            ref string? matchedBillingType)
+        {
+            var elec = _dbContext.CustomersDetails.AsNoTracking()
+                .FirstOrDefault(c =>
+                    c.Btno == btNo ||
+                    (c.BtnoMaintenance != null && c.BtnoMaintenance == btNo));
+            if (elec == null)
+                return;
+
+            customerName = elec.CustomerName;
+            address = BuildAddress(elec.Project, elec.Block, elec.Sector, elec.PloNo, elec.City);
+            matchedBillingType = "Electricity";
+        }
+
+        private void TryFindMaintenanceCustomer(
+            string btNo,
+            ref string? customerName,
+            ref string? address,
+            ref string? matchedBillingType)
+        {
+            var maint = _dbContext.CustomersMaintenance.AsNoTracking()
+                .FirstOrDefault(c =>
+                    c.BTNo == btNo ||
+                    (c.BTNoMaintenance != null && c.BTNoMaintenance == btNo));
+            if (maint == null)
+                return;
+
+            customerName = maint.CustomerName;
+            address = BuildAddress(maint.Project, maint.Block, maint.Sector, maint.PloNo, maint.City);
+            matchedBillingType = "Maintenance";
+        }
+
         private static string BuildAddress(string? project, string? block, string? sector, string? plotNo, string? city)
         {
             var parts = new List<string>();
@@ -301,6 +345,117 @@ namespace BMSBT.Controllers
             if (!string.IsNullOrWhiteSpace(plotNo)) parts.Add("Plot " + plotNo.Trim());
             if (!string.IsNullOrWhiteSpace(city)) parts.Add(city.Trim());
             return string.Join(", ", parts);
+        }
+
+        private void LoadMonthYearOptions()
+        {
+            var months = CultureInfo.InvariantCulture.DateTimeFormat.MonthNames
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Select(m => new SelectListItem { Text = m, Value = m })
+                .ToList();
+            ViewBag.MonthOptions = months;
+
+            var currentYear = DateTime.Today.Year;
+            ViewBag.YearOptions = Enumerable.Range(currentYear - 2, 6)
+                .Select(y => new SelectListItem { Text = y.ToString(), Value = y.ToString() })
+                .ToList();
+        }
+
+        private static void PopulateMonthYearFromDates(Adjustment model)
+        {
+            if (model.DiscountStartDate.HasValue)
+            {
+                model.StartMonth = CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(model.DiscountStartDate.Value.Month);
+                model.StartYear = model.DiscountStartDate.Value.Year;
+            }
+
+            if (model.DiscountEndDate.HasValue)
+            {
+                model.EndMonth = CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(model.DiscountEndDate.Value.Month);
+                model.EndYear = model.DiscountEndDate.Value.Year;
+            }
+        }
+
+        private void ApplyPeriodFromMonthYear(Adjustment model)
+        {
+            model.DiscountStartDate = TryBuildPeriodDate(model.StartMonth, model.StartYear, isEnd: false);
+            model.DiscountEndDate = TryBuildPeriodDate(model.EndMonth, model.EndYear, isEnd: true);
+        }
+
+        private void ValidateFrequencyPeriod(Adjustment model)
+        {
+            if (string.IsNullOrWhiteSpace(model.Frequency))
+            {
+                ModelState.AddModelError(nameof(model.Frequency), "Frequency is required.");
+                return;
+            }
+
+            bool isOneTime = string.Equals(model.Frequency, "One Time", StringComparison.OrdinalIgnoreCase);
+            bool isMonthly = string.Equals(model.Frequency, "Monthly", StringComparison.OrdinalIgnoreCase);
+
+            if (!isOneTime && !isMonthly)
+            {
+                ModelState.AddModelError(nameof(model.Frequency), "Select One Time or Monthly.");
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(model.StartMonth) || !model.StartYear.HasValue)
+            {
+                ModelState.AddModelError(nameof(model.StartMonth), "Start Month and Start Year are required.");
+            }
+            else if (!model.DiscountStartDate.HasValue)
+            {
+                ModelState.AddModelError(nameof(model.StartMonth), "Invalid Start Month / Year.");
+            }
+
+            if (isOneTime)
+            {
+                if (string.IsNullOrWhiteSpace(model.EndMonth) || !model.EndYear.HasValue)
+                {
+                    ModelState.AddModelError(nameof(model.EndMonth), "End Month and End Year are required for One Time discount.");
+                }
+                else if (!model.DiscountEndDate.HasValue)
+                {
+                    ModelState.AddModelError(nameof(model.EndMonth), "Invalid End Month / Year.");
+                }
+            }
+            else if ((!string.IsNullOrWhiteSpace(model.EndMonth) || model.EndYear.HasValue)
+                     && !model.DiscountEndDate.HasValue)
+            {
+                ModelState.AddModelError(nameof(model.EndMonth), "Invalid End Month / Year.");
+            }
+
+            if (model.DiscountStartDate.HasValue
+                && model.DiscountEndDate.HasValue
+                && model.DiscountEndDate.Value.Date < model.DiscountStartDate.Value.Date)
+            {
+                ModelState.AddModelError(nameof(model.EndMonth), "End period cannot be before Start period.");
+            }
+        }
+
+        private static DateTime? TryBuildPeriodDate(string? monthName, int? year, bool isEnd)
+        {
+            if (string.IsNullOrWhiteSpace(monthName) || !year.HasValue || year.Value < 2000 || year.Value > 2100)
+                return null;
+
+            if (!DateTime.TryParseExact(
+                    monthName.Trim(),
+                    "MMMM",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AllowWhiteSpaces,
+                    out var parsedMonth))
+            {
+                return null;
+            }
+
+            var month = parsedMonth.Month;
+            if (isEnd)
+            {
+                var lastDay = DateTime.DaysInMonth(year.Value, month);
+                return new DateTime(year.Value, month, lastDay);
+            }
+
+            return new DateTime(year.Value, month, 1);
         }
     }
 }

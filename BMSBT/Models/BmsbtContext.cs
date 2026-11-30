@@ -769,6 +769,9 @@ public partial class BmsbtContext : DbContext
                 .HasColumnName("DiscountType")
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            entity.Property(e => e.Frequency)
+                .HasMaxLength(50)
+                .IsUnicode(false);
             entity.Property(e => e.BillAmount)
                 .HasColumnName("BillAmount")
                 .HasColumnType("int");

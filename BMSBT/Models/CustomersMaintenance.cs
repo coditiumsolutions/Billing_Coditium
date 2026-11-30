@@ -110,6 +110,25 @@ namespace BMSBT.Models
 
         [Display(Name = "Important Comments")]
         public string? ImportantComments { get; set; }
+
+        /// <summary>
+        /// One-time opening arrears applied only when generating for PreviousArrearsMonth/Year.
+        /// </summary>
+        [Display(Name = "Previous Arrears")]
+        [Column(TypeName = "decimal(18, 2)")]
+        public decimal? PreviousArrears { get; set; }
+
+        [Display(Name = "Previous Arrears Month")]
+        [StringLength(50)]
+        public string? PreviousArrearsMonth { get; set; }
+
+        [Display(Name = "Previous Arrears Year")]
+        [StringLength(10)]
+        public string? PreviousArrearsYear { get; set; }
+
+        /// <summary>True after opening arrears were consumed by a successful bill generate.</summary>
+        [Display(Name = "Previous Arrears Applied")]
+        public bool PreviousArrearsApplied { get; set; }
     }
 
 

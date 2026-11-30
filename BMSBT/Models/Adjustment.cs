@@ -34,6 +34,10 @@ namespace BMSBT.Models
         [Display(Name = "Discount Type")]
         public string DiscountType { get; set; } = string.Empty;
 
+        [StringLength(50)]
+        [Display(Name = "Frequency")]
+        public string? Frequency { get; set; }
+
         [Column("BillAmount")]
         [Display(Name = "Bill Amount")]
         public int? BillAmount { get; set; }
@@ -64,6 +68,26 @@ namespace BMSBT.Models
         [DataType(DataType.Date)]
         [Display(Name = "Discount End Date")]
         public DateTime? DiscountEndDate { get; set; }
+
+        /// <summary>UI-only: Start Month name (e.g. September). Maps to DiscountStartDate.</summary>
+        [NotMapped]
+        [Display(Name = "Start Month")]
+        public string? StartMonth { get; set; }
+
+        /// <summary>UI-only: Start Year. Maps to DiscountStartDate.</summary>
+        [NotMapped]
+        [Display(Name = "Start Year")]
+        public int? StartYear { get; set; }
+
+        /// <summary>UI-only: End Month name. Maps to DiscountEndDate.</summary>
+        [NotMapped]
+        [Display(Name = "End Month")]
+        public string? EndMonth { get; set; }
+
+        /// <summary>UI-only: End Year. Maps to DiscountEndDate.</summary>
+        [NotMapped]
+        [Display(Name = "End Year")]
+        public int? EndYear { get; set; }
 
         [StringLength(100)]
         [Display(Name = "Discount Entered By")]

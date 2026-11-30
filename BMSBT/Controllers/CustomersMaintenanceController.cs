@@ -332,6 +332,19 @@ namespace BMSBT.Controllers
             entity.BTNoMaintenance = customer.BTNoMaintenance ?? entity.BTNoMaintenance;
             entity.BillStatusMaint = customer.BillStatusMaint;
 
+            PreviousArrearsHelper.ResetAppliedIfProfileChanged(
+                entity,
+                customer.PreviousArrears,
+                customer.PreviousArrearsMonth,
+                customer.PreviousArrearsYear);
+            entity.PreviousArrears = customer.PreviousArrears;
+            entity.PreviousArrearsMonth = string.IsNullOrWhiteSpace(customer.PreviousArrearsMonth)
+                ? null
+                : customer.PreviousArrearsMonth.Trim();
+            entity.PreviousArrearsYear = string.IsNullOrWhiteSpace(customer.PreviousArrearsYear)
+                ? null
+                : customer.PreviousArrearsYear.Trim();
+
             ModelState.Clear();
             if (!TryValidateModel(entity))
             {
@@ -355,6 +368,64 @@ namespace BMSBT.Controllers
 
             TempData["SuccessMessage"] = "The record has been saved successfully.";
             return RedirectToAction(nameof(Details), new { id = entity.Uid });
+        }
+
+        /// <summary>
+        /// Saves one-time Previous Arrears (amount + month + year) from the Details page.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SavePreviousArrears(
+            int id,
+            decimal? previousArrears,
+            string? previousArrearsMonth,
+            string? previousArrearsYear)
+        {
+            var entity = await _context.CustomersMaintenance.FindAsync(id);
+            if (entity == null)
+            {
+                return NotFound();
+            }
+
+            if (previousArrears.HasValue && previousArrears.Value < 0)
+            {
+                TempData["ErrorMessage"] = "Previous Arrears cannot be negative.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (previousArrears.HasValue && previousArrears.Value > 0
+                && (string.IsNullOrWhiteSpace(previousArrearsMonth) || string.IsNullOrWhiteSpace(previousArrearsYear)))
+            {
+                TempData["ErrorMessage"] = "Select Arrears Month and Year when Previous Arrears has an amount.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            PreviousArrearsHelper.ResetAppliedIfProfileChanged(
+                entity,
+                previousArrears,
+                previousArrearsMonth,
+                previousArrearsYear);
+
+            entity.PreviousArrears = previousArrears.HasValue && previousArrears.Value > 0
+                ? previousArrears
+                : null;
+            entity.PreviousArrearsMonth = string.IsNullOrWhiteSpace(previousArrearsMonth)
+                ? null
+                : previousArrearsMonth.Trim();
+            entity.PreviousArrearsYear = string.IsNullOrWhiteSpace(previousArrearsYear)
+                ? null
+                : previousArrearsYear.Trim();
+
+            if (!entity.PreviousArrears.HasValue)
+            {
+                entity.PreviousArrearsMonth = null;
+                entity.PreviousArrearsYear = null;
+                entity.PreviousArrearsApplied = false;
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Previous Arrears saved. It will be added only when generating the bill for that month/year.";
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         // GET: CustomersMaintenance/Delete/5

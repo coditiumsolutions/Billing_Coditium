@@ -196,6 +196,8 @@ public class MdBillingService : IMdBillingService
 
         // --- Step 4.12 – Arrears ---
         var (arrears, arrearsDebug) = GetArrears(previousBill);
+        var openingArrears = PreviousArrearsHelper.GetApplicableAmount(customer, billingMonth, billingYear);
+        arrears += openingArrears;
 
         // ═══════════════════════════════════════════════════════════════
         // PHASE 5 – CALCULATE BILL  (§5)
@@ -285,6 +287,8 @@ public class MdBillingService : IMdBillingService
 
         customer.BillGenerationStatus = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(billingMonth, billingYear);
         customer.BillStatusMaint = afterAdvance.FullyCoveredByAdvance ? "Paid" : "Unpaid";
+        if (openingArrears > 0m)
+            PreviousArrearsHelper.MarkApplied(customer);
 
         await _db.SaveChangesAsync(ct);
 

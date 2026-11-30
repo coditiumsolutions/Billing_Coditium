@@ -48,10 +48,12 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         decimal taxAmount;
         var usedDiscountOverrideRates = false;
 
-        // Discount supersedes tariff when BTNo has BillAmount and Taxamount set on Discount.
+        // Discount supersedes tariff when BTNo has positive BillAmount/Taxamount override rates.
         var discountOverride = await LookupDiscountOverrideRatesAsync(
             dto.BTNo,
             dto.BtNosForAdditionalChargeLookup,
+            dto.BillingMonth,
+            dto.BillingYear,
             cancellationToken);
 
         if (discountOverride != null)
@@ -138,18 +140,27 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 .Sum(a => (decimal)(a.ChargesAmountInt ?? 0));
         }
 
-        // Apply Adjustments (Discount / Addition) for matching BTNo + account head title.
+        // Apply Adjustments (Discount / Addition) for matching BTNo + Month/Year + Frequency.
         // Skipped when Discount BillAmount/Taxamount already superseded tariff rates.
+        // Arrears are finalized later; Overall Bill zeros arrears then and reduces bill total.
+        decimal overallDiscount = 0m;
         if (!usedDiscountOverrideRates)
         {
-            (maintCharges, taxAmount, waterCharges, otherCharges) = await ApplyBtAdjustmentsAsync(
+            var discountResult = await ApplyBtAdjustmentsAsync(
                 dto.BTNo,
                 dto.BtNosForAdditionalChargeLookup,
+                dto.BillingMonth,
+                dto.BillingYear,
                 maintCharges,
                 taxAmount,
                 waterCharges,
                 otherCharges,
                 cancellationToken);
+            maintCharges = discountResult.MaintCharges;
+            taxAmount = discountResult.TaxAmount;
+            waterCharges = discountResult.WaterCharges;
+            otherCharges = discountResult.OtherCharges;
+            overallDiscount = discountResult.OverallDiscount;
         }
 
         int billAmountInDueDate;
@@ -196,10 +207,12 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 else
                 {
                     // Remaining > 0 but less than Maint+Tax: reduce AmountInDue by the credit.
+                    // Overall Bill: arrears forced to 0; discount reduces overall amount only.
                     decimal inDueDecimal =
                         currentTotalBill - customerPreviousRemaining
-                        + fineToChargeSum + waterCharges + otherCharges;
-                    billAmountInDueDate = (int)Math.Round(inDueDecimal, MidpointRounding.AwayFromZero);
+                        + fineToChargeSum + waterCharges + otherCharges
+                        - overallDiscount;
+                    billAmountInDueDate = (int)Math.Round(ClampNonNegative(inDueDecimal), MidpointRounding.AwayFromZero);
 
                     decimal surchargeDecimal = currentTotalBill * SURCHARGE_PERCENTAGE;
                     billSurcharge = (int)Math.Round(surchargeDecimal, MidpointRounding.AwayFromZero);
@@ -211,12 +224,13 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             }
             else if (customerPreviousRemaining < 0m)
             {
-                // Remaining shortfall becomes Arrears on the current bill.
+                // Remaining shortfall becomes Arrears; Overall Bill only reduces bill total.
                 arrearsInt = (int)Math.Round(customerPreviousRemaining, MidpointRounding.AwayFromZero);
                 decimal inDueDecimal =
                     currentTotalBill + customerPreviousRemaining
-                    + fineToChargeSum + waterCharges + otherCharges;
-                billAmountInDueDate = (int)Math.Round(inDueDecimal, MidpointRounding.AwayFromZero);
+                    + fineToChargeSum + waterCharges + otherCharges
+                    - overallDiscount;
+                billAmountInDueDate = (int)Math.Round(ClampNonNegative(inDueDecimal), MidpointRounding.AwayFromZero);
 
                 decimal surchargeDecimal = currentTotalBill * SURCHARGE_PERCENTAGE;
                 billSurcharge = (int)Math.Round(surchargeDecimal, MidpointRounding.AwayFromZero);
@@ -227,7 +241,7 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             {
                 // Remaining exactly 0 — generate a normal current bill with no carried arrears/advance.
                 var billingCalculations = CalculateBillingAmounts(
-                    maintCharges, taxAmount, 0m, fineToChargeSum, waterCharges, otherCharges);
+                    maintCharges, taxAmount, 0m, fineToChargeSum, waterCharges, otherCharges, overallDiscount);
                 billAmountInDueDate = billingCalculations.BillAmountInDueDate;
                 billSurcharge = billingCalculations.BillSurcharge;
                 billAmountAfterDueDate = billingCalculations.BillAmountAfterDueDate;
@@ -263,8 +277,8 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 decimal remainingDue = -arrearsBalance;
 
                 // In-due = remaining + fine + water + other (credit already netted into remaining)
-                decimal inDueDecimal = remainingDue + fineToChargeSum + waterCharges + otherCharges;
-                billAmountInDueDate = (int)Math.Round(inDueDecimal, MidpointRounding.AwayFromZero);
+                decimal inDueDecimal = remainingDue + fineToChargeSum + waterCharges + otherCharges - overallDiscount;
+                billAmountInDueDate = (int)Math.Round(ClampNonNegative(inDueDecimal), MidpointRounding.AwayFromZero);
 
                 // Normal surcharge = 10% of (Maint + Tax)
                 decimal surchargeDecimal = (maintCharges + taxAmount) * SURCHARGE_PERCENTAGE;
@@ -288,8 +302,9 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                     previousBill.DueDate);
             }
 
+            // Overall Bill discount reduces bill total only; arrears stay as calculated.
             var billingCalculations = CalculateBillingAmounts(
-                maintCharges, taxAmount, arrears, fineToChargeSum, waterCharges, otherCharges);
+                maintCharges, taxAmount, arrears, fineToChargeSum, waterCharges, otherCharges, overallDiscount);
 
             var previousAdvance = 0;
             if (!string.IsNullOrEmpty(dto.BillingMonth) && !string.IsNullOrEmpty(dto.BillingYear) && !string.IsNullOrEmpty(dto.BTNo))
@@ -329,6 +344,21 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
                 var (prevMonth, prevYear) = GetPreviousMonthYear(dto.BillingMonth, dto.BillingYear);
                 await ClearPreviousAdvanceAmountAsync(dto.BTNo, prevMonth, prevYear, cancellationToken);
             }
+        }
+
+        // One-time customer Previous Arrears for matching billing month/year.
+        var openingArrears = await ApplyOpeningPreviousArrearsAsync(
+            dto.BTNo,
+            dto.BtNosForAdditionalChargeLookup,
+            dto.BillingMonth,
+            dto.BillingYear,
+            cancellationToken);
+        if (openingArrears > 0m)
+        {
+            var openingInt = (int)Math.Round(openingArrears, MidpointRounding.AwayFromZero);
+            arrearsInt += openingInt;
+            billAmountInDueDate += openingInt;
+            billAmountAfterDueDate += openingInt;
         }
 
         var bill = new MaintenanceBill
@@ -428,11 +458,18 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     /// BillSurcharge = (Charges + Tax) * 10 / 100
     /// BillAmountAfterDueDate = BillAmountInDueDate + BillSurcharge
     /// </summary>
-    private static BillingCalculations CalculateBillingAmounts(decimal maintCharges, decimal taxAmount, decimal arrears = 0, decimal fine = 0, decimal water = 0, decimal other = 0)
+    private static BillingCalculations CalculateBillingAmounts(
+        decimal maintCharges,
+        decimal taxAmount,
+        decimal arrears = 0,
+        decimal fine = 0,
+        decimal water = 0,
+        decimal other = 0,
+        decimal overallDiscount = 0)
     {
-        // Step 1: Calculate BillAmountInDueDate = Charges + Tax + Arrears + Fine + Water + Other
-        decimal inDueDateDecimal = maintCharges + taxAmount + arrears + fine + water + other;
-        int billAmountInDueDate = (int)Math.Round(inDueDateDecimal, MidpointRounding.AwayFromZero);
+        // Step 1: Calculate BillAmountInDueDate = Charges + Tax + Arrears + Fine + Water + Other - Overall Discount
+        decimal inDueDateDecimal = maintCharges + taxAmount + arrears + fine + water + other - overallDiscount;
+        int billAmountInDueDate = (int)Math.Round(ClampNonNegative(inDueDateDecimal), MidpointRounding.AwayFromZero);
 
         // Step 2: Calculate Bill Surcharge = 10% of (Charges + Tax) -- Surcharge is usually on the base charges+tax
         decimal baseChargesAndTax = maintCharges + taxAmount;
@@ -777,26 +814,18 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
         && size.Contains("NoSize", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// When Discount has BillAmount and Taxamount set for the BTNo, those values supersede tariff
-    /// MaintCharges/Tax (prefer BillingType = Maintenance; latest AdjustmentId).
+    /// When Discount has positive BillAmount and Taxamount for the BTNo (and period matches),
+    /// those values supersede tariff MaintCharges/Tax (prefer BillingType = Maintenance; latest id).
+    /// BillAmount=0 and Taxamount=0 are ignored so normal DiscountAmount rules can apply.
     /// </summary>
     private async Task<(decimal MaintCharges, decimal TaxAmount)?> LookupDiscountOverrideRatesAsync(
         string? btNo,
         IEnumerable<string>? alternateBtNos,
+        string? billingMonth,
+        string? billingYear,
         CancellationToken cancellationToken)
     {
-        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(btNo))
-            keys.Add(btNo.Trim());
-        if (alternateBtNos != null)
-        {
-            foreach (var s in alternateBtNos)
-            {
-                if (!string.IsNullOrWhiteSpace(s))
-                    keys.Add(s.Trim());
-            }
-        }
-
+        var keys = BuildAdjustmentBtKeys(btNo, alternateBtNos);
         if (keys.Count == 0)
             return null;
 
@@ -805,9 +834,14 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             .Where(a => a.BTNo != null
                         && keys.Contains(a.BTNo)
                         && a.BillAmount != null
-                        && a.Taxamount != null)
+                        && a.Taxamount != null
+                        && (a.BillAmount > 0 || a.Taxamount > 0))
             .OrderByDescending(a => a.AdjustmentId)
             .ToListAsync(cancellationToken);
+
+        rows = rows
+            .Where(a => MaintenanceDiscountHelper.AppliesToBillingPeriod(a, billingMonth, billingYear))
+            .ToList();
 
         if (rows.Count == 0)
             return null;
@@ -822,18 +856,52 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
     }
 
     /// <summary>
-    /// Loads Adjustments for the BTNo (BillingType = Maintenance). When AdjustmentTitle matches
-    /// a bill account head, Discount subtracts and Addition adds AdjustmentAmount to that head,
-    /// and applies Taxamount to TaxAmount with the same sign.
+    /// Loads Adjustments for BTNo + BillingType Maintenance that apply to the bill Month/Year.
     /// </summary>
-    private async Task<(decimal maintCharges, decimal taxAmount, decimal waterCharges, decimal otherCharges)> ApplyBtAdjustmentsAsync(
+    private async Task<MaintenanceDiscountHelper.DiscountApplication> ApplyBtAdjustmentsAsync(
         string? btNo,
         IEnumerable<string>? alternateBtNos,
+        string? billingMonth,
+        string? billingYear,
         decimal maintCharges,
         decimal taxAmount,
         decimal waterCharges,
         decimal otherCharges,
         CancellationToken cancellationToken)
+    {
+        var keys = BuildAdjustmentBtKeys(btNo, alternateBtNos);
+        if (keys.Count == 0)
+        {
+            return new MaintenanceDiscountHelper.DiscountApplication
+            {
+                MaintCharges = maintCharges,
+                TaxAmount = taxAmount,
+                WaterCharges = waterCharges,
+                OtherCharges = otherCharges,
+                Arrears = 0m,
+                OverallDiscount = 0m
+            };
+        }
+
+        var adjustments = await _dbContext.Adjustments
+            .AsNoTracking()
+            .Where(a => keys.Contains(a.BTNo)
+                        && a.BillingType != null
+                        && a.BillingType.Trim().ToLower() == "maintenance")
+            .ToListAsync(cancellationToken);
+
+        return MaintenanceDiscountHelper.Apply(
+            adjustments,
+            billingMonth,
+            billingYear,
+            maintCharges,
+            taxAmount,
+            waterCharges,
+            otherCharges,
+            arrears: 0m);
+    }
+
+    private static HashSet<string> BuildAdjustmentBtKeys(string? btNo, IEnumerable<string>? alternateBtNos)
     {
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(btNo))
@@ -847,82 +915,36 @@ public class MaintenanceBillInsertService : IMaintenanceBillInsertService
             }
         }
 
+        return keys;
+    }
+
+    private async Task<decimal> ApplyOpeningPreviousArrearsAsync(
+        string? btNo,
+        IEnumerable<string>? alternateBtNos,
+        string? billingMonth,
+        string? billingYear,
+        CancellationToken cancellationToken)
+    {
+        var keys = BuildAdjustmentBtKeys(btNo, alternateBtNos);
         if (keys.Count == 0)
-            return (maintCharges, taxAmount, waterCharges, otherCharges);
+            return 0m;
 
-        var adjustments = await _dbContext.Adjustments
-            .AsNoTracking()
-            .Where(a => keys.Contains(a.BTNo)
-                        && a.BillingType != null
-                        && a.BillingType.Trim().ToLower() == "maintenance")
-            .ToListAsync(cancellationToken);
+        var customer = await _dbContext.CustomersMaintenance
+            .FirstOrDefaultAsync(c =>
+                    (c.BTNo != null && keys.Contains(c.BTNo))
+                    || (c.BTNoMaintenance != null && keys.Contains(c.BTNoMaintenance)),
+                cancellationToken);
 
-        if (adjustments.Count == 0)
-            return (maintCharges, taxAmount, waterCharges, otherCharges);
+        if (customer == null)
+            return 0m;
 
-        foreach (var adj in adjustments)
-        {
-            var sign = GetAdjustmentSign(adj.DiscountName);
-            if (sign == 0)
-                continue;
+        var opening = PreviousArrearsHelper.GetApplicableAmount(customer, billingMonth, billingYear);
+        if (opening <= 0m)
+            return 0m;
 
-            var title = (adj.DiscountTitle ?? string.Empty).Trim();
-            if (title.Length == 0)
-                continue;
-
-            if (TitleMatchesHead(title, "Maintenance Charges"))
-            {
-                var delta = ResolveAdjustmentDelta(adj, maintCharges);
-                maintCharges = ClampNonNegative(maintCharges + (sign * delta));
-            }
-            else if (TitleMatchesHead(title, "Water Charges"))
-            {
-                var delta = ResolveAdjustmentDelta(adj, waterCharges);
-                waterCharges = ClampNonNegative(waterCharges + (sign * delta));
-            }
-            else if (TitleMatchesHead(title, "Other Charges"))
-            {
-                var delta = ResolveAdjustmentDelta(adj, otherCharges);
-                otherCharges = ClampNonNegative(otherCharges + (sign * delta));
-            }
-            else
-            {
-                // Unknown title — skip head change; still apply tax if present
-            }
-
-            var taxDelta = adj.Taxamount ?? 0;
-            if (taxDelta != 0)
-                taxAmount = ClampNonNegative(taxAmount + (sign * taxDelta));
-        }
-
-        return (maintCharges, taxAmount, waterCharges, otherCharges);
-    }
-
-    private static int GetAdjustmentSign(string? adjustmentName)
-    {
-        if (string.IsNullOrWhiteSpace(adjustmentName))
-            return 0;
-
-        var name = adjustmentName.Trim();
-        if (name.Equals("Discount", StringComparison.OrdinalIgnoreCase))
-            return -1;
-        if (name.Equals("Addition", StringComparison.OrdinalIgnoreCase))
-            return 1;
-        return 0;
-    }
-
-    private static bool TitleMatchesHead(string title, string headName) =>
-        string.Equals(title, headName, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Fixed → absolute AdjustmentAmount; Percentage → percent of the current head amount.
-    /// </summary>
-    private static decimal ResolveAdjustmentDelta(Adjustment adj, decimal currentHeadAmount)
-    {
-        var amount = (decimal)adj.DiscountTax;
-        if (string.Equals(adj.DiscountType?.Trim(), "Percentage", StringComparison.OrdinalIgnoreCase))
-            return currentHeadAmount * amount / 100m;
-        return amount;
+        PreviousArrearsHelper.MarkApplied(customer);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return opening;
     }
 
     private static decimal ClampNonNegative(decimal value) => value < 0m ? 0m : value;

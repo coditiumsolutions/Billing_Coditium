@@ -9,13 +9,19 @@
         --adj-label: #000000;
         --adj-field: #1d4ed8;
         --adj-border: #e2e8f0;
+        --adj-divider: #c9a227;
+    }
+
+    .adj-form-page .card-body {
+        padding-top: 0.75rem;
+        padding-bottom: 0.75rem;
     }
 
     .adj-form-page label,
     .adj-form-page .adj-field-label {
         color: var(--adj-label) !important;
         font-weight: 600;
-        font-size: 0.85rem;
+        font-size: 0.95rem;
         margin-bottom: 0;
         line-height: 2rem;
         white-space: nowrap;
@@ -24,22 +30,22 @@
     .adj-form-page input.form-control,
     .adj-form-page select.form-control {
         color: var(--adj-field) !important;
-        font-size: 0.85rem;
+        font-size: 0.95rem;
         height: 2rem;
-        padding: 0.2rem 0.45rem;
+        padding: 0.15rem 0.5rem;
         border-radius: 4px;
     }
 
     .adj-form-page .form-row {
-        margin-left: -0.4rem;
-        margin-right: -0.4rem;
-        margin-bottom: 0.55rem !important;
+        margin-left: -0.3rem;
+        margin-right: -0.3rem;
+        margin-bottom: 0.2rem !important;
         align-items: center;
     }
 
     .adj-form-page .form-row > [class*="col-"] {
-        padding-left: 0.4rem;
-        padding-right: 0.4rem;
+        padding-left: 0.3rem;
+        padding-right: 0.3rem;
     }
 
     .adj-form-page .adj-col-title {
@@ -48,8 +54,8 @@
     }
 
     .adj-form-page .adj-col-field {
-        flex: 0 0 22%;
-        max-width: 22%;
+        flex: 0 0 20%;
+        max-width: 20%;
     }
 
     /* Wider gap between 2nd column (value) and 3rd column (next label) */
@@ -58,41 +64,38 @@
     }
 
     .adj-form-page .adj-col-field .form-control {
-        max-width: 200px;
+        max-width: 100%;
         width: 100%;
     }
 
-    .adj-form-page .adj-col-btno-fetch {
-        flex: 0 0 22%;
-        max-width: 22%;
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
+    .adj-form-page .adj-col-btno-field {
+        flex: 0 0 20%;
+        max-width: 20%;
     }
 
-    .adj-form-page .adj-col-btno-fetch .adj-btno-half {
-        flex: 1 1 50%;
-        min-width: 0;
-        max-width: none;
-    }
-
-    .adj-form-page .adj-col-btno-fetch .adj-fetch-half {
-        flex: 1 1 50%;
-        min-width: 0;
-    }
-
-    .adj-form-page .adj-col-btno-fetch .adj-fetch-half .btn {
+    .adj-form-page .adj-col-btno-field .form-control {
+        max-width: 100%;
         width: 100%;
+    }
+
+    .adj-form-page .adj-col-search {
+        flex: 0 0 20%;
+        max-width: 20%;
+    }
+
+    .adj-form-page .adj-col-search .btn {
+        width: 100%;
+        min-width: 0;
     }
 
     .btn-theme {
         background-color: #00203F;
         border-color: #00203F;
         color: #fff;
-        padding: 0.25rem 0.75rem;
-        font-size: 0.875rem;
+        padding: 0.2rem 0.75rem;
+        font-size: 0.9rem;
         line-height: 1.3;
-        height: auto;
+        height: 2rem;
         min-height: 0;
     }
 
@@ -123,35 +126,46 @@
 
     .adj-form-page .adj-section-divider {
         border: 0;
-        border-top: 1px solid #cbd5e1;
-        margin: 0.85rem 0 1rem;
+        border-top: 2px solid var(--adj-divider);
+        background: none;
+        height: 0;
+        margin: 0.2rem 0 0.35rem;
+        opacity: 1;
+        box-shadow: 0 1px 0 rgba(201, 162, 39, 0.35);
     }
 
     .adj-form-page .adj-text-value {
         display: block;
         min-height: 2rem;
         line-height: 2rem;
-        font-size: 0.9rem;
+        font-size: 0.95rem;
         color: var(--adj-field);
         font-weight: 500;
     }
 
     .adj-form-page .adj-text-value:empty::before {
-        content: "—";
+        content: "?";
         color: #94a3b8;
         font-weight: 400;
     }
 
     .adj-form-page .text-danger {
-        font-size: 0.75rem;
+        font-size: 0.7rem;
         display: block;
+        line-height: 1.1;
+        margin-top: 0.05rem;
+    }
+
+    .adj-form-page .form-group.mt-3 {
+        margin-top: 0.65rem !important;
     }
 
     @@media (max-width: 767.98px) {
         .adj-form-page .adj-col-title,
         .adj-form-page .adj-col-field,
         .adj-form-page .adj-col-field-wide,
-        .adj-form-page .adj-col-btno-fetch {
+        .adj-form-page .adj-col-btno-field,
+        .adj-form-page .adj-col-search {
             flex: 0 0 100%;
             max-width: 100%;
         }
@@ -179,23 +193,27 @@
 
             <input type="hidden" asp-for="CustomerName" id="CustomerName" />
             <input type="hidden" asp-for="Address" id="Address" />
+            <input type="hidden" asp-for="DiscountName" value="Discount" />
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
                     <label asp-for="BTNo" class="adj-field-label">BT No</label>
                 </div>
-                <div class="col-12 col-md-3 adj-col-btno-fetch">
-                    <div class="adj-btno-half">
-                        <input asp-for="BTNo" id="BTNo" class="form-control" />
-                        <span asp-validation-for="BTNo" class="text-danger"></span>
-                    </div>
-                    <div class="adj-fetch-half">
-                        <button type="button" id="btnLookupCustomer" class="btn btn-theme btn-sm">
-                            <i class="fas fa-search mr-1" aria-hidden="true"></i> Fetch
-                        </button>
-                    </div>
+                <div class="col-12 col-md-3 adj-col-btno-field">
+                    <input asp-for="BTNo" id="BTNo" class="form-control" />
+                    <span asp-validation-for="BTNo" class="text-danger"></span>
                 </div>
-                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap" aria-hidden="true"></div>
+                <div class="col-12 col-md-3 adj-col-search">
+                    <button type="button" id="btnLookupCustomer" class="btn btn-theme btn-sm">
+                        <i class="fas fa-search mr-1" aria-hidden="true"></i> Search
+                    </button>
+                </div>
+            </div>
+            <hr class="adj-section-divider" />
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
                     <label asp-for="BillingType" class="adj-field-label">Billing Type</label>
                 </div>
                 <div class="col-12 col-md-3 adj-col-field">
@@ -206,30 +224,63 @@
                     </select>
                     <span asp-validation-for="BillingType" class="text-danger"></span>
                 </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="Frequency" class="adj-field-label">Frequency</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="Frequency" id="Frequency" class="form-control">
+                        <option value="">-- Select Frequency --</option>
+                        <option value="One Time">One Time</option>
+                        <option value="Monthly">Monthly</option>
+                    </select>
+                    <span asp-validation-for="Frequency" class="text-danger"></span>
+                </div>
             </div>
+            <hr class="adj-section-divider" />
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
-                    <label asp-for="DiscountTitle" class="adj-field-label">Discount Title</label>
+                    <label asp-for="StartMonth" class="adj-field-label">Start Month <span class="text-danger">*</span></label>
                 </div>
                 <div class="col-12 col-md-3 adj-col-field">
-                    <select asp-for="DiscountTitle" class="form-control" asp-items="ViewBag.AdjustmentTitles">
-                        <option value="">-- Select Discount Title --</option>
+                    <select asp-for="StartMonth" id="StartMonth" class="form-control" asp-items="ViewBag.MonthOptions">
+                        <option value="">-- Select Month --</option>
                     </select>
-                    <span asp-validation-for="DiscountTitle" class="text-danger"></span>
+                    <span asp-validation-for="StartMonth" class="text-danger"></span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                    <label asp-for="DiscountType" class="adj-field-label">Discount Type</label>
+                    <label asp-for="StartYear" class="adj-field-label">Start Year <span class="text-danger">*</span></label>
                 </div>
                 <div class="col-12 col-md-3 adj-col-field">
-                    <select asp-for="DiscountType" class="form-control">
-                        <option value="">-- Select Discount Type --</option>
-                        <option value="Fixed">Fixed</option>
-                        <option value="Percentage">Percentage</option>
+                    <select asp-for="StartYear" id="StartYear" class="form-control" asp-items="ViewBag.YearOptions">
+                        <option value="">-- Select Year --</option>
                     </select>
-                    <span asp-validation-for="DiscountType" class="text-danger"></span>
+                    <span asp-validation-for="StartYear" class="text-danger"></span>
                 </div>
             </div>
+            <hr class="adj-section-divider" />
+
+            <div class="form-row" id="endPeriodRow">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="EndMonth" class="adj-field-label">End Month <span id="endMonthRequired" class="text-danger d-none">*</span></label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="EndMonth" id="EndMonth" class="form-control" asp-items="ViewBag.MonthOptions">
+                        <option value="">-- Select Month --</option>
+                    </select>
+                    <span asp-validation-for="EndMonth" class="text-danger"></span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="EndYear" class="adj-field-label">End Year <span id="endYearRequired" class="text-danger d-none">*</span></label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="EndYear" id="EndYear" class="form-control" asp-items="ViewBag.YearOptions">
+                        <option value="">-- Select Year --</option>
+                    </select>
+                    <span asp-validation-for="EndYear" class="text-danger"></span>
+                </div>
+            </div>
+            <hr class="adj-section-divider" />
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
@@ -245,105 +296,103 @@
                     <span id="AddressText" class="adj-text-value">@Model?.Address</span>
                 </div>
             </div>
-
             <hr class="adj-section-divider" />
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
-                    <label asp-for="DiscountName" class="adj-field-label">Discount Name</label>
+                    <label asp-for="DiscountTitle" class="adj-field-label">Discount Title</label>
                 </div>
                 <div class="col-12 col-md-3 adj-col-field">
-                    <select asp-for="DiscountName" class="form-control">
-                        <option value="Discount" selected>Discount</option>
+                    <select asp-for="DiscountTitle" class="form-control" asp-items="ViewBag.AdjustmentTitles">
+                        <option value="">-- Select Discount Title --</option>
                     </select>
-                    <span asp-validation-for="DiscountName" class="text-danger"></span>
+                    <span asp-validation-for="DiscountTitle" class="text-danger"></span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="DiscountType" class="adj-field-label">Type</label>
+                </div>
+                <div class="col-12 col-md-3 adj-col-field">
+                    <select asp-for="DiscountType" class="form-control">
+                        <option value="">-- Select Type --</option>
+                        <option value="Fixed">Fixed</option>
+                        <option value="Percentage">Percentage</option>
+                    </select>
+                    <span asp-validation-for="DiscountType" class="text-danger"></span>
+                </div>
+            </div>
+            <hr class="adj-section-divider" />
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
                     <label asp-for="DiscountAmount" class="adj-field-label">Discount Amount</label>
                 </div>
                 <div class="col-12 col-md-3 adj-col-field">
                     <input asp-for="DiscountAmount" class="form-control" type="number" />
                     <span asp-validation-for="DiscountAmount" class="text-danger"></span>
                 </div>
-            </div>
-
-            <div class="form-row">
-                <div class="col-12 col-md-2 adj-col-title">
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                     <label asp-for="DiscountTax" class="adj-field-label">Discount Tax</label>
                 </div>
-                <div class="col-12 col-md-4 adj-col-field">
+                <div class="col-12 col-md-3 adj-col-field">
                     <input asp-for="DiscountTax" class="form-control" type="number" />
                     <span asp-validation-for="DiscountTax" class="text-danger"></span>
                 </div>
             </div>
+            <hr class="adj-section-divider" />
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
                     <label asp-for="BillAmount" class="adj-field-label">Bill Amount</label>
                 </div>
-                <div class="col-12 col-md-4 adj-col-field">
+                <div class="col-12 col-md-3 adj-col-field">
                     <input asp-for="BillAmount" class="form-control" type="number" />
                     <span asp-validation-for="BillAmount" class="text-danger"></span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                     <label asp-for="Taxamount" class="adj-field-label">Tax Amount</label>
                 </div>
-                <div class="col-12 col-md-4 adj-col-field">
+                <div class="col-12 col-md-3 adj-col-field">
                     <input asp-for="Taxamount" class="form-control" type="number" />
                     <span asp-validation-for="Taxamount" class="text-danger"></span>
                 </div>
             </div>
-
-            <div class="form-row">
-                <div class="col-12 col-md-2 adj-col-title">
-                    <label asp-for="DiscountStartDate" class="adj-field-label">Discount Start Date</label>
-                </div>
-                <div class="col-12 col-md-4 adj-col-field">
-                    <input asp-for="DiscountStartDate" class="form-control" type="date" />
-                    <span asp-validation-for="DiscountStartDate" class="text-danger"></span>
-                </div>
-                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                    <label asp-for="DiscountEndDate" class="adj-field-label">Discount End Date</label>
-                </div>
-                <div class="col-12 col-md-4 adj-col-field">
-                    <input asp-for="DiscountEndDate" class="form-control" type="date" />
-                    <span asp-validation-for="DiscountEndDate" class="text-danger"></span>
-                </div>
-            </div>
+            <hr class="adj-section-divider" />
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
                     <label asp-for="DiscountApprovedBy" class="adj-field-label">Discount Approved By</label>
                 </div>
-                <div class="col-12 col-md-4 adj-col-field">
+                <div class="col-12 col-md-3 adj-col-field">
                     <input asp-for="DiscountApprovedBy" class="form-control" />
                     <span asp-validation-for="DiscountApprovedBy" class="text-danger"></span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                     <label asp-for="DiscountApprovedDate" class="adj-field-label">Discount Approved Date</label>
                 </div>
-                <div class="col-12 col-md-4 adj-col-field">
+                <div class="col-12 col-md-3 adj-col-field">
                     <input asp-for="DiscountApprovedDate" class="form-control" type="date" />
                     <span asp-validation-for="DiscountApprovedDate" class="text-danger"></span>
                 </div>
             </div>
+            <hr class="adj-section-divider" />
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
                     <label class="adj-field-label">Discount Entered By</label>
                 </div>
-                <div class="col-12 col-md-4 adj-col-field">
+                <div class="col-12 col-md-3 adj-col-field">
                     <input type="hidden" asp-for="DiscountEnteredBy" />
-                    <span class="adj-text-value">@(string.IsNullOrWhiteSpace(Model?.DiscountEnteredBy) ? "—" : Model.DiscountEnteredBy)</span>
+                    <span class="adj-text-value">@(string.IsNullOrWhiteSpace(Model?.DiscountEnteredBy) ? "?" : Model.DiscountEnteredBy)</span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                     <label class="adj-field-label">Discount Entered Date</label>
                 </div>
-                <div class="col-12 col-md-4 adj-col-field">
+                <div class="col-12 col-md-3 adj-col-field">
                     <input type="hidden" asp-for="DiscountEnteredDate" />
-                    <span class="adj-text-value">@(Model?.DiscountEnteredDate.HasValue == true ? Model.DiscountEnteredDate.Value.ToString("dd-MMM-yyyy") : "—")</span>
+                    <span class="adj-text-value">@(Model?.DiscountEnteredDate.HasValue == true ? Model.DiscountEnteredDate.Value.ToString("dd-MMM-yyyy") : "?")</span>
                 </div>
             </div>
+            <hr class="adj-section-divider" />
 
             <div class="form-group mt-3 mb-0">
                 <button type="submit" class="btn btn-theme" style="min-width:120px">Save</button>
@@ -384,7 +433,7 @@
                         }
 
                         setCustomerDisplay(data.customerName || '', data.address || '');
-                        if (data.billingType && !$('#BillingType').val()) {
+                        if (data.billingType) {
                             $('#BillingType').val(data.billingType);
                         }
                     }).fail(function () {
@@ -400,6 +449,59 @@
                     lookupCustomer();
                 }
             });
+
+            function isOneTime() {
+                return ($('#Frequency').val() || '') === 'One Time';
+            }
+
+            function syncEndFromStartIfNeeded() {
+                if (!isOneTime()) return;
+                if (!$('#EndMonth').val() && $('#StartMonth').val()) {
+                    $('#EndMonth').val($('#StartMonth').val());
+                }
+                if (!$('#EndYear').val() && $('#StartYear').val()) {
+                    $('#EndYear').val($('#StartYear').val());
+                }
+            }
+
+            function applyFrequencyRules() {
+                var oneTime = isOneTime();
+                $('#endMonthRequired, #endYearRequired').toggleClass('d-none', !oneTime);
+                $('#EndMonth, #EndYear').prop('required', oneTime);
+                $('#StartMonth, #StartYear').prop('required', true);
+                if (oneTime) {
+                    syncEndFromStartIfNeeded();
+                }
+            }
+
+            $('#Frequency').on('change', applyFrequencyRules);
+            $('#StartMonth, #StartYear').on('change', function () {
+                if (isOneTime()) {
+                    $('#EndMonth').val($('#StartMonth').val());
+                    $('#EndYear').val($('#StartYear').val());
+                }
+            });
+
+            $('form').on('submit', function (e) {
+                var freq = $('#Frequency').val() || '';
+                if (!freq) {
+                    alert('Please select Frequency.');
+                    $('#Frequency').focus();
+                    e.preventDefault();
+                    return;
+                }
+                if (!$('#StartMonth').val() || !$('#StartYear').val()) {
+                    alert('Start Month and Start Year are required.');
+                    e.preventDefault();
+                    return;
+                }
+                if (freq === 'One Time' && (!$('#EndMonth').val() || !$('#EndYear').val())) {
+                    alert('End Month and End Year are required for One Time discount.');
+                    e.preventDefault();
+                }
+            });
+
+            applyFrequencyRules();
         });
     </script>
 }

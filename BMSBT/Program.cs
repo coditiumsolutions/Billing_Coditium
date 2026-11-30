@@ -107,12 +107,24 @@ try
 
     var cancellationList = scope.ServiceProvider.GetRequiredService<IMaintenanceCancellationListService>();
     await cancellationList.EnsureSchemaAsync();
+
+    var db = scope.ServiceProvider.GetRequiredService<BmsbtContext>();
+    await db.Database.ExecuteSqlRawAsync("""
+        IF COL_LENGTH('dbo.CustomersMaintenance', 'PreviousArrears') IS NULL
+            ALTER TABLE dbo.CustomersMaintenance ADD PreviousArrears decimal(18,2) NULL;
+        IF COL_LENGTH('dbo.CustomersMaintenance', 'PreviousArrearsMonth') IS NULL
+            ALTER TABLE dbo.CustomersMaintenance ADD PreviousArrearsMonth varchar(50) NULL;
+        IF COL_LENGTH('dbo.CustomersMaintenance', 'PreviousArrearsYear') IS NULL
+            ALTER TABLE dbo.CustomersMaintenance ADD PreviousArrearsYear varchar(10) NULL;
+        IF COL_LENGTH('dbo.CustomersMaintenance', 'PreviousArrearsApplied') IS NULL
+            ALTER TABLE dbo.CustomersMaintenance ADD PreviousArrearsApplied bit NOT NULL CONSTRAINT DF_CustomersMaintenance_PreviousArrearsApplied DEFAULT(0);
+        """);
 }
 catch (Exception ex)
 {
     app.Services.GetRequiredService<ILoggerFactory>()
         .CreateLogger("Startup")
-        .LogError(ex, "Could not ensure/migrate MaintenanceBillsArchived, EBill_ComparisonArchived, or MaintenanceCancellationList.");
+        .LogError(ex, "Could not ensure/migrate MaintenanceBillsArchived, EBill_ComparisonArchived, MaintenanceCancellationList, or Previous Arrears columns.");
 }
 
 if (!app.Environment.IsDevelopment())

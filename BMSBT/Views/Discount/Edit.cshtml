@@ -248,18 +248,57 @@
 
             <div class="form-row">
                 <div class="col-12 col-md-2 adj-col-title">
-                    <label asp-for="DiscountStartDate" class="adj-field-label">Discount Start Date</label>
+                    <label asp-for="Frequency" class="adj-field-label">Frequency</label>
                 </div>
                 <div class="col-12 col-md-4 adj-col-field">
-                    <input asp-for="DiscountStartDate" class="form-control" type="date" />
-                    <span asp-validation-for="DiscountStartDate" class="text-danger"></span>
+                    <select asp-for="Frequency" id="Frequency" class="form-control">
+                        <option value="">-- Select Frequency --</option>
+                        <option value="One Time">One Time</option>
+                        <option value="Monthly">Monthly</option>
+                    </select>
+                    <span asp-validation-for="Frequency" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="StartMonth" class="adj-field-label">Start Month <span class="text-danger">*</span></label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <select asp-for="StartMonth" id="StartMonth" class="form-control" asp-items="ViewBag.MonthOptions">
+                        <option value="">-- Select Month --</option>
+                    </select>
+                    <span asp-validation-for="StartMonth" class="text-danger"></span>
                 </div>
                 <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                    <label asp-for="DiscountEndDate" class="adj-field-label">Discount End Date</label>
+                    <label asp-for="StartYear" class="adj-field-label">Start Year <span class="text-danger">*</span></label>
                 </div>
                 <div class="col-12 col-md-4 adj-col-field">
-                    <input asp-for="DiscountEndDate" class="form-control" type="date" />
-                    <span asp-validation-for="DiscountEndDate" class="text-danger"></span>
+                    <select asp-for="StartYear" id="StartYear" class="form-control" asp-items="ViewBag.YearOptions">
+                        <option value="">-- Select Year --</option>
+                    </select>
+                    <span asp-validation-for="StartYear" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row" id="endPeriodRow">
+                <div class="col-12 col-md-2 adj-col-title">
+                    <label asp-for="EndMonth" class="adj-field-label">End Month <span id="endMonthRequired" class="text-danger d-none">*</span></label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <select asp-for="EndMonth" id="EndMonth" class="form-control" asp-items="ViewBag.MonthOptions">
+                        <option value="">-- Select Month --</option>
+                    </select>
+                    <span asp-validation-for="EndMonth" class="text-danger"></span>
+                </div>
+                <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                    <label asp-for="EndYear" class="adj-field-label">End Year <span id="endYearRequired" class="text-danger d-none">*</span></label>
+                </div>
+                <div class="col-12 col-md-4 adj-col-field">
+                    <select asp-for="EndYear" id="EndYear" class="form-control" asp-items="ViewBag.YearOptions">
+                        <option value="">-- Select Year --</option>
+                    </select>
+                    <span asp-validation-for="EndYear" class="text-danger"></span>
                 </div>
             </div>
 
@@ -352,6 +391,52 @@
                     lookupCustomer();
                 }
             });
+
+            function isOneTime() {
+                return ($('#Frequency').val() || '') === 'One Time';
+            }
+
+            function applyFrequencyRules() {
+                var oneTime = isOneTime();
+                $('#endMonthRequired, #endYearRequired').toggleClass('d-none', !oneTime);
+                $('#EndMonth, #EndYear').prop('required', oneTime);
+                $('#StartMonth, #StartYear').prop('required', true);
+                if (oneTime && !$('#EndMonth').val() && $('#StartMonth').val()) {
+                    $('#EndMonth').val($('#StartMonth').val());
+                }
+                if (oneTime && !$('#EndYear').val() && $('#StartYear').val()) {
+                    $('#EndYear').val($('#StartYear').val());
+                }
+            }
+
+            $('#Frequency').on('change', applyFrequencyRules);
+            $('#StartMonth, #StartYear').on('change', function () {
+                if (isOneTime()) {
+                    $('#EndMonth').val($('#StartMonth').val());
+                    $('#EndYear').val($('#StartYear').val());
+                }
+            });
+
+            $('form').on('submit', function (e) {
+                var freq = $('#Frequency').val() || '';
+                if (!freq) {
+                    alert('Please select Frequency.');
+                    $('#Frequency').focus();
+                    e.preventDefault();
+                    return;
+                }
+                if (!$('#StartMonth').val() || !$('#StartYear').val()) {
+                    alert('Start Month and Start Year are required.');
+                    e.preventDefault();
+                    return;
+                }
+                if (freq === 'One Time' && (!$('#EndMonth').val() || !$('#EndYear').val())) {
+                    alert('End Month and End Year are required for One Time discount.');
+                    e.preventDefault();
+                }
+            });
+
+            applyFrequencyRules();
         });
     </script>
 }

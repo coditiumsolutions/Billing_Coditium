@@ -2,72 +2,131 @@
 @{
     Layout = "~/Views/Shared/_LayoutAllModules.cshtml";
     ViewData["Title"] = "Discount Details";
+
+    string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "?" : value.Trim();
+    string DashNum(int? value) => value.HasValue ? value.Value.ToString() : "?";
+    string DashDate(DateTime? value) => value.HasValue ? value.Value.ToString("dd-MMM-yyyy") : "?";
 }
 
 <style>
-    .adj-detail-page {
+    .adj-form-page {
         --adj-label: #000000;
         --adj-field: #1d4ed8;
+        --adj-border: #e2e8f0;
+        --adj-divider: #c9a227;
     }
 
-    .adj-detail-page .adj-field-label {
+    .adj-form-page .card-body {
+        padding-top: 0.9rem;
+        padding-bottom: 0.9rem;
+    }
+
+    .adj-form-page label,
+    .adj-form-page .adj-field-label {
         color: var(--adj-label) !important;
-        font-weight: 400;
-        font-size: 0.9rem;
+        font-weight: 600;
+        font-size: 0.95rem;
         margin-bottom: 0;
-        line-height: 1.8rem;
+        line-height: 2.15rem;
         white-space: nowrap;
     }
 
-    .adj-detail-page .adj-text-value {
-        display: block;
-        min-height: 1.8rem;
-        line-height: 1.8rem;
-        font-size: 0.9rem;
-        color: var(--adj-field);
-        font-weight: 500;
-    }
-
-    .adj-detail-page .adj-text-value:empty::before {
-        content: "—";
-        color: #94a3b8;
-        font-weight: 400;
-    }
-
-    .adj-detail-page .form-row {
-        margin-left: -0.4rem;
-        margin-right: -0.4rem;
-        margin-bottom: 0 !important;
-        padding: 0.45rem 0.4rem;
+    .adj-form-page .form-row {
+        margin-left: -0.35rem;
+        margin-right: -0.35rem;
+        margin-bottom: 0.25rem !important;
         align-items: center;
-        border-bottom: 1px solid #ced4da;
     }
 
-    .adj-detail-page .form-row > [class*="col-"] {
-        padding-left: 0.4rem;
-        padding-right: 0.4rem;
+    .adj-form-page .form-row > [class*="col-"] {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
     }
 
-    .adj-detail-page .adj-col-title {
+    .adj-form-page .adj-col-title {
         flex: 0 0 16%;
         max-width: 16%;
     }
 
-    .adj-detail-page .adj-col-field {
+    .adj-form-page .adj-col-field {
         flex: 0 0 28%;
         max-width: 28%;
     }
 
-    .adj-detail-page .adj-col-gap {
+    .adj-form-page .adj-col-gap {
         margin-left: 1.5rem;
+    }
+
+    .adj-form-page .adj-col-field-wide {
+        flex: 0 0 44%;
+        max-width: 44%;
+    }
+
+    .adj-form-page .adj-section-divider {
+        border: 0;
+        border-top: 2px solid var(--adj-divider);
+        background: none;
+        height: 0;
+        margin: 0.25rem 0 0.45rem;
+        opacity: 1;
+        box-shadow: 0 1px 0 rgba(201, 162, 39, 0.35);
+    }
+
+    .adj-form-page .adj-text-value {
+        display: block;
+        width: 100%;
+        min-height: 2.15rem;
+        line-height: 2.15rem;
+        font-size: 0.95rem;
+        color: var(--adj-field);
+        font-weight: 600;
+        padding: 0 0.55rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #f8fafc;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .adj-form-page .adj-text-value:empty::before {
+        content: "?";
+        color: #94a3b8;
+        font-weight: 400;
+    }
+
+    .adj-form-page .adj-plain-text {
+        display: block;
+        width: 100%;
+        min-height: 2.15rem;
+        line-height: 2.15rem;
+        font-size: 0.95rem;
+        color: var(--adj-field);
+        font-weight: 600;
+        padding: 0;
+        border: none;
+        background: transparent;
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .adj-form-page .adj-plain-text:empty::before {
+        content: "?";
+        color: #94a3b8;
+        font-weight: 400;
+    }
+
+    .adj-form-page .adj-col-address {
+        flex: 0 0 68%;
+        max-width: 68%;
     }
 
     .btn-theme {
         background-color: #00203F;
         border-color: #00203F;
         color: #fff;
-        padding: 0.25rem 0.75rem;
-        font-size: 0.875rem;
+        padding: 0.3rem 0.85rem;
+        font-size: 0.9rem;
         line-height: 1.3;
         height: auto;
         min-height: 0;
@@ -80,20 +139,33 @@
         color: #fff;
     }
 
+    .adj-form-page .form-group.mt-3 {
+        margin-top: 0.85rem !important;
+    }
+
     @@media (max-width: 767.98px) {
-        .adj-detail-page .adj-col-title,
-        .adj-detail-page .adj-col-field {
+        .adj-form-page .adj-col-title,
+        .adj-form-page .adj-col-field,
+        .adj-form-page .adj-col-field-wide,
+        .adj-form-page .adj-col-address {
             flex: 0 0 100%;
             max-width: 100%;
         }
 
-        .adj-detail-page .adj-col-gap {
+        .adj-form-page .adj-col-gap {
             margin-left: 0;
+        }
+
+        .adj-form-page label,
+        .adj-form-page .adj-field-label {
+            line-height: 1.2;
+            margin-bottom: 0.2rem;
+            margin-top: 0.35rem;
         }
     }
 </style>
 
-<div class="card adj-detail-page">
+<div class="card adj-form-page">
     <div class="card-header">
         <h5 class="mb-0">Discount Details</h5>
     </div>
@@ -103,52 +175,101 @@
                 <span class="adj-field-label">BT No</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.BTNo</span>
+                <span class="adj-text-value">@Dash(Model.BTNo)</span>
             </div>
-            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+        </div>
+        <hr class="adj-section-divider" />
+
+        <div class="form-row">
+            <div class="col-12 col-md-2 adj-col-title">
                 <span class="adj-field-label">Billing Type</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.BillingType</span>
+                <span class="adj-text-value">@Dash(Model.BillingType)</span>
+            </div>
+            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                <span class="adj-field-label">Frequency</span>
+            </div>
+            <div class="col-12 col-md-3 adj-col-field">
+                <span class="adj-text-value">@Dash(Model.Frequency)</span>
             </div>
         </div>
+        <hr class="adj-section-divider" />
+
+        <div class="form-row">
+            <div class="col-12 col-md-2 adj-col-title">
+                <span class="adj-field-label">Start Month</span>
+            </div>
+            <div class="col-12 col-md-3 adj-col-field">
+                <span class="adj-text-value">@Dash(Model.StartMonth)</span>
+            </div>
+            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                <span class="adj-field-label">Start Year</span>
+            </div>
+            <div class="col-12 col-md-3 adj-col-field">
+                <span class="adj-text-value">@(Model.StartYear?.ToString() ?? "?")</span>
+            </div>
+        </div>
+        <hr class="adj-section-divider" />
+
+        <div class="form-row">
+            <div class="col-12 col-md-2 adj-col-title">
+                <span class="adj-field-label">End Month</span>
+            </div>
+            <div class="col-12 col-md-3 adj-col-field">
+                <span class="adj-text-value">@Dash(Model.EndMonth)</span>
+            </div>
+            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
+                <span class="adj-field-label">End Year</span>
+            </div>
+            <div class="col-12 col-md-3 adj-col-field">
+                <span class="adj-text-value">@(Model.EndYear?.ToString() ?? "?")</span>
+            </div>
+        </div>
+        <hr class="adj-section-divider" />
 
         <div class="form-row">
             <div class="col-12 col-md-2 adj-col-title">
                 <span class="adj-field-label">Customer Name</span>
             </div>
-            <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.CustomerName</span>
-            </div>
-            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                <span class="adj-field-label">Address</span>
-            </div>
-            <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.Address</span>
+            <div class="col-12 col-md-8 adj-col-address">
+                <span class="adj-plain-text">@Dash(Model.CustomerName)</span>
             </div>
         </div>
+        <hr class="adj-section-divider" />
+
+        <div class="form-row">
+            <div class="col-12 col-md-2 adj-col-title">
+                <span class="adj-field-label">Address</span>
+            </div>
+            <div class="col-12 col-md-8 adj-col-address">
+                <span class="adj-plain-text">@Dash(Model.Address)</span>
+            </div>
+        </div>
+        <hr class="adj-section-divider" />
 
         <div class="form-row">
             <div class="col-12 col-md-2 adj-col-title">
                 <span class="adj-field-label">Discount Title</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.DiscountTitle</span>
+                <span class="adj-text-value">@Dash(Model.DiscountTitle)</span>
             </div>
             <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                <span class="adj-field-label">Discount Type</span>
+                <span class="adj-field-label">Type</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.DiscountType</span>
+                <span class="adj-text-value">@Dash(Model.DiscountType)</span>
             </div>
         </div>
+        <hr class="adj-section-divider" />
 
         <div class="form-row">
             <div class="col-12 col-md-2 adj-col-title">
-                <span class="adj-field-label">Discount Name</span>
+                <span class="adj-field-label">Discount Amount</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.DiscountName</span>
+                <span class="adj-text-value">@DashNum(Model.DiscountAmount)</span>
             </div>
             <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Discount Tax</span>
@@ -157,68 +278,57 @@
                 <span class="adj-text-value">@Model.DiscountTax</span>
             </div>
         </div>
+        <hr class="adj-section-divider" />
 
         <div class="form-row">
             <div class="col-12 col-md-2 adj-col-title">
                 <span class="adj-field-label">Bill Amount</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@(Model.BillAmount?.ToString() ?? "—")</span>
+                <span class="adj-text-value">@DashNum(Model.BillAmount)</span>
             </div>
             <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Tax Amount</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.Taxamount</span>
+                <span class="adj-text-value">@DashNum(Model.Taxamount)</span>
             </div>
         </div>
+        <hr class="adj-section-divider" />
 
         <div class="form-row">
             <div class="col-12 col-md-2 adj-col-title">
-                <span class="adj-field-label">Discount Start Date</span>
-            </div>
-            <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@(Model.DiscountStartDate?.ToString("dd-MMM-yyyy"))</span>
-            </div>
-            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                <span class="adj-field-label">Discount End Date</span>
-            </div>
-            <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@(Model.DiscountEndDate?.ToString("dd-MMM-yyyy"))</span>
-            </div>
-            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Discount Approved By</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.DiscountApprovedBy</span>
+                <span class="adj-text-value">@Dash(Model.DiscountApprovedBy)</span>
             </div>
-        </div>
-
-        <div class="form-row">
-            <div class="col-12 col-md-2 adj-col-title">
+            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Discount Approved Date</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@(Model.DiscountApprovedDate?.ToString("dd-MMM-yyyy"))</span>
-            </div>
-            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
-                <span class="adj-field-label">Discount Entered By</span>
-            </div>
-            <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@Model.DiscountEnteredBy</span>
+                <span class="adj-text-value">@DashDate(Model.DiscountApprovedDate)</span>
             </div>
         </div>
+        <hr class="adj-section-divider" />
 
         <div class="form-row">
             <div class="col-12 col-md-2 adj-col-title">
+                <span class="adj-field-label">Discount Entered By</span>
+            </div>
+            <div class="col-12 col-md-3 adj-col-field">
+                <span class="adj-text-value">@Dash(Model.DiscountEnteredBy)</span>
+            </div>
+            <div class="col-12 col-md-2 adj-col-title adj-col-gap">
                 <span class="adj-field-label">Discount Entered Date</span>
             </div>
             <div class="col-12 col-md-3 adj-col-field">
-                <span class="adj-text-value">@(Model.DiscountEnteredDate?.ToString("dd-MMM-yyyy"))</span>
+                <span class="adj-text-value">@DashDate(Model.DiscountEnteredDate)</span>
             </div>
         </div>
+        <hr class="adj-section-divider" />
 
-        <div class="mt-3">
+        <div class="form-group mt-3 mb-0">
             <a asp-action="Edit" asp-route-id="@Model.AdjustmentId" class="btn btn-theme" style="min-width:120px">
                 <i class="fas fa-edit mr-1" aria-hidden="true"></i>Edit
             </a>

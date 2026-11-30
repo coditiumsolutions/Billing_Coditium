@@ -75,6 +75,11 @@ namespace BMSBT.BillServices
                 arrearsAmount = GetArrearsFromPreviousBill(previousBill);
             }
 
+            // One-time opening arrears from customer profile (matching month/year only).
+            var openingArrears = PreviousArrearsHelper.GetApplicableAmount(
+                customer, currentBillingMonth, currentBillingYear);
+            arrearsAmount = (arrearsAmount ?? 0m) + openingArrears;
+
             var previousAdvance = GetPreviousAdvanceAmount(customer, previousMonth, previousYear, previousBill);
 
             // Generate a new bill with arrears
@@ -91,6 +96,8 @@ namespace BMSBT.BillServices
             customer.BillGenerationStatus = MaintenanceBillDuplicateChecker.BuildGeneratedSuccessStatus(
                 currentBillingMonth, currentBillingYear);
             customer.BillStatusMaint = "Unpaid";
+            if (openingArrears > 0m)
+                PreviousArrearsHelper.MarkApplied(customer);
             _dbContext.Update(customer);
             _dbContext.SaveChanges();
 
@@ -545,8 +552,20 @@ namespace BMSBT.BillServices
                 .Select(a => a.ChargesAmountInt)
                 .FirstOrDefault() ?? 0m;
 
-            // 1) Bill due on‑time: BillAmountInDueDate = MaintCharges + TaxAmount + Arrears + Fine + WaterCharges + OtherCharges
-            decimal billInDueDate = Math.Round(amountDec + taxDec + actualArrearDec + fineTotalDec + waterCharges + otherCharges, 0);
+            // Apply Discount by BTNo + Billing Month/Year + Frequency (One Time / Monthly).
+            var discountResult = ApplyMaintenanceDiscounts(
+                customer, month, year, amountDec, taxDec, waterCharges, otherCharges, actualArrearDec);
+            amountDec = discountResult.MaintCharges;
+            taxDec = discountResult.TaxAmount;
+            waterCharges = discountResult.WaterCharges;
+            otherCharges = discountResult.OtherCharges;
+            actualArrearDec = discountResult.Arrears;
+            var overallDiscount = discountResult.OverallDiscount;
+
+            // 1) Bill due on-time = charges + tax + arrears + fine + water + other - Overall Bill discount
+            decimal billInDueDate = Math.Round(
+                Math.Max(0m, amountDec + taxDec + actualArrearDec + fineTotalDec + waterCharges + otherCharges - overallDiscount),
+                0);
 
             // 2) 10% surcharge on (Charges + Tax)
             decimal baseChargesAndTax = amountDec + taxDec;
@@ -616,6 +635,57 @@ namespace BMSBT.BillServices
 
 
 
+
+        /// <summary>
+        /// Loads Maintenance discounts for the customer BT keys and applies them for the bill month/year.
+        /// </summary>
+        private MaintenanceDiscountHelper.DiscountApplication ApplyMaintenanceDiscounts(
+            CustomersMaintenance customer,
+            string billingMonth,
+            string billingYear,
+            decimal maintCharges,
+            decimal taxAmount,
+            decimal waterCharges,
+            decimal otherCharges,
+            decimal arrears)
+        {
+            var keys = MaintenanceBillDuplicateChecker.CollectCustomerBtKeys(customer)
+                .Where(k => !string.IsNullOrWhiteSpace(k))
+                .Select(k => k.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (keys.Count == 0)
+            {
+                return new MaintenanceDiscountHelper.DiscountApplication
+                {
+                    MaintCharges = maintCharges,
+                    TaxAmount = taxAmount,
+                    WaterCharges = waterCharges,
+                    OtherCharges = otherCharges,
+                    Arrears = arrears,
+                    OverallDiscount = 0m
+                };
+            }
+
+            var adjustments = _dbContext.Adjustments
+                .AsNoTracking()
+                .Where(a => a.BTNo != null
+                            && keys.Contains(a.BTNo)
+                            && a.BillingType != null
+                            && a.BillingType.Trim().ToLower() == "maintenance")
+                .ToList();
+
+            return MaintenanceDiscountHelper.Apply(
+                adjustments,
+                billingMonth,
+                billingYear,
+                maintCharges,
+                taxAmount,
+                waterCharges,
+                otherCharges,
+                arrears);
+        }
 
         private void AssignInvoiceNo(MaintenanceBill newBill)
         {

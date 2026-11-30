@@ -193,6 +193,11 @@
                 }
             </p>
             <div class="cm-header-actions btn-group flex-wrap" role="group" aria-label="Bill actions">
+                <a class="btn btn-primary"
+                   href="@Url.Action("Edit", "CustomersMaintenance", new { id = Model.Uid })"
+                   title="Edit customer profile">
+                    <i class="fas fa-edit" aria-hidden="true"></i> Edit
+                </a>
                 @if (canCancelBill)
                 {
                     <button type="button"
@@ -303,6 +308,60 @@
                         }
                     </tbody>
                 </table>
+            </div>
+
+            <div class="cm-table-wrap p-3" style="margin-top:0;">
+                <h6 class="font-weight-bold mb-2">
+                    <i class="fas fa-coins mr-1" aria-hidden="true"></i>Previous Arrears (one-time for first / selected month)
+                </h6>
+                <p class="text-muted small mb-3">
+                    Enter amount, month and year, then Save. On GenerateBill for that month/year only, this amount is added to arrears and then marked Applied.
+                    Current status: <strong>@(Model.PreviousArrearsApplied ? "Applied" : "Not applied")</strong>
+                    @if (Model.PreviousArrears.HasValue)
+                    {
+                        <text> | Saved: @Model.PreviousArrears.Value.ToString("N2") (@Model.PreviousArrearsMonth @Model.PreviousArrearsYear)</text>
+                    }
+                </p>
+                <form asp-action="SavePreviousArrears" asp-controller="CustomersMaintenance" method="post" class="form-row align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Uid" />
+                    <div class="form-group col-md-3 mb-2">
+                        <label class="font-weight-bold small" for="previousArrears">Amount</label>
+                        <input id="previousArrears" name="previousArrears" type="number" step="0.01" min="0"
+                               class="form-control" value="@(Model.PreviousArrears?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                               placeholder="e.g. 5000" />
+                    </div>
+                    <div class="form-group col-md-3 mb-2">
+                        <label class="font-weight-bold small" for="previousArrearsMonth">Month</label>
+                        <select id="previousArrearsMonth" name="previousArrearsMonth" class="form-control">
+                            <option value="">-- Select Month --</option>
+                            @{
+                                var months = new[] { "January","February","March","April","May","June","July","August","September","October","November","December" };
+                                foreach (var m in months)
+                                {
+                                    if (string.Equals(Model.PreviousArrearsMonth, m, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <option value="@m" selected>@m</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@m">@m</option>
+                                    }
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group col-md-2 mb-2">
+                        <label class="font-weight-bold small" for="previousArrearsYear">Year</label>
+                        <input id="previousArrearsYear" name="previousArrearsYear" type="text" class="form-control"
+                               value="@Model.PreviousArrearsYear" placeholder="2026" />
+                    </div>
+                    <div class="form-group col-md-4 mb-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save mr-1" aria-hidden="true"></i> Save Previous Arrears
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
 
