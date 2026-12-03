@@ -116,4 +116,8 @@ public partial class CustomersDetail
     /// <summary>Multiplication / meter factor used for Commercial MDIAmount (MF × 1250 × MDIReading).</summary>
     [Display(Name = "MF")]
     public int? MF { get; set; }
+
+    /// <summary>Deferred amount carried onto the generated bill (Lotus DeferredAmount).</summary>
+    [Display(Name = "Deferred Amount")]
+    public int? DeferredAmount { get; set; }
 }

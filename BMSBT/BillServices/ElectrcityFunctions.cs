@@ -194,6 +194,9 @@ namespace BMSBT.BillServices
 
             int billableUnits = (int)(TotalUNits ?? 0m);
 
+            // DeferredAmount (Lotus DeferredAmount): CustomersDetail → bill; null/empty → 0
+            int deferredAmount = customer.DeferredAmount ?? 0;
+
             //Tarrif rate multiply units  to calculate Bill Amount 
 
             var tariff = dbContext.Tarrifs.AsNoTracking()
@@ -576,6 +579,8 @@ namespace BMSBT.BillServices
                     IncomeTax = Convert.ToDecimal(incomeTaxAmount),
                     // MF@ = CustomersDetail.MF (factor used in Units formula)
                     MfAt = multiFactor,
+                    // DeferredAmount = CustomersDetail.DeferredAmount (null → 0)
+                    DeferredAmount = deferredAmount,
                     AmountPaid = amountPaid,
                     AdvanceAmount = currentAdvanceAmount,
                     PaymentStatus = paymentStatus,

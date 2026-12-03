@@ -208,12 +208,23 @@ namespace BMSBT.Controllers
         // POST: SSQCustomers/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Uid,CustomerNo,Btno,CustomerName,GeneratedMonthYear,LocationSeqNo,Cnicno,FatherName,InstalledOn,MobileNo,TelephoneNo,MeterType,Ntnnumber,City,Project,SubProject,TariffName,BankNo,BtnoMaintenance,Category,Block,PlotType,Size,Sector,PloNo,BillStatusMaint,BillStatus,BillGenerationStatus,History,MeterNo,FurtherTax,SalesTax,ExtraTax,IncomeTax")] CustomersDetail customersDetail)
+        public async Task<IActionResult> Edit(int id, [Bind("Uid,CustomerNo,Btno,CustomerName,GeneratedMonthYear,LocationSeqNo,Cnicno,FatherName,InstalledOn,MobileNo,TelephoneNo,MeterType,Ntnnumber,City,Project,SubProject,TariffName,TariffType,BankNo,BtnoMaintenance,Category,Block,PlotType,Size,Sector,PloNo,BillStatusMaint,BillStatus,BillGenerationStatus,History,MeterNo,FurtherTax,SalesTax,ExtraTax,IncomeTax,MF,DeferredAmount")] CustomersDetail customersDetail)
         {
             if (id != customersDetail.Uid)
             {
                 return NotFound();
             }
+
+            // Read-only on Edit form — not posted; ignore validation for these
+            ModelState.Remove(nameof(CustomersDetail.CustomerNo));
+            ModelState.Remove(nameof(CustomersDetail.Btno));
+            ModelState.Remove(nameof(CustomersDetail.CustomerName));
+            ModelState.Remove(nameof(CustomersDetail.Cnicno));
+            ModelState.Remove(nameof(CustomersDetail.Ntnnumber));
+            ModelState.Remove(nameof(CustomersDetail.BillStatus));
+            ModelState.Remove(nameof(CustomersDetail.BillStatusMaint));
+            ModelState.Remove(nameof(CustomersDetail.BillGenerationStatus));
+            ModelState.Remove(nameof(CustomersDetail.History));
 
             if (ModelState.IsValid)
             {
@@ -227,8 +238,21 @@ namespace BMSBT.Controllers
 
                     var oldSnapshot = CustomerAuditHelper.CreateElectricitySnapshot(existing);
 
-                    // Only apply fields present on the Edit form — never wipe unbound columns to null
-                    FormPostedUpdateHelper.ApplyPostedProperties(existing, customersDetail, Request.Form);
+                    // Only apply fields present on the Edit form — never wipe unbound columns to null.
+                    // These fields are read-only on Edit and must not be overwritten.
+                    FormPostedUpdateHelper.ApplyPostedProperties(
+                        existing,
+                        customersDetail,
+                        Request.Form,
+                        "CustomerNo",
+                        "Btno",
+                        "CustomerName",
+                        "Cnicno",
+                        "Ntnnumber",
+                        "BillStatus",
+                        "BillStatusMaint",
+                        "BillGenerationStatus",
+                        "History");
 
                     var newSnapshot = CustomerAuditHelper.CreateElectricitySnapshot(existing);
                     var (oldData, newData) = AuditDiffHelper.BuildDiff(oldSnapshot, newSnapshot);

@@ -129,4 +129,8 @@ public partial class EBillComparison
     [Column("MF@")]
     [Display(Name = "MF@")]
     public int? MfAt { get; set; }
+
+    /// <summary>Copied from CustomersDetail.DeferredAmount (null → 0).</summary>
+    [Display(Name = "Deferred Amount")]
+    public int? DeferredAmount { get; set; }
 }

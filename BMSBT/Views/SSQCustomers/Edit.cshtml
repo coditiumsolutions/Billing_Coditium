@@ -39,6 +39,10 @@
         flex: 0 0 28%;
         max-width: 28%;
     }
+    .ecust-form-card .form-field-col-full {
+        flex: 0 0 74%;
+        max-width: 74%;
+    }
     .ecust-form-card .form-control {
         padding: 0.25rem 0.45rem;
         font-size: 0.9rem;
@@ -46,7 +50,23 @@
         color: #0d6efd;
         font-weight: 500;
     }
+    .ecust-form-card textarea.form-control {
+        height: auto;
+        min-height: 4.5rem;
+    }
     .ecust-form-card select.form-control { color: #0d6efd; }
+    .ecust-form-card .form-control-readonly {
+        padding: 0.25rem 0.45rem;
+        font-size: 0.9rem;
+        min-height: calc(1.5em + 0.5rem + 2px);
+        background-color: #e9ecef !important;
+        color: #495057 !important;
+        border: 1px solid #ced4da;
+        border-radius: 0.25rem;
+        font-weight: 500;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
     .ecust-form-actions {
         display: flex;
         gap: 0.6rem;
@@ -65,16 +85,37 @@
 
             <div class="form-row-pair">
                 <label class="form-label-col" asp-for="CustomerNo">Customer No</label>
-                <div class="form-field-col"><input asp-for="CustomerNo" class="form-control" /></div>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.CustomerNo ?? "—")</div></div>
                 <label class="form-label-col" asp-for="Btno">BT No</label>
-                <div class="form-field-col"><input asp-for="Btno" class="form-control" /></div>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.Btno ?? "—")</div></div>
             </div>
 
             <div class="form-row-pair">
                 <label class="form-label-col" asp-for="CustomerName">Customer Name</label>
-                <div class="form-field-col"><input asp-for="CustomerName" class="form-control" /></div>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.CustomerName ?? "—")</div></div>
+                <label class="form-label-col" asp-for="FatherName">Father Name</label>
+                <div class="form-field-col"><input asp-for="FatherName" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="Cnicno">CNIC No</label>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.Cnicno ?? "—")</div></div>
+                <label class="form-label-col" asp-for="Ntnnumber">NTN Number</label>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.Ntnnumber ?? "—")</div></div>
+            </div>
+
+            <div class="form-row-pair">
                 <label class="form-label-col" asp-for="MobileNo">Mobile No</label>
                 <div class="form-field-col"><input asp-for="MobileNo" class="form-control" /></div>
+                <label class="form-label-col" asp-for="TelephoneNo">Telephone No</label>
+                <div class="form-field-col"><input asp-for="TelephoneNo" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="City">City</label>
+                <div class="form-field-col"><input asp-for="City" class="form-control" /></div>
+                <label class="form-label-col" asp-for="InstalledOn">Installed On</label>
+                <div class="form-field-col"><input asp-for="InstalledOn" class="form-control" /></div>
             </div>
 
             <div class="form-row-pair">
@@ -94,13 +135,53 @@
             <div class="form-row-pair">
                 <label class="form-label-col" asp-for="PloNo">Plot No</label>
                 <div class="form-field-col"><input asp-for="PloNo" class="form-control" /></div>
-                <label class="form-label-col" asp-for="Category">Category</label>
-                <div class="form-field-col"><input asp-for="Category" class="form-control" /></div>
+                <label class="form-label-col" asp-for="PlotType">Plot Type</label>
+                <div class="form-field-col"><input asp-for="PlotType" class="form-control" /></div>
             </div>
 
             <div class="form-row-pair">
+                <label class="form-label-col" asp-for="Size">Size</label>
+                <div class="form-field-col"><input asp-for="Size" class="form-control" /></div>
+                <label class="form-label-col" asp-for="LocationSeqNo">Location Seq No</label>
+                <div class="form-field-col"><input asp-for="LocationSeqNo" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="Category">Category</label>
+                <div class="form-field-col"><input asp-for="Category" class="form-control" /></div>
                 <label class="form-label-col" asp-for="TariffName">Tariff Name</label>
                 <div class="form-field-col"><input asp-for="TariffName" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="TariffType">Tariff Type</label>
+                <div class="form-field-col"><input asp-for="TariffType" class="form-control" /></div>
+                <label class="form-label-col" asp-for="BankNo">Bank No</label>
+                <div class="form-field-col"><input asp-for="BankNo" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="MeterType">Meter Type</label>
+                <div class="form-field-col"><input asp-for="MeterType" class="form-control" /></div>
+                <label class="form-label-col" asp-for="MeterNo">Meter No</label>
+                <div class="form-field-col"><input asp-for="MeterNo" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="MF">MF</label>
+                <div class="form-field-col"><input asp-for="MF" class="form-control" type="number" /></div>
+                <label class="form-label-col" asp-for="DeferredAmount">Deferred Amount</label>
+                <div class="form-field-col"><input asp-for="DeferredAmount" class="form-control" type="number" /></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="BtnoMaintenance">BT No Maintenance</label>
+                <div class="form-field-col"><input asp-for="BtnoMaintenance" class="form-control" /></div>
+                <label class="form-label-col" asp-for="GeneratedMonthYear">Generated Month/Year</label>
+                <div class="form-field-col"><input asp-for="GeneratedMonthYear" class="form-control" /></div>
+            </div>
+
+            <div class="form-row-pair">
                 <label class="form-label-col" asp-for="FurtherTax">Further Tax</label>
                 <div class="form-field-col">
                     <select asp-for="FurtherTax" class="form-control">
@@ -109,9 +190,6 @@
                         <option value="No">No</option>
                     </select>
                 </div>
-            </div>
-
-            <div class="form-row-pair">
                 <label class="form-label-col" asp-for="SalesTax">Sales Tax</label>
                 <div class="form-field-col">
                     <select asp-for="SalesTax" class="form-control">
@@ -120,6 +198,9 @@
                         <option value="No">No</option>
                     </select>
                 </div>
+            </div>
+
+            <div class="form-row-pair">
                 <label class="form-label-col" asp-for="ExtraTax">Extra Tax</label>
                 <div class="form-field-col">
                     <select asp-for="ExtraTax" class="form-control">
@@ -128,9 +209,6 @@
                         <option value="No">No</option>
                     </select>
                 </div>
-            </div>
-
-            <div class="form-row-pair">
                 <label class="form-label-col" asp-for="IncomeTax">Income Tax</label>
                 <div class="form-field-col">
                     <select asp-for="IncomeTax" class="form-control">
@@ -139,15 +217,25 @@
                         <option value="No">No</option>
                     </select>
                 </div>
-                <label class="form-label-col" asp-for="Cnicno">CNIC No</label>
-                <div class="form-field-col"><input asp-for="Cnicno" class="form-control" /></div>
             </div>
 
             <div class="form-row-pair">
-                <label class="form-label-col" asp-for="City">City</label>
-                <div class="form-field-col"><input asp-for="City" class="form-control" /></div>
-                <label class="form-label-col" asp-for="MeterNo">Meter No</label>
-                <div class="form-field-col"><input asp-for="MeterNo" class="form-control" /></div>
+                <label class="form-label-col" asp-for="BillStatus">Bill Status</label>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.BillStatus ?? "—")</div></div>
+                <label class="form-label-col" asp-for="BillStatusMaint">Bill Status Maint</label>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.BillStatusMaint ?? "—")</div></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="BillGenerationStatus">Bill Generation Status</label>
+                <div class="form-field-col"><div class="form-control-readonly">@(Model.BillGenerationStatus ?? "—")</div></div>
+                <label class="form-label-col"></label>
+                <div class="form-field-col"></div>
+            </div>
+
+            <div class="form-row-pair">
+                <label class="form-label-col" asp-for="History">History</label>
+                <div class="form-field-col-full"><div class="form-control-readonly">@(string.IsNullOrWhiteSpace(Model.History) ? "—" : Model.History)</div></div>
             </div>
 
             <div class="ecust-form-actions">

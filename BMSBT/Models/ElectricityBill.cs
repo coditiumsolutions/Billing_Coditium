@@ -106,4 +106,8 @@ public partial class ElectricityBill
     [System.ComponentModel.DataAnnotations.Schema.Column("MF@")]
     [System.ComponentModel.DataAnnotations.Display(Name = "MF@")]
     public int? MfAt { get; set; }
+
+    /// <summary>Copied from CustomersDetail.DeferredAmount (null → 0).</summary>
+    [System.ComponentModel.DataAnnotations.Display(Name = "Deferred Amount")]
+    public int? DeferredAmount { get; set; }
 }

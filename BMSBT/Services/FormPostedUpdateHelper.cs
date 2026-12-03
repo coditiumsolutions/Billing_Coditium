@@ -17,7 +17,7 @@ namespace BMSBT.Services
             "PasswordHash"
         };
 
-        public static void ApplyPostedProperties<T>(T target, T source, IFormCollection form)
+        public static void ApplyPostedProperties<T>(T target, T source, IFormCollection form, params string[] additionalSkip)
             where T : class
         {
             ArgumentNullException.ThrowIfNull(target);
@@ -25,6 +25,15 @@ namespace BMSBT.Services
             ArgumentNullException.ThrowIfNull(form);
 
             var formKeys = new HashSet<string>(form.Keys, StringComparer.OrdinalIgnoreCase);
+            var skip = new HashSet<string>(SkipProperties, StringComparer.OrdinalIgnoreCase);
+            if (additionalSkip is { Length: > 0 })
+            {
+                foreach (var name in additionalSkip)
+                {
+                    if (!string.IsNullOrWhiteSpace(name))
+                        skip.Add(name.Trim());
+                }
+            }
 
             foreach (var prop in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -34,7 +43,7 @@ namespace BMSBT.Services
                 if (prop.GetIndexParameters().Length > 0)
                     continue;
 
-                if (SkipProperties.Contains(prop.Name))
+                if (skip.Contains(prop.Name))
                     continue;
 
                 if (!formKeys.Contains(prop.Name))

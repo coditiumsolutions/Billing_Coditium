@@ -259,6 +259,7 @@ public partial class BmsbtContext : DbContext
                 .HasMaxLength(10)
                 .IsUnicode(false);
             entity.Property(e => e.MF);
+            entity.Property(e => e.DeferredAmount);
             entity.Property(e => e.TelephoneNo)
                 .HasMaxLength(50)
                 .IsUnicode(false)

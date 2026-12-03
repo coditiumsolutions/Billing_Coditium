@@ -436,14 +436,12 @@
                     <td>@Fmt(Model.PreviousReading1)</td>
                     <th>Curr Reading 1</th>
                     <td>@Fmt(Model.CurrentReading1)</td>
-                </tr>
-                <tr>
                     <th>Difference 1</th>
                     <td>@Fmt(Model.Difference1)</td>
-                    <th>Prev Reading 2</th>
-                    <td>@Fmt(Model.PreviousReading2)</td>
                 </tr>
                 <tr>
+                    <th>Prev Reading 2</th>
+                    <td>@Fmt(Model.PreviousReading2)</td>
                     <th>Curr Reading 2</th>
                     <td>@Fmt(Model.CurrentReading2)</td>
                     <th>Difference 2</th>
@@ -454,12 +452,8 @@
                     <td>@Fmt(Model.PreviousSolarReading)</td>
                     <th>Curr Solar</th>
                     <td>@Fmt(Model.CurrentSolarReading)</td>
-                </tr>
-                <tr>
                     <th>Diff Solar</th>
                     <td>@Fmt(Model.DifferenceSolar)</td>
-                    <th></th>
-                    <td></td>
                 </tr>
             </tbody>
         </table>
@@ -467,66 +461,48 @@
 
     <div class="bill-detail-card">
         <div class="form-row-pair">
-            <div class="form-label-col">Current Bill</div>
-            <div class="form-field-col">@Fmt(Model.CurrentBill)</div>
             <div class="form-label-col">Customer Name</div>
             <div class="form-field-col">@Fmt(Model.CustomerName)</div>
-            <div class="form-label-col">UID</div>
-            <div class="form-field-col">@Fmt(Model.Uid)</div>
-        </div>
-
-        <div class="form-row-pair">
             <div class="form-label-col">Invoice No</div>
             <div class="form-field-col">@Fmt(Model.InvoiceNo)</div>
             <div class="form-label-col">Customer No</div>
             <div class="form-field-col">@Fmt(Model.CustomerNo)</div>
-            <div class="form-label-col">Sector</div>
-            <div class="form-field-col">@Fmt(Model.Sector)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Sector</div>
+            <div class="form-field-col">@Fmt(Model.Sector)</div>
             <div class="form-label-col">Block</div>
             <div class="form-field-col">@Fmt(Model.Block)</div>
             <div class="form-label-col">Meter Type</div>
             <div class="form-field-col">@Fmt(Model.MeterType)</div>
+        </div>
+
+        <div class="form-row-pair">
             <div class="form-label-col">Meter No</div>
             <div class="form-field-col">@Fmt(Model.MeterNo)</div>
-        </div>
-
-        <div class="form-row-pair">
-            <div class="form-label-col">TUnit</div>
-            <div class="form-field-col">@Fmt(Model.TotalUnit)</div>
-            <div class="form-label-col">Unit Rate</div>
-            <div class="form-field-col">@(Model.UnitRate.HasValue ? Model.UnitRate.Value.ToString("0.####") : "—")</div>
-            <div class="form-label-col">Energy Cost</div>
-            <div class="form-field-col">@Fmt(Model.EnergyCoast)</div>
-        </div>
-
-        <div class="form-row-pair">
-            <div class="form-label-col">Bill-Paid</div>
-            <div class="form-field-col">@Fmt(Model.AmountPaid)</div>
-            <div class="form-label-col">Payment Date</div>
-            <div class="form-field-col">@Fmt(Model.PaymentDate)</div>
-            <div class="form-label-col"></div>
-            <div class="form-field-col"></div>
-        </div>
-
-        <div class="form-row-pair">
             <div class="form-label-col">Payment Method</div>
             <div class="form-field-col">@Fmt(Model.PaymentMethod)</div>
             <div class="form-label-col">Bank Detail</div>
             <div class="form-field-col">@Fmt(Model.BankDetail)</div>
-            <div class="form-label-col">Last Updated</div>
-            <div class="form-field-col">@Fmt(Model.LastUpdated)</div>
         </div>
 
         <div class="form-row-pair">
+            <div class="form-label-col">Last Updated</div>
+            <div class="form-field-col">@Fmt(Model.LastUpdated)</div>
             <div class="form-label-col">Created By</div>
             <div class="form-field-col">@Fmt(Model.CreatedBy)</div>
             <div class="form-label-col">Created On</div>
             <div class="form-field-col">@Fmt(Model.CreateOn)</div>
+        </div>
+
+        <div class="form-row-pair">
             <div class="form-label-col">MF</div>
             <div class="form-field-col">@Fmt(Model.MfAt)</div>
+            <div class="form-label-col">Deferred Amount</div>
+            <div class="form-field-col">@Fmt(Model.DeferredAmount)</div>
+            <div class="form-label-col"></div>
+            <div class="form-field-col"></div>
         </div>
 
         <div class="form-row-full">
