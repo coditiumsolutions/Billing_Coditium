@@ -133,4 +133,7 @@ public partial class EBillComparison
     /// <summary>Copied from CustomersDetail.DeferredAmount (null → 0).</summary>
     [Display(Name = "Deferred Amount")]
     public int? DeferredAmount { get; set; }
+
+    [Display(Name = "Fine")]
+    public int? Fine { get; set; }
 }

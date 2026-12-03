@@ -1376,7 +1376,8 @@ SELECT
     CAST(b.ExtraTax AS decimal(18,2)) AS ExtraTax,
     CAST(b.IncomeTax AS decimal(18,2)) AS IncomeTax,
     b.[MF@] AS MfAt,
-    b.DeferredAmount
+    b.DeferredAmount,
+    b.Fine
 FROM dbo.{tableName} b
 WHERE b.uid = @id";
 
@@ -1461,7 +1462,8 @@ WHERE b.uid = @id";
                         ExtraTax = Dec(reader["ExtraTax"]),
                         IncomeTax = Dec(reader["IncomeTax"]),
                         MfAt = Int(reader["MfAt"]),
-                        DeferredAmount = Int(reader["DeferredAmount"])
+                        DeferredAmount = Int(reader["DeferredAmount"]),
+                        Fine = Int(reader["Fine"])
                     };
                 }
             }

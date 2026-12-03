@@ -430,10 +430,16 @@ namespace BMSBT.BillServices
                 }
             }
 
-            // CurrentBill (tax PTV + MDI both included when applicable)
+            // Fine: Fine table where FineService=Electricity, BTNo + FineMonth + FineYear
+            // FineAmount > 0 → add to bill; FineAmount < 0 → subtract (signed add)
+            int fineAmount = GetElectricityFineAmount(
+                customer.Btno, currentBillingMonth, currentBillingYear);
+
+            // CurrentBill (tax PTV + MDI + Fine when applicable)
             double billAmount = RoundPlaces(
                 EnergyCoast + opc + Convert.ToDouble(ptvFee ?? 0) + calcgst + TotalFPACHAR
-                + furtherTax + mdiAmount + salesTaxAmount + extraTaxAmount + incomeTaxAmount,
+                + furtherTax + mdiAmount + salesTaxAmount + extraTaxAmount + incomeTaxAmount
+                + fineAmount,
                 0);
 
             // BillSurcharge = Round(AmountSurcharge × 10%, 0)
@@ -581,6 +587,8 @@ namespace BMSBT.BillServices
                     MfAt = multiFactor,
                     // DeferredAmount = CustomersDetail.DeferredAmount (null → 0)
                     DeferredAmount = deferredAmount,
+                    // Fine = sum Fine.FineAmount (Electricity) for BTNo + month + year
+                    Fine = fineAmount,
                     AmountPaid = amountPaid,
                     AdvanceAmount = currentAdvanceAmount,
                     PaymentStatus = paymentStatus,
@@ -618,6 +626,44 @@ namespace BMSBT.BillServices
         {
             double scale = Math.Pow(10, places);
             return Math.Round(number * scale, MidpointRounding.AwayFromZero) / scale;
+        }
+
+        /// <summary>
+        /// Sum Fine.FineAmount for Electricity service matching BTNo + FineMonth + FineYear.
+        /// Positive adds to bill; negative subtracts (caller adds the signed total).
+        /// </summary>
+        private int GetElectricityFineAmount(string? btno, string? billingMonth, string? billingYear)
+        {
+            if (string.IsNullOrWhiteSpace(btno)
+                || string.IsNullOrWhiteSpace(billingMonth)
+                || string.IsNullOrWhiteSpace(billingYear)
+                || !int.TryParse(billingYear.Trim(), out var yearInt))
+            {
+                return 0;
+            }
+
+            var btKey = btno.Trim();
+            var monthKey = billingMonth.Trim();
+
+            var candidates = dbContext.Fine
+                .AsNoTracking()
+                .Where(f =>
+                    f.BTNo != null
+                    && f.FineService != null
+                    && f.FineService.ToLower() == "electricity"
+                    && f.FineYear == yearInt
+                    && f.FineAmount != null)
+                .Select(f => new { f.BTNo, f.FineMonth, f.FineAmount })
+                .ToList();
+
+            var total = candidates
+                .Where(f =>
+                    string.Equals(f.BTNo.Trim(), btKey, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(f.FineMonth)
+                    && string.Equals(f.FineMonth.Trim(), monthKey, StringComparison.OrdinalIgnoreCase))
+                .Sum(f => f.FineAmount ?? 0);
+
+            return total;
         }
 
         /// <summary>

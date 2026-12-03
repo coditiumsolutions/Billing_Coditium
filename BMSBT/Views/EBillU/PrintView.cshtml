@@ -406,6 +406,18 @@
                     <td>@Fmt(Model.MDIAmount)</td>
                 </tr>
                 <tr>
+                    <th>MF</th>
+                    <td>@Fmt(Model.MfAt)</td>
+                    <th>Deferred Amount</th>
+                    <td>@Fmt(Model.DeferredAmount)</td>
+                </tr>
+                <tr>
+                    <th>Fine</th>
+                    <td>@Fmt(Model.Fine)</td>
+                    <th></th>
+                    <td></td>
+                </tr>
+                <tr>
                     <th>Reading Date</th>
                     <td>@Fmt(Model.ReadingDate)</td>
                     <th>Issue Date</th>
@@ -494,15 +506,6 @@
             <div class="form-field-col">@Fmt(Model.CreatedBy)</div>
             <div class="form-label-col">Created On</div>
             <div class="form-field-col">@Fmt(Model.CreateOn)</div>
-        </div>
-
-        <div class="form-row-pair">
-            <div class="form-label-col">MF</div>
-            <div class="form-field-col">@Fmt(Model.MfAt)</div>
-            <div class="form-label-col">Deferred Amount</div>
-            <div class="form-field-col">@Fmt(Model.DeferredAmount)</div>
-            <div class="form-label-col"></div>
-            <div class="form-field-col"></div>
         </div>
 
         <div class="form-row-full">

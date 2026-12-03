@@ -110,4 +110,7 @@ public partial class ElectricityBill
     /// <summary>Copied from CustomersDetail.DeferredAmount (null → 0).</summary>
     [System.ComponentModel.DataAnnotations.Display(Name = "Deferred Amount")]
     public int? DeferredAmount { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Display(Name = "Fine")]
+    public int? Fine { get; set; }
 }
